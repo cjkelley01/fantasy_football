@@ -1,7 +1,7 @@
 import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
 import {useProjectedSeason} from "./useProjectedSeason";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Database, FlaskConical, Menu, Moon, RefreshCw, Settings, ShieldCheck, Sun, Trophy, Users, X } from "lucide-react";
+import { Activity, CalendarDays, Database, FlaskConical, History, Menu, Moon, RefreshCw, Settings, ShieldCheck, Sun, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./types/api";
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
@@ -256,11 +256,23 @@ function NavButtons({
   destination, navigate,
 }: { destination: Destination; navigate: (id: Destination) => void }) {
   const section = destination==="trades" || destination==="opportunities" || destination==="priorAnalyses" ? "transactions" :
-    ["league","playoffs","team","matchups","history","baselineEvidence"].includes(destination) ? "home" : destination;
+    ["league","playoffs","baselineEvidence"].includes(destination) ? "home" : destination;
   return (
     <nav className="product-primary" aria-label="Primary navigation">
       <button type="button" className={section==="home"?"active":""} aria-current={section==="home"?"page":undefined}
         onClick={()=>navigate("home")}><Users aria-hidden="true"/>Home</button>
+      <button type="button" className={section==="team"?"active":""} aria-current={section==="team"?"page":undefined}
+        onClick={()=>navigate("team")}><Users aria-hidden="true"/>My Team</button>
+      <div className="product-nav-group" role="group" aria-label="League">
+        <span aria-hidden="true">League</span>
+        <button type="button" className={section==="matchups"?"active":""} aria-current={section==="matchups"?"page":undefined}
+          onClick={()=>navigate("matchups")}><CalendarDays aria-hidden="true"/>League Matchups</button>
+      </div>
+      <div className="product-nav-group" role="group" aria-label="History">
+        <span aria-hidden="true">History</span>
+        <button type="button" className={section==="history"?"active":""} aria-current={section==="history"?"page":undefined}
+          onClick={()=>navigate("history")}><History aria-hidden="true"/>Season Archive</button>
+      </div>
       <button type="button" className={section==="transactions"?"active":""} aria-current={section==="transactions"?(destination==="transactions"?"page":"location"):undefined}
         onClick={()=>navigate("transactions")}><FlaskConical aria-hidden="true"/>Transactions</button>
     </nav>

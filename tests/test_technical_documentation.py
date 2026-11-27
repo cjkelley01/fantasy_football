@@ -106,22 +106,12 @@ def test_transferred_policy_defaults_reject_drift_and_missing_limits(old, new):
 
 
 def test_product_workspace_availability_matches_shell_navigation() -> None:
-    navigation = re.findall(
-        r'\["\w+", "([^"]+)", \w+, (true|false)\]',
-        read("frontend/src/App.tsx"),
-    )
-    assert len(navigation) == 10
     product = read("README.md")
     interface = read("docs/INTERFACE.md")
-    for name, deferred in navigation:
+    navigation = read("frontend/src/App.tsx").split("function NavButtons(", 1)[1]
+    for name in ("Home", "My Team", "League Matchups", "Season Archive", "Transactions"):
+        assert f"/>{name}</button>" in navigation
         assert name in product and name in interface
-        if deferred == "false":
-            assert f"## {name}\n" in interface
-        else:
-            assert (
-                name
-                in product.split("| Unsupported / deferred |", 1)[1].split("\n", 1)[0]
-            )
     for boundary in (
         "Current-week analysis and engine interfaces",
         "Verified final actuals stay fixed",

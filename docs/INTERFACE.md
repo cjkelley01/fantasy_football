@@ -32,7 +32,7 @@ Mandatory tactical fields, constellations, spatial maps and the immersive room m
 Follow [USER_GUIDE first use](USER_GUIDE.md#install-and-launch-safely), then deliberately select the intended canonical snapshot. The shell unifies snapshot selection, connection, observed active-run count, refresh, theme and source/build context. Desktop and narrow-screen navigation prioritize Home and Transactions. Home
 shows the league briefing and Command Center. Transactions brings projected
 discovery, retained action searches and manual evaluation into one workspace.
-Home and Transactions are the only persistent destinations. Home's **Standings & scores**
+The fixed desktop sidebar and mobile menu share direct destinations for Home, My Team, League Matchups, Season Archive, and Transactions. League Matchups and Season Archive sit under League and History respectively. Home's **Standings & scores**
 disclosure provides observed standings, recent results, **All matchups**, and
 **Past seasons**. Team Focus includes the selected team's observed roster.
 **Retained forecast evidence** opens detailed baseline inspection from the Home
