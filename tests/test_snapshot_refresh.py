@@ -9,6 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import fantasy_football.app.refresh as refresh_module
+from fantasy_football.app.automatic_baseline import AutomaticBaselineScheduler
+from fantasy_football.app.background import BackgroundRunCoordinator, BackgroundRunPolicy, BackgroundRunStore
 from fantasy_football.app.contracts import SnapshotRefreshRequest
 from fantasy_football.app.http import create_app
 from fantasy_football.app.refresh import RefreshDependencies, SnapshotRefreshCoordinator
@@ -23,6 +25,7 @@ from fantasy_football.espn_adapter import (
     load_manual_rule_config,
     translate_bundle,
 )
+from fantasy_football.monte_carlo import MonteCarloCancelled
 from fantasy_football.snapshot_store import PostCommitVerificationError, SnapshotStore
 from tests.adapter_fixtures import source_bundle
 
@@ -59,6 +62,67 @@ def _request(week: int = 2):
         "api_schema_version": "1.0", "profile_id": "configured_local_league",
         "league_id": 77, "season": 2026, "first_simulation_week": week,
     }
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_verified_refresh_offers_automatic_baseline_only_when_enabled(refresh_system, enabled):
+    _, _, coordinator = refresh_system
+    dependencies = coordinator.dependencies
+    notified = Event()
+    published = []
+
+    def observe(snapshot):
+        published.append(snapshot)
+        notified.set()
+
+    coordinator.dependencies = replace(
+        dependencies,
+        settings_loader=lambda: replace(dependencies.settings_loader(), auto_baseline_on_refresh=enabled),
+        on_verified_publication=observe,
+    )
+    submission = coordinator.submit(SnapshotRefreshRequest.model_validate(_request()))
+    completed = _wait(coordinator, submission.refresh_id)
+    assert completed.status == "completed"
+    if enabled:
+        assert notified.wait(2)
+        assert published[0].snapshot_id == completed.snapshot_id
+    else:
+        assert not notified.wait(0.1)
+
+
+def test_verified_refresh_admits_automatic_work_through_background_store(refresh_system, tmp_path, monkeypatch):
+    _, service, refresh = refresh_system
+    store = BackgroundRunStore(tmp_path / "automatic.runs.sqlite3")
+    background = BackgroundRunCoordinator(service, store, BackgroundRunPolicy())
+    scheduler = AutomaticBaselineScheduler(background)
+    dependencies = refresh.dependencies
+    refresh.dependencies = replace(
+        dependencies,
+        settings_loader=lambda: replace(dependencies.settings_loader(), auto_baseline_on_refresh=True),
+        on_verified_publication=scheduler.offer,
+    )
+    started = Event()
+
+    def observe(request, *, stop_requested):
+        assert request.snapshot.snapshot_id == refresh.current().snapshot_id
+        started.set()
+        deadline = time.monotonic() + 5
+        while not stop_requested() and time.monotonic() < deadline:
+            time.sleep(0.005)
+        assert stop_requested()
+        raise MonteCarloCancelled
+
+    monkeypatch.setattr(service, "run_baseline", observe)
+    try:
+        submitted = refresh.submit(SnapshotRefreshRequest.model_validate(_request()))
+        assert _wait(refresh, submitted.refresh_id).status == "completed"
+        assert started.wait(2)
+        run, = store.list()
+        assert run.run_type == "baseline"
+        assert run.status == "running"
+    finally:
+        scheduler.close()
+        assert background.close()
 
 
 def _write_manual_consolation_config(path, *, league_id: int = 77, season: int = 2026):

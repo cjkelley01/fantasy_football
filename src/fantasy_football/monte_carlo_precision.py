@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, replace
 from enum import Enum
@@ -15,6 +16,7 @@ from fantasy_football.lineup_optimizer import prepare_lineup_optimization
 from fantasy_football.monte_carlo import (
     IN_PROGRESS_FINAL_ASSUMPTION,
     MonteCarloBatchResult,
+    MonteCarloCancelled,
     MonteCarloConfig,
     combine_monte_carlo_batches,
     run_monte_carlo_batch,
@@ -383,6 +385,7 @@ def run_monte_carlo_to_precision(
     precision_configuration: PrecisionConfiguration,
     *,
     parallel_execution: ParallelExecutionConfiguration | None = None,
+    stop_requested: Callable[[], bool] | None = None,
 ) -> MonteCarloPrecisionResult:
     """Run deterministic path checkpoints until a league-wide stop."""
 
@@ -406,6 +409,8 @@ def run_monte_carlo_to_precision(
     )
     with executor_context as parallel_executor:
         while used < precision_configuration.maximum_paths:
+            if stop_requested is not None and stop_requested():
+                raise MonteCarloCancelled
             if used < precision_configuration.minimum_paths:
                 next_total = precision_configuration.minimum_paths
             else:
@@ -420,11 +425,14 @@ def run_monte_carlo_to_precision(
             )
             batch = (
                 run_monte_carlo_batch(
-                    snapshot, chunk, model, _lineup_workspace=workspace
+                    snapshot, chunk, model, _lineup_workspace=workspace,
+                    stop_requested=stop_requested,
                 )
                 if parallel_executor is None
                 else parallel_executor.run_batch(chunk).batch
             )
+            if stop_requested is not None and stop_requested():
+                raise MonteCarloCancelled
             batches.append(batch)
             used = next_total
             accumulated_config = replace(simulation_configuration, path_count=used)

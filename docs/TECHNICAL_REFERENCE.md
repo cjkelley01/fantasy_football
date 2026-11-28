@@ -1047,7 +1047,28 @@ validates result provenance against the snapshot, model, sampling inputs
 and precision identity. A reused response references the existing run.
 When none qualifies, the endpoint admits new work under the normal limits.
 The existing explicit baseline submission route always requests a new run.
-Refresh and page navigation do not call the ensure endpoint.
+Page navigation never calls the ensure endpoint. The opt-in verified refresh
+callback uses the same coordinator admission method directly.
+
+### Automatic baseline after verified refresh
+
+The local refresh coordinator offers a snapshot only after publication and
+inspection have succeeded, and only when `WAR_ROOM_AUTO_BASELINE` is true
+(default false). The process-local scheduler keeps one pending publication
+for the configured profile. Newer publications replace it. It requests
+cancellation of the previous scheduler-created run with reason
+`superseded_snapshot`, waits for terminal status, then admits the newest
+pending request. Reused runs are never scheduler-owned. A full analysis queue
+delays admission and a newer offer may replace the pending request.
+
+The initial request uses the existing projected-season policies and
+provisional Normal inputs (base dispersion 4.0, scale 0.2, seed 20261030).
+It checks precision first at 100 paths, then every 50, with a 1,000-path cap
+and the 95% family confidence, 0.005 half-width target. The bound may result
+in unmet precision. Sequential automatic work checks for cancellation between
+paths and before publishing a completed result. A cancelled partial batch
+publishes no result. Opt-in scheduling is process-local and offers no restart
+replay, periodic polling, or cross-publication equivalence.
 
 ### Shared saved forecast
 

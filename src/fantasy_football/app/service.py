@@ -706,13 +706,16 @@ class ApplicationService:
             hypothetical_final_roster=hypothetical[0].final_evolving_state.roster_entries,
         )
 
-    def run_baseline(self, request: BaselineAnalysisRequest) -> BaselineAnalysisResult:
+    def run_baseline(
+        self, request: BaselineAnalysisRequest, *, stop_requested: Callable[[], bool] | None = None,
+    ) -> BaselineAnalysisResult:
         loaded = self._load(request.snapshot)
         simulation = self._simulation(request.simulation, loaded=loaded)
         precision = self._precision(request.precision)
         self._validate_precision_paths(simulation, precision)
         result = run_monte_carlo_to_precision(
-            loaded.snapshot, simulation, self._model(request.outcome_model), precision
+            loaded.snapshot, simulation, self._model(request.outcome_model), precision,
+            stop_requested=stop_requested,
         )
         return BaselineAnalysisResult(
             provenance=self._provenance(

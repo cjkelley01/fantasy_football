@@ -20,6 +20,7 @@ from fantasy_football.app.contracts import (
     SnapshotRefreshResult,
     SnapshotRefreshSubmission,
     SnapshotSelector,
+    SnapshotSummary,
 )
 from fantasy_football.app.service import ApplicationService, ApplicationServiceError
 from fantasy_football.config import Settings, SettingsError, load_settings
@@ -57,6 +58,7 @@ class RefreshDependencies:
     settings_loader: Callable[[], Settings] = load_settings
     adapter: Callable[..., AdapterResult] = fetch_current_state
     manual_config: Path | None = None
+    on_verified_publication: Callable[[SnapshotSummary], None] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,11 +84,15 @@ class SnapshotRefreshCoordinator:
         self._futures: dict[str, Future[None]] = {}
 
     @classmethod
-    def production(cls, store: SnapshotStore, application: ApplicationService):
+    def production(
+        cls, store: SnapshotStore, application: ApplicationService,
+        on_verified_publication: Callable[[SnapshotSummary], None] | None = None,
+    ):
         return cls(RefreshDependencies(
             store=store,
             application=application,
             settings_loader=load_settings,
+            on_verified_publication=on_verified_publication,
         ))
 
     def _configuration(self) -> tuple[Settings, Path | None]:
@@ -311,6 +317,12 @@ class SnapshotRefreshCoordinator:
             with self._lock:
                 # Terminal completion and its result become observable atomically.
                 self._jobs[refresh_id] = _Job(final, completed)
+            notify = self.dependencies.on_verified_publication
+            if settings.auto_baseline_on_refresh and notify is not None:
+                try:
+                    notify(snapshot)
+                except Exception:
+                    LOGGER.exception("Automatic baseline notification failed after verified publication")
         except (
             SettingsError,
             EspnAdapterError,

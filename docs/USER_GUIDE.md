@@ -177,6 +177,13 @@ refresh is enabled, you can use saved data while War Room refreshes ESPN. A
 validated publication becomes active automatically. A failed refresh leaves
 saved data selected and offers refresh details for recovery.
 
+Set `WAR_ROOM_AUTO_BASELINE=true` in local configuration to opt in to a
+baseline after each verified ESPN refresh. This setting is independent of
+startup ESPN refresh. A newer verified snapshot stops superseded automatic
+work, and only the newest pending forecast starts after it stops. Explicit
+Simulation Center jobs keep their place. Use **Open run operations** to
+inspect the queued run, stop reason and result precision.
+
 War Room automatically prepares a projected season for the selected snapshot.
 **Home** distinguishes observed standings from the projected regular-season
 outlook. Open **Playoff Race** for the full forecast. If preparation fails, retry there. When evidence is

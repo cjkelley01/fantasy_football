@@ -8,17 +8,20 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 from threading import Event
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from fantasy_football import monte_carlo, search_orchestration
+from fantasy_football.monte_carlo import MonteCarloCancelled
 from fantasy_football.app.background import (
     BackgroundRunCoordinator,
     BackgroundRunPolicy,
     BackgroundRunStore,
     _now,
 )
+from fantasy_football.app.automatic_baseline import AutomaticBaselineScheduler
 from fantasy_football.app.contracts import (
     BaselineAnalysisRequest,
     ManualScenarioRequest,
@@ -174,6 +177,84 @@ def test_ensure_baseline_does_not_reuse_precision_limited_completion(background)
     second = coordinator.ensure_baseline(request)
     assert second.run_id != first.run_id
     assert not second.reused
+
+
+def test_superseded_automatic_run_stops_and_retains_no_result(background, monkeypatch):
+    snapshot, service, store, coordinator = background
+    started = Event()
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(), precision=_precision(),
+        outcome_model=_model(),
+    )
+
+    def run(_request, *, stop_requested):
+        started.set()
+        deadline = time.monotonic() + 5
+        while not stop_requested() and time.monotonic() < deadline:
+            time.sleep(0.005)
+        assert stop_requested()
+        raise MonteCarloCancelled
+
+    monkeypatch.setattr(service, "run_baseline", run)
+    accepted = coordinator.ensure_baseline(request, automatic=True)
+    assert started.wait(2)
+    coordinator.cancel(accepted.run_id, reason="superseded_snapshot")
+    terminal = _wait(store, accepted.run_id)
+    assert terminal.status == "cancelled"
+    assert terminal.stop_reason == "superseded_snapshot"
+    assert not terminal.result_available
+
+
+@pytest.mark.parametrize("reused_manual", [False, True])
+def test_automatic_baseline_scheduler_keeps_newest_and_never_cancels_reused_manual(background, reused_manual):
+    snapshot, service, _, _ = background
+    first = service.inspect_snapshot(_selector(snapshot))
+    intermediate, newest = [
+        first.model_copy(update={
+            "snapshot_id": item,
+            "published_at_utc": first.published_at_utc + timedelta(seconds=index),
+        })
+        for index, item in enumerate(("intermediate", "newest"), start=1)
+    ]
+    first_admission = Event()
+    cancellation_requested = Event()
+    cancellation_finished = Event()
+    latest_admission = Event()
+    admitted = []
+    cancelled = []
+
+    def ensure(request, *, automatic):
+        assert automatic
+        run_id = request.snapshot.snapshot_id
+        admitted.append(run_id)
+        is_first = len(admitted) == 1
+        (first_admission if is_first else latest_admission).set()
+        return SimpleNamespace(run_id=run_id, reused=is_first and reused_manual)
+
+    def cancel(run_id, *, reason):
+        cancelled.append((run_id, reason))
+        cancellation_requested.set()
+        return SimpleNamespace(status="cancel_requested")
+
+    scheduler = AutomaticBaselineScheduler(SimpleNamespace(
+        ensure_baseline=ensure, cancel=cancel,
+        store=SimpleNamespace(get=lambda _id: SimpleNamespace(
+            status="cancelled" if cancellation_finished.is_set() else "cancel_requested",
+        )),
+    ))
+    try:
+        scheduler.offer(first)
+        assert first_admission.wait(2)
+        if not reused_manual:
+            scheduler.offer(intermediate)
+            assert cancellation_requested.wait(2)
+        scheduler.offer(newest)
+        cancellation_finished.set()
+        assert latest_admission.wait(2)
+        assert admitted == [first.snapshot_id, newest.snapshot_id]
+        assert cancelled == ([] if reused_manual else [(first.snapshot_id, "superseded_snapshot")])
+    finally:
+        scheduler.close()
 
 
 def test_shared_forecast_uses_retained_compatible_run_and_rejects_expiry(background, monkeypatch):

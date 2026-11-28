@@ -164,3 +164,12 @@ def test_startup_refresh_invalid_value_fails_closed():
         load_settings(
             env_file=None, environ={**VALID_ENV, "WAR_ROOM_AUTO_REFRESH": "yes"}
         )
+
+
+def test_automatic_baselines_are_independent_and_opt_in():
+    assert not load_settings(env_file=None, environ=VALID_ENV).auto_baseline_on_refresh
+    settings = load_settings(env_file=None, environ={**VALID_ENV, "WAR_ROOM_AUTO_BASELINE": "true"})
+    assert settings.auto_baseline_on_refresh
+    assert not settings.auto_refresh_on_startup
+    with pytest.raises(SettingsError, match="WAR_ROOM_AUTO_BASELINE"):
+        load_settings(env_file=None, environ={**VALID_ENV, "WAR_ROOM_AUTO_BASELINE": "yes"})
