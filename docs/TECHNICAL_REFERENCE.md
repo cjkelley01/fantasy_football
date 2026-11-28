@@ -324,6 +324,14 @@ reserve occupants with positive effective projections in player-ID order.
 Missing and explicit-zero records retain their canonical classifications and
 neither triggers activation. Each lookup observes the current roster and week.
 Strict IR and the reference blocker lookup retain their existing checks.
+Joint IR reconciliation selects candidate teams from the entering roster in one
+pass because each reconciliation affects only the acting team. It materializes
+compact state when the first trial needs it, keeps that state across unchanged
+teams, and invalidates it when a selected reference branch replaces the state.
+Activation trials visit only configured ordinary slots eligible for the
+recovering player, in existing slot order. A standalone compact activation
+validates before mutating the current branch. Activation with a paired drop
+still evaluates that drop and activation in an isolated fork.
 
 `PreparedNormalOutcomes` reuses immutable historical JSON key fragments, preserving
 the full player-week universe, both SHA-256 counters and identical Box–Muller

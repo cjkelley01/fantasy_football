@@ -598,8 +598,9 @@ class CompactSeasonState:
                 fail(
                     f"strict IR evidence says player={player_id} remains IR-eligible in week={self.scoring_week}"
                 )
-        candidate = self.fork()
+        candidate = self
         if drop_player_id is not None:
+            candidate = self.fork()
             candidate.drop_player(team_id=team_id, player_id=drop_player_id)
         try:
             slot = prepared.slot_index(ordinary_slot_id)

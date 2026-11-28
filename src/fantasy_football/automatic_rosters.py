@@ -253,17 +253,17 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
         for rule in snapshot.rules.lineup_slots
         if rule.kind is not SlotKind.RESERVE and rule.capacity > 0
     )
-    for team_id in sorted(eligible_teams):
-        if not any(
-            entry.team_id == team_id
-            and (
-                entry.lineup_slot_id in reserve
-                or workspace.players[entry.player_id].injury_status in {"OUT", "IR"}
-            )
-            for entry in state.roster_entries
-        ):
-            continue
-        compact = CompactSeasonState.from_reference(prepared, state)
+    candidate_teams = {
+        entry.team_id
+        for entry in state.roster_entries
+        if entry.team_id in eligible_teams
+        and (
+            entry.lineup_slot_id in reserve
+            or workspace.players[entry.player_id].injury_status in {"OUT", "IR"}
+        )
+    }
+    compact = None
+    for team_id in sorted(candidate_teams):
 
         def injured_entries(current_state, current_team):
             return tuple(
@@ -282,6 +282,8 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
             )
 
         for entry in injured_entries(state, team_id):
+            if compact is None:
+                compact = CompactSeasonState.from_reference(prepared, state)
             for slot in sorted(reserve):
                 branch = compact.fork()
                 try:
@@ -296,11 +298,15 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
         for recovered in _required_ir_blockers(
             snapshot, state, team_id, workspace=workspace
         ):
+            if compact is None:
+                compact = CompactSeasonState.from_reference(prepared, state)
             current_entry = next(
                 item for item in state.roster_entries if item.player_id == recovered
             )
+            eligible_slots = workspace.players[recovered].eligible_lineup_slot_ids
+            activation_slots = tuple(slot for slot in ordinary if slot in eligible_slots)
             choices = []
-            for slot in ordinary:
+            for slot in activation_slots:
                 branch = compact.fork()
                 try:
                     branch.activate_from_ir(
@@ -315,7 +321,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     current_entry.lineup_slot_id
                     not in workspace.players[injured.player_id].eligible_lineup_slot_ids
                     or injured.lineup_slot_id
-                    not in workspace.players[recovered].eligible_lineup_slot_ids
+                    not in eligible_slots
                 ):
                     continue
                 swapped = replace(
@@ -383,7 +389,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                             else:
                                 local.append(branch.to_reference())
                         else:
-                            for slot in ordinary:
+                            for slot in activation_slots:
                                 branch = compact.fork()
                                 try:
                                     branch.activate_from_ir(
@@ -419,7 +425,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                 )
 
             state = min(choices, key=key)
-            compact = CompactSeasonState.from_reference(prepared, state)
+            compact = None
     return state
 
 
