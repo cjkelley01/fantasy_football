@@ -481,6 +481,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
 | POST | `/api/v1/analyses/action-search` | `ActionSearchRequest` | `ActionSearchResult` | 200 |
 | POST | `/api/v1/runs/baseline` | `BaselineAnalysisRequest` | `BackgroundRunSubmission` | 202 |
+| POST | `/api/v1/runs/baseline/ensure` | `BaselineAnalysisRequest` | `BaselineAdmission` | 200 reused, 202 queued |
 | POST | `/api/v1/runs/manual-scenario` | `ManualScenarioRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/runs/action-search` | `ActionSearchRequest` | `BackgroundRunSubmission` | 202 |
 | GET | `/api/v1/runs` | `none` | `array[BackgroundRunRecord]` | 200 |
@@ -1034,6 +1035,19 @@ the latest completed, verified publication time for the configured league and
 season from the refresh coordinator's process-local records, or null if the
 service has no such record. The timestamp comes from refresh completion
 and is separate from immutable snapshot retrieval and retained-run times.
+
+### Baseline admission for automated callers
+
+The ensure endpoint validates the snapshot and ordinary baseline policy.
+Under the background coordinator's submission lock it checks for an exact
+stored request match. An identical queued or running baseline is reused.
+A completed match must be unexpired, have complete path coverage for its
+executed prefix, and meet the original precision profile. The endpoint
+validates result provenance against the snapshot, model, sampling inputs
+and precision identity. A reused response references the existing run.
+When none qualifies, the endpoint admits new work under the normal limits.
+The existing explicit baseline submission route always requests a new run.
+Refresh and page navigation do not call the ensure endpoint.
 
 ### Shared saved forecast
 

@@ -4,6 +4,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 from threading import Event
@@ -114,6 +115,65 @@ def test_background_baseline_lifecycle_and_direct_parity(background) -> None:
     assert result.result["teams"] == direct.model_dump(mode="json")["teams"]
     assert result.result["provenance"]["engine_run_identity_sha256"] == direct.provenance.engine_run_identity_sha256
     assert store.progress(submission.run_id).status == "completed"
+
+
+def test_ensure_baseline_reuses_active_and_qualified_completed_runs(background, monkeypatch) -> None:
+    snapshot, service, store, coordinator = background
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(), precision=_precision(),
+        outcome_model=_model(),
+    )
+    release = Event()
+    original = service.run_baseline
+
+    def blocked(request):
+        if not release.wait(timeout=10):
+            raise AssertionError("Test did not release the baseline worker")
+        return original(request)
+
+    monkeypatch.setattr(service, "run_baseline", blocked)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as callers:
+            submissions = list(callers.map(coordinator.ensure_baseline, [request, request]))
+        assert len({item.run_id for item in submissions}) == 1
+        assert sorted(item.reused for item in submissions) == [False, True]
+        assert len(store.list()) == 1
+    finally:
+        release.set()
+    run_id = submissions[0].run_id
+    assert _wait(store, run_id).status == "completed"
+    with TestClient(create_app(service, background_coordinator=coordinator)) as client:
+        response = client.post("/api/v1/runs/baseline/ensure", json=request.model_dump(mode="json"))
+        assert response.status_code == 200
+        assert response.json()["run_id"] == run_id
+        assert response.json()["reused"] is True
+        with store._connection() as connection:
+            connection.execute(
+                "UPDATE runs SET expires_at=? WHERE run_id=?",
+                ((_now() - timedelta(seconds=1)).isoformat(), run_id),
+            )
+        response = client.post("/api/v1/runs/baseline/ensure", json=request.model_dump(mode="json"))
+        assert response.status_code == 202
+        assert response.json()["run_id"] != run_id
+        assert response.json()["reused"] is False
+        explicit = client.post("/api/v1/runs/baseline", json=request.model_dump(mode="json"))
+        assert explicit.status_code == 202
+        assert explicit.json()["run_id"] != response.json()["run_id"]
+
+
+def test_ensure_baseline_does_not_reuse_precision_limited_completion(background) -> None:
+    snapshot, _, store, coordinator = background
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(),
+        precision=_precision().model_copy(update={"target_half_width_probability": 0.005}),
+        outcome_model=_model(),
+    )
+    first = coordinator.ensure_baseline(request)
+    assert _wait(store, first.run_id).status == "completed"
+    assert store.result(first.run_id).result["league_wide_precision_reached"] is False
+    second = coordinator.ensure_baseline(request)
+    assert second.run_id != first.run_id
+    assert not second.reused
 
 
 def test_shared_forecast_uses_retained_compatible_run_and_rejects_expiry(background, monkeypatch):

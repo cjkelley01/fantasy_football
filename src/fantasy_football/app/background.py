@@ -18,11 +18,16 @@ from threading import Event, Lock
 from typing import Literal
 from uuid import uuid4
 
+from pydantic import ValidationError
+
 from fantasy_football.app.contracts import (
     BackgroundProgress,
     BackgroundResultSummary,
     BackgroundRunRecord,
     BackgroundRunSubmission,
+    BaselineAdmission,
+    BaselineAnalysisRequest,
+    BaselineAnalysisResult,
     BuildProvenance,
     CandidateActionDetail,
     CandidateDetail,
@@ -31,7 +36,8 @@ from fantasy_football.app.contracts import (
     CompletedStateDetail,
     TeamScenarioResult,
 )
-from fantasy_football.app.service import ApplicationService, ApplicationServiceError
+from fantasy_football.app.service import ApplicationService, ApplicationServiceError, _sha256
+from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
 from fantasy_football.postseason import PostseasonCapabilityError
 
 _ACTIVE = ("queued", "running", "cancel_requested")
@@ -318,6 +324,18 @@ class BackgroundRunStore:
                 "AND result_json IS NOT NULL AND expires_at>? "
                 "ORDER BY finished_at DESC, created_at DESC, run_id",
                 (_text(_now()),),
+            ))
+
+    def matching_baselines(self, snapshot_id: str, request_json: str) -> tuple[sqlite3.Row, ...]:
+        with self._connection() as connection:
+            return tuple(connection.execute(
+                "SELECT run_id, status, created_at, result_json FROM runs "
+                "WHERE run_type='baseline' AND snapshot_id=? AND request_sha256=? AND request_json=? "
+                "AND (status IN ('queued','running') OR "
+                "(status='completed' AND result_json IS NOT NULL AND expires_at>?)) "
+                "ORDER BY CASE WHEN status IN ('queued','running') THEN 0 ELSE 1 END, "
+                "finished_at DESC, created_at, run_id",
+                (snapshot_id, _digest(request_json), request_json, _text(_now())),
             ))
 
     def active_ids(self) -> tuple[str, ...]:
@@ -654,8 +672,8 @@ class BackgroundRunCoordinator:
         self._closing = False
         self._lease_released = False
 
-    def _validate(self, run_type: str, request) -> None:
-        self.service._load(request.snapshot)
+    def _validate(self, run_type: str, request):
+        loaded = self.service._load(request.snapshot)
         if run_type == "action_search":
             resources = request.resources
             if resources.wall_clock_seconds is None or resources.evaluation_state_limit is None:
@@ -686,19 +704,64 @@ class BackgroundRunCoordinator:
                     "Requested simulation paths exceed the background admission policy.",
                     requested_paths=request.simulation.path_count, maximum_paths=maximum,
                 )
+        return loaded
 
     def submit(self, run_type: Literal["baseline", "manual_scenario", "action_search"], request) -> BackgroundRunSubmission:
-        self._validate(run_type, request)
+        submission, _ = self._submit(run_type, request, reuse_baseline=False)
+        return submission
+
+    def ensure_baseline(self, request: BaselineAnalysisRequest) -> BaselineAdmission:
+        submission, reused = self._submit("baseline", request, reuse_baseline=True)
+        return BaselineAdmission(**submission.model_dump(), reused=reused)
+
+    def _compatible_completed_baseline(self, row, request: BaselineAnalysisRequest, canonical_sha256: str) -> bool:
+        try:
+            result = BaselineAnalysisResult.model_validate_json(row["result_json"])
+        except ValidationError:
+            return False
+        provenance = result.provenance
+        model = self.service._model(request.outcome_model)
+        precision = self.service._precision(request.precision)
+        return (
+            result.league_wide_precision_reached
+            and result.stopping_reason == "precision_reached"
+            and result.incomplete_paths == 0
+            and result.precision_config_sha256 == precision_configuration_fingerprint(precision)
+            and request.precision.minimum_paths <= result.completed_paths == result.requested_paths <= request.precision.maximum_paths
+            and provenance.snapshot_id == request.snapshot.snapshot_id
+            and provenance.canonical_sha256 == canonical_sha256
+            and provenance.effective_request_sha256 == _sha256(request.model_dump(mode="json"))
+            and provenance.model_id == model.model_id
+            and provenance.model_parameters == model.parameters
+            and provenance.master_seed == request.simulation.master_seed
+            and provenance.first_path_index == request.simulation.first_path_index
+            and provenance.requested_path_count == result.requested_paths
+        )
+
+    def _submit(
+        self, run_type: Literal["baseline", "manual_scenario", "action_search"],
+        request, *, reuse_baseline: bool,
+    ) -> tuple[BackgroundRunSubmission, bool]:
+        loaded = self._validate(run_type, request)
+        payload = request.model_dump_json()
         with self._lock:
             if self._closing:
                 raise ApplicationServiceError(
                     "background_coordinator_closing", "resource_exhausted",
                     "The application is shutting down and cannot accept new analyses.",
                 )
+            if reuse_baseline:
+                for row in self.store.matching_baselines(request.snapshot.snapshot_id, payload):
+                    if row["status"] != "completed" or self._compatible_completed_baseline(
+                        row, request, loaded.metadata.canonical_sha256,
+                    ):
+                        return BackgroundRunSubmission(
+                            run_id=row["run_id"], run_type="baseline",
+                            status=row["status"], created_at_utc=_parse(row["created_at"]),
+                        ), True
             if self.store.active_count() >= self.policy.maximum_active_runs + self.policy.maximum_pending_runs:
                 raise ApplicationServiceError("background_queue_full", "resource_exhausted", "The bounded background run queue is full.")
             run_id, event = str(uuid4()), Event()
-            payload = request.model_dump_json()
             submission = self.store.create(
                 run_id, run_type, payload, request.snapshot.snapshot_id, self.service.build,
                 _now() + timedelta(seconds=self.policy.retention_seconds),
@@ -717,7 +780,7 @@ class BackgroundRunCoordinator:
                 ) from exc
             self._futures[run_id] = future
         future.add_done_callback(lambda completed, identity=run_id: self._release(identity, completed))
-        return submission
+        return submission, False
 
     def _execute(self, run_id: str, run_type: str, request, event: Event) -> None:
         if not self.store.transition_running(run_id):

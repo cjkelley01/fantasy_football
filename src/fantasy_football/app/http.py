@@ -27,6 +27,7 @@ from fantasy_football.app.contracts import (
     BackgroundResultSummary,
     BackgroundRunRecord,
     BackgroundRunSubmission,
+    BaselineAdmission,
     BaselineAnalysisRequest,
     BaselineAnalysisResult,
     CandidateDetail,
@@ -434,6 +435,16 @@ def create_app(
         coordinator: BackgroundRunCoordinator = Depends(runs),
     ) -> BackgroundRunSubmission:
         return coordinator.submit("baseline", body)
+
+    @app.post("/api/v1/runs/baseline/ensure", response_model=BaselineAdmission)
+    def ensure_baseline(
+        body: BaselineAnalysisRequest,
+        response: Response,
+        coordinator: BackgroundRunCoordinator = Depends(runs),
+    ) -> BaselineAdmission:
+        admission = coordinator.ensure_baseline(body)
+        response.status_code = status.HTTP_200_OK if admission.reused else status.HTTP_202_ACCEPTED
+        return admission
 
     @app.post(
         "/api/v1/runs/manual-scenario", response_model=BackgroundRunSubmission,
