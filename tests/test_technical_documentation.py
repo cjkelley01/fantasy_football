@@ -109,8 +109,8 @@ def test_product_workspace_availability_matches_shell_navigation() -> None:
     product = read("README.md")
     interface = read("docs/INTERFACE.md")
     navigation = read("frontend/src/App.tsx").split("function NavButtons(", 1)[1]
-    for name in ("Home", "My Team", "League Overview", "Playoff Race", "League Matchups", "Season Archive", "Transactions"):
-        assert f"/>{name}</button>" in navigation
+    for name in ("Home", "My Team", "League Overview", "Playoff Race", "League Matchups", "Season Archive", "Records & Leaderboards", "Transactions"):
+        assert f"/>{name}</button>" in navigation.replace("&amp;", "&")
         assert name in product and name in interface
     for boundary in (
         "Current-week analysis and engine interfaces",
