@@ -625,3 +625,15 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .transaction-prior ul { list-style:none; padding:0; }
 .transaction-prior li { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.4rem; padding:.7rem 0; border-block-end:1px solid var(--line); }
 .transaction-prior li p { margin:0; color:var(--muted); font-size:.85rem; }
+
+.product-nav-group > span {
+  display: block;
+  padding: .45rem .55rem .2rem;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.workspace-sidebar .product-nav-group > button,
+.mobile-menu .product-nav-group > button { padding-inline-start: .9rem; }
+
+.home-detail-links { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }

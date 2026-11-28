@@ -29,23 +29,13 @@ Mandatory tactical fields, constellations, spatial maps and the immersive room m
 
 ## User journey and navigation
 
-Follow [USER_GUIDE first use](USER_GUIDE.md#install-and-launch-safely), then deliberately select the intended canonical snapshot. The shell unifies snapshot selection, connection, observed active-run count, refresh, theme and source/build context. Desktop and narrow-screen navigation prioritize Home and Transactions. Home
-shows the league briefing and Command Center. Transactions brings projected
-discovery, retained action searches and manual evaluation into one workspace.
-Home and Transactions are the only persistent destinations. Home's **Standings & scores**
-disclosure provides observed standings, recent results, **All matchups**, and
-**Past seasons**. Team Focus includes the selected team's observed roster.
-**Retained forecast evidence** opens detailed baseline inspection from the Home
-forecast. **Open run operations** in the header provides monitoring and run
-history. The old League Overview and Playoff Race URLs open the relevant Home
-section. Team Overview, Matchups, Archive, and operational URLs remain usable
-as detail links. The deferred Insights URL opens Home. The mobile menu closes
+Follow [USER_GUIDE first use](USER_GUIDE.md#install-and-launch-safely), then deliberately select the intended canonical snapshot. The shell unifies snapshot selection, connection, observed active-run count, refresh, theme and source/build context. Home shows the selected manager's briefing and a compact league outlook. The fixed sidebar and mobile menu provide direct access to Home, My Team, League Overview, Playoff Race, League Matchups, Season Archive, and Transactions. League Overview provides observed standings and recent results, with links to matchups and the archive. Playoff Race contains the Command Center and its Retained forecast evidence inspector. Transactions brings projected discovery, retained action searches and manual evaluation together. Open run operations in the header provides monitoring and run history. The mobile menu closes
 on navigation and moves focus to the destination. Browser Back restores a
 contextual entry control when it is still available.
 
 | Task | Workspace |
 |---|---|
-| Understand league outlook | Open Home for the projected season. Configure a matching Monte Carlo forecast or inspect retained forecast evidence from the Command Center. |
+| Understand league outlook | Open Playoff Race for the full projected season. Configure a matching Monte Carlo forecast or inspect retained forecast evidence from the Command Center. |
 | Explore hypothetical actions | Configure a finite universe in Transactions Discover and inspect retained paths there. |
 | Test a specific exchange | Commit a Trade Lab draft, review pins/settings and intentionally evaluate aggregate final ownership. |
 | Follow or reopen work | Reopen transaction decisions in Prior analyses. Monitor and cancel runs through run operations. |
@@ -98,25 +88,22 @@ snapshot and policy during the session.
 
 The optional header manager selector restores a valid remembered choice, then
 uses the configured local default when it resolves to one primary team. The
-selection is stored by league and season. **Your team** below the league
-outlook discloses the observed record, standings, points, and known matchup
+selection is stored by league and season. **Your team** starts open on Home and shows the observed record, standings, points, and known matchup
 and links to roster and matchup details. Home remains usable without a manager
 mapping. Existing saved data remains available during refresh and after failed
 refreshes. A validated publication activates the new snapshot.
 
-Home uses the Command Center with a projection-led presentation. Compatible
-Monte Carlo evidence adds qualification estimates to the existing projected
-rank order and championship and placement context below the projected bracket.
-Team Focus labels evidence by source. The legacy League Overview and Playoff
-Race routes open the same Home canvas. Transactions opens the existing
-analysis workspaces and leaves their individual links available.
+Home links to League Overview and Playoff Race for their detailed evidence. Home
+uses a compact deterministic outlook from the projected season.
 
 ## League Overview
 
-Home contains the **League Command Center**. Playoff Race and Season
-Journey share a canvas that stacks on narrow screens. Postseason Outlook sits
-below. Observed standings, matchups, archive links, and detailed projected results
-remain available. Retained forecast evidence remains available for detailed inspection.
+League Overview contains observed standings, recent results and current pairings.
+The championship archive, complete matchup browser and archive index have direct links.
+
+The dedicated Playoff Race route contains the **League Command Center**. Playoff Race
+and Season Journey share a canvas that stacks on narrow screens. Postseason Outlook
+sits below. Projected season details and retained forecast evidence remain available.
 
 The Command Center starts with the automatically prepared projected season.
 Automatic promotion uses the newest compatible completed baseline requested in
@@ -137,7 +124,7 @@ remains independently available and an explicit mode choice is tied to the
 snapshot during the session.
 
 Playoff Race orders the projected view by regular-season finish and labels the
-supplied championship qualification and postseason seed separately. Home layers Monte Carlo qualification probabilities onto the projected rank order. The retained forecast evidence viewer also supplies detailed probability comparisons.
+supplied championship qualification and postseason seed separately. The Command Center layers Monte Carlo qualification probabilities onto the projected rank order. The retained forecast evidence viewer also supplies detailed probability comparisons.
 Team Focus exposes the supplied sampling interval, qualifying path counts, and
 precision status. Missing probabilities and intervals remain unavailable. The
 configured championship field size is shown as a reference. League seeding
@@ -186,7 +173,7 @@ confirmed path. Narrow layouts stack rounds and keep the same textual source
 references. Unresolved participants and outcomes stay explicit, and team
 buttons provide the same Team Focus interaction by keyboard and touch.
 
-Postseason Outlook leads with the supplied projected champion. Home shows
+Postseason Outlook leads with the supplied projected champion. The Command Center shows
 the championship and consolation brackets when consolation is configured or
 matchups are supplied. Mobile shows one at a time through a local selector.
 The selector preserves Team Focus and expanded matchup evidence.
@@ -209,7 +196,7 @@ The observed section shows standings and the known team pairings for the snapsho
 
 ## Playoff Race
 
-Open **Retained forecast evidence** from Home or open an applicable baseline result from run operations. Select a retained completed baseline with available result for the active snapshot. The newest usable matching run is the deterministic default (finish/creation time, then run ID); explicit selection or a preferred run from Simulation Center changes the complete evidence context. The viewer never submits work.
+Open **Retained forecast evidence** from Playoff Race or open an applicable baseline result from run operations. Select a retained completed baseline with available result for the active snapshot. The newest usable matching run is the deterministic default (finish/creation time, then run ID); explicit selection or a preferred run from Simulation Center changes the complete evidence context. The viewer never submits work.
 
 | Implemented form | Meaning |
 |---|---|

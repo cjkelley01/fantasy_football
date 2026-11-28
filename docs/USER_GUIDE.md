@@ -134,13 +134,15 @@ If refresh reports a late error, inspect any publication identity/committed indi
 
 Missing projections are not confirmed actual zeros or proof a player will not participate. Policy-imputed zeros and explicit ESPN zeros remain distinct. A snapshot passing preservation validation can still lack an analytical capability. Inspect the finding; do not edit the snapshot or supply guessed evidence. Startup selects the newest saved snapshot for the configured league/season; saved snapshots remain in league context. Set `WAR_ROOM_AUTO_REFRESH=true` in local configuration to opt into read-only retrieval on startup; the default displays cached data and offers **Refresh now**. The header shows the actual league name and retrieval time; cached data is not a claim of a fresh ESPN observation.
 
-Home shows **Recent results** in **Standings & scores** for the latest completed regular-season matchup period that reconciles with the active snapshot's standings. The panel uses the saved snapshot's scores and can be unavailable if evidence is incomplete. Open **Home → Standings & scores → All matchups** and select a period to browse completed scores or scheduled pairings. Refresh and choose the latest validated snapshot to see newer results.
+**League Overview** shows **Recent results** for the latest completed regular-season matchup period that reconciles with the active snapshot's standings. The panel uses the saved snapshot's scores and can be unavailable if evidence is incomplete. Open **League Overview → All matchups** or choose **League Matchups** in navigation. Select a period to browse completed scores or scheduled pairings. Refresh and choose the latest validated snapshot to see newer results.
 
 ## Browse the local Season Archive
 
 Configure `WAR_ROOM_HISTORY_ARCHIVE` with the local schema-2 archive path, `WAR_ROOM_HISTORY_SOURCE` with its JSON source record containing `revision` and `sha256`, and `WAR_ROOM_HISTORY_LEAGUE_ID` with the matching ESPN league ID. Set all three process environment variables in the terminal before starting War Room. Absolute paths let the launcher resolve the files consistently. Keep both files outside Git.
 
 Use the header's **Manager perspective** and the archive's **Season** selector to see a mapped manager's archived finish above the league standings.
+
+Open **Season Archive** directly under **History** in navigation.
 
 The server validates the pair on startup and serves the completed-season projection to **Season Archive**. A bad or incomplete configuration fails startup with a diagnostic. An app started without any of these variables remains usable and reports that history is unconfigured. To adopt a newer valid archive, restart with its matching source record. The app keeps serving its validated in-memory history while running.
 
@@ -177,12 +179,11 @@ saved data selected and offers refresh details for recovery.
 
 War Room automatically prepares a projected season for the selected snapshot.
 **Home** distinguishes observed standings from the projected regular-season
-outlook. If preparation fails, retry from the outlook. When evidence is
+outlook. Open **Playoff Race** for the full forecast. If preparation fails, retry there. When evidence is
 unsupported, review the reason and refresh or select a different saved snapshot.
 On mobile, use the Journey's week buttons to jump to the first week, the snapshot
 boundary when available, or the last displayed week. In Postseason Outlook,
-choose **Championship** or **Consolation** when both are supported. Open **Your
-team** for personal matchup context when a manager is mapped, or select any team
+choose **Championship** or **Consolation** when both are supported. **Your team** starts open on Home when a manager is mapped, or select any team
 for its observed roster and season detail.
 
 Expand **Projected season details** to inspect weekly scores, lineups, and modeled
@@ -277,7 +278,7 @@ Observed records/standings/points are snapshot facts, not forecasts. Missing pat
 1. Use **Simulation Center → Monitor** to inspect the selected run's lifecycle and actual progress. **Queued**, **Running** and cancellation-pending states are not terminal. Baseline/manual progress can be coarse; there is no guaranteed countdown or percentage for an unknown universe.
 2. To stop work, request cooperative cancellation and wait for acknowledgement/status. An active analytical batch can finish first; already committed completion can win the race. Closing a tab, panel or workspace does not cancel accepted server work. Do not automatically resubmit an ambiguous submission error: the backend may have accepted it.
 3. In **History**, use the current snapshot's type/status/text filters and select a retained run. The browser starts from the newest 50 returned records and filters locally, so an absent row is not proof it never existed. Expired/deleted/unavailable results cannot be reopened.
-4. Use **Open results** for a completed available run: baseline opens Playoff Race, action search opens Explorer, and manual opens Trade Lab's retained result. Opening history does not resimulate it or restore a historical editable draft. Recheck identity and age before using older output.
+4. Use **Open results** for a completed available run: baseline opens Retained forecast evidence, action search opens Explorer, and manual opens Trade Lab's retained result. Opening history does not resimulate it or restore a historical editable draft. Recheck identity and age before using older output.
 
 History is bounded, not indefinite. A confirmed terminal-run deletion removes that run's retained analytical data, not immutable source snapshots. Restart classifies unfinished application work as interrupted; there is **no automatic HTTP analysis resume**. Numerical checkpoints are a separate engine facility.
 

@@ -1,7 +1,7 @@
 import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
 import {useProjectedSeason} from "./useProjectedSeason";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Database, FlaskConical, Menu, Moon, RefreshCw, Settings, ShieldCheck, Sun, Trophy, Users, X } from "lucide-react";
+import { Activity, CalendarDays, Database, FlaskConical, History, Menu, Moon, RefreshCw, Settings, ShieldCheck, Sun, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./types/api";
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
@@ -149,7 +149,7 @@ export function App() {
     const previous = focusedRoute.current;
     focusedRoute.current = route;
     const target = returnFocus.current ??
-      (destination === "league" ? "home-standings" : destination === "playoffs" ? "command-race" : undefined);
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "command-race" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -190,7 +190,7 @@ export function App() {
   const projection=useProjectedSeason(selected);
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
-  const homeRoute = ["home", "league", "playoffs"].includes(destination);
+  const homeRoute = destination === "home";
   const activeRuns=runs.filter(run=>["queued","running","cancel_requested"].includes(run.status));
   const acceptPublication=useCallback((publication:SnapshotRefreshResult)=>{const snapshot=publication.snapshot;requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);},[]);
 
@@ -214,22 +214,26 @@ export function App() {
       <div className="workspace-content">
     <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
     {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard snapshot={selected} profileUnavailable={profileUnavailable} projected={projection.state.status==="available"?projection.state.result:undefined} managerState={managerState}
-      openTeam={()=>navigate("team")} openMatchups={()=>navigate("matchups")}>
+      openTeam={()=>navigate("team")} openMatchups={()=>navigate("matchups")}
+      openLeague={()=>navigate("league")} openPlayoffRace={()=>navigate("playoffs")}/>
+    :destination==="league"?<div className="surface workspace-page">
+      <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
+      <LeagueSnapshotDetails snapshot={selected} openArchive={year=>go({destination:"history",year},true)}/>
+      <div className="home-detail-links">
+        <button id="home-all-matchups" className="workspace-action" type="button" onClick={()=>navigate("matchups")}>All matchups</button>
+        <button id="home-past-seasons" className="workspace-action" type="button" onClick={()=>navigate("history")}>Past seasons</button>
+      </div>
+    </div>:destination==="playoffs"?<div className="surface workspace-page">
+      <header className="hero workspace-page-heading"><h1>Playoff Race</h1></header>
       <CommandCenter key={forecastSnapshotKey} snapshot={selected} projection={projection} runs={runs}
         runListStatus={runListStatus} loadRuns={readRuns} forecastRequests={forecastRequests} layered
         modePreference={{choice:forecastMode?.snapshotKey===forecastSnapshotKey?forecastMode.mode:undefined,select:mode=>setForecastMode({snapshotKey:forecastSnapshotKey,mode})}}
         openCompatibleSimulation={()=>{navigate("simulation");setMatchProjectionInitially(true)}}
         openBaselineEvidence={()=>navigate("baselineEvidence")}/>
-      <details open={destination==="league" || undefined}>
-        <summary id="home-standings">Standings &amp; scores</summary>
-        <LeagueSnapshotDetails snapshot={selected} openArchive={year=>go({destination:"history",year},true)}/>
-        <button id="home-all-matchups" className="workspace-action" type="button" onClick={()=>navigate("matchups")}>All matchups</button>
-        <button id="home-past-seasons" className="workspace-action" type="button" onClick={()=>navigate("history")}>Past seasons</button>
-      </details>
       <details><summary>Projected season details</summary>
         {projection.state.status==="available" && <ProjectedBaseline snapshot={selected} projection={projection}/>}
       </details>
-    </HomeDashboard>:(["transactions","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
+    </div>:(["transactions","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
       <p role="status" className="runtime-caveat">Loading Transactions context...</p>:<TransactionsWorkspace
       key={`${forecastSnapshotKey}:${managerState.selected}`} snapshot={selected}
       managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":"discover"} advancedInitially={actionSearch}
@@ -256,11 +260,27 @@ function NavButtons({
   destination, navigate,
 }: { destination: Destination; navigate: (id: Destination) => void }) {
   const section = destination==="trades" || destination==="opportunities" || destination==="priorAnalyses" ? "transactions" :
-    ["league","playoffs","team","matchups","history","baselineEvidence"].includes(destination) ? "home" : destination;
+    destination==="baselineEvidence" ? "playoffs" : destination;
   return (
     <nav className="product-primary" aria-label="Primary navigation">
       <button type="button" className={section==="home"?"active":""} aria-current={section==="home"?"page":undefined}
         onClick={()=>navigate("home")}><Users aria-hidden="true"/>Home</button>
+      <button type="button" className={section==="team"?"active":""} aria-current={section==="team"?"page":undefined}
+        onClick={()=>navigate("team")}><Users aria-hidden="true"/>My Team</button>
+      <div className="product-nav-group" role="group" aria-label="League">
+        <span aria-hidden="true">League</span>
+        <button type="button" className={section==="league"?"active":""} aria-current={section==="league"?"page":undefined}
+          onClick={()=>navigate("league")}><Users aria-hidden="true"/>League Overview</button>
+        <button type="button" className={section==="playoffs"?"active":""} aria-current={section==="playoffs"?(destination==="playoffs"?"page":"location"):undefined}
+          onClick={()=>navigate("playoffs")}><Trophy aria-hidden="true"/>Playoff Race</button>
+        <button type="button" className={section==="matchups"?"active":""} aria-current={section==="matchups"?"page":undefined}
+          onClick={()=>navigate("matchups")}><CalendarDays aria-hidden="true"/>League Matchups</button>
+      </div>
+      <div className="product-nav-group" role="group" aria-label="History">
+        <span aria-hidden="true">History</span>
+        <button type="button" className={section==="history"?"active":""} aria-current={section==="history"?"page":undefined}
+          onClick={()=>navigate("history")}><History aria-hidden="true"/>Season Archive</button>
+      </div>
       <button type="button" className={section==="transactions"?"active":""} aria-current={section==="transactions"?(destination==="transactions"?"page":"location"):undefined}
         onClick={()=>navigate("transactions")}><FlaskConical aria-hidden="true"/>Transactions</button>
     </nav>

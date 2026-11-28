@@ -114,7 +114,7 @@ test("browses verified results and scheduled pairings without mixing their score
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("heading", {name:snapshot.league_name! });
-  await user.click(screen.getByText("Standings & scores", {selector:"summary"}));
+  await user.click(screen.getByRole("button",{name:"League Overview"}));
   await user.click(screen.getByRole("button", { name: "All matchups" }));
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
   expect(picker).toHaveValue("8");
@@ -143,8 +143,7 @@ test("remembers a manager perspective without changing the active snapshot", asy
   expect(selector).toHaveValue(JSON.stringify(["manager-b", 2]));
   await user.selectOptions(selector, value);
   const personal = screen.getByText("Your team / North Harbor", {selector:"summary"});
-  expect(personal.closest("details")).not.toHaveAttribute("open");
-  await user.click(personal);
+  expect(personal.closest("details")).toHaveAttribute("open");
   expect(screen.getByRole("heading", { name: "North Harbor" })).toBeInTheDocument();
   expect(screen.getByText("Home vs. Red Zone Club")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "View team roster" }));
@@ -152,7 +151,6 @@ test("remembers a manager perspective without changing the active snapshot", asy
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
   await user.click(screen.getByRole("button", { name: "Home" }));
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
-  await user.click(screen.getByText("Your team / North Harbor", {selector:"summary"}));
   await user.click(screen.getByRole("button", { name: "View league matchups" }));
   expect(screen.getByRole("heading", { name: "League Matchups" })).toBeInTheDocument();
   expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id);
@@ -182,7 +180,7 @@ test("opens the matching historical bracket without changing the active snapshot
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("heading", {name:snapshot.league_name!});
-  await user.click(screen.getByText("Standings & scores", {selector:"summary"}));
+  await user.click(screen.getByRole("button",{name:"League Overview"}));
   expect(await screen.findByText("Red Zone Club at North Harbor")).toBeInTheDocument();
   const resultsTable = within(await screen.findByRole("table", { name: "Recent results" }));
   expect(resultsTable.getByText("North Harbor · 0")).toBeInTheDocument();
@@ -197,7 +195,7 @@ test("keeps history for a different league out of the current league overview", 
   mockApi({ history: { league_id: 99, seasons: [] } });
   render(<App />);
   await screen.findByRole("heading", {name:snapshot.league_name!});
-  await userEvent.setup().click(screen.getByText("Standings & scores", {selector:"summary"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:"League Overview"}));
   expect(await screen.findByText("No earlier completed season is available for this league.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /championship bracket/i })).not.toBeInTheDocument();
 });
@@ -207,13 +205,13 @@ test("groups existing workspaces and keeps the archive reachable without snapsho
   render(<App />);
   await screen.findByRole("heading", { name: "No league data yet" });
   const nav = within(screen.getByRole("navigation",{name:"Primary navigation"}));
-  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","Transactions"]);
+  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","League Overview","Playoff Race","League Matchups","Season Archive","Transactions"]);
   expect(screen.queryByRole("navigation",{name:"Supporting views"})).not.toBeInTheDocument();
-  await userEvent.setup().click(screen.getByRole("button",{name:"Past seasons"}));
+  await userEvent.setup().click(nav.getByRole("button",{name:"Season Archive"}));
   expect(await screen.findByText("CGL history is not configured.")).toBeInTheDocument();
 });
 
-test("loads the source-backed overview without fabricating analytics", async()=>{ mockApi(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await userEvent.setup().click(screen.getByText("Standings & scores", {selector:"summary"})); expect(await screen.findByRole("heading",{name:/Sanitized Gridiron League/})).toBeInTheDocument(); expect(screen.getByRole("region",{name:"Playoff Race"})).toBeInTheDocument(); expect(screen.getByRole("heading",{name:"Current league standings"})).toBeInTheDocument(); expect(screen.queryByText("Championship probability")).not.toBeInTheDocument(); expect(screen.getByText("1 active")).toBeInTheDocument(); });
+test("loads the source-backed overview without fabricating analytics", async()=>{ mockApi(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await userEvent.setup().click(screen.getByRole("button",{name:"League Overview"})); expect(await screen.findByRole("heading",{name:"League Overview"})).toBeInTheDocument(); expect(screen.queryByRole("region",{name:"Playoff Race"})).not.toBeInTheDocument(); expect(screen.getByRole("heading",{name:"Current league standings"})).toBeInTheDocument(); expect(screen.queryByText("Championship probability")).not.toBeInTheDocument(); expect(screen.getByText("1 active")).toBeInTheDocument(); });
 test("selects and persists another snapshot detail", async()=>{ const user=userEvent.setup(); const second={...snapshot,snapshot_id:"snapshot-beta",league_name:"Second Sanitized League",teams:[]}; vi.spyOn(globalThis,"fetch").mockImplementation((input)=>{ const url=String(input); if(url.includes("/health"))return response(health); if(url.endsWith("/snapshots"))return response([snapshot,second]); if(url.includes("snapshot-beta"))return response(second); if(url.includes("snapshot-alpha"))return response(snapshot); if(url.includes("/runs"))return response([]); throw new Error(url); }); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await openSnapshots(user);await user.selectOptions(screen.getByRole("combobox",{name:"Active snapshot"}),"snapshot-beta");await user.keyboard("{Escape}"); expect(await screen.findByText("Second Sanitized League", {selector: "header strong"})).toBeInTheDocument(); expect(localStorage.getItem("war-room-snapshot")).toBe("snapshot-beta"); });
 test("latest snapshot response wins a rapid selection race", async()=>{ const beta={...snapshot,snapshot_id:"snapshot-beta",league_name:"Slow Beta"}; const gamma={...snapshot,snapshot_id:"snapshot-gamma",league_name:"Fast Gamma"}; let resolveBeta:(value:Response)=>void=()=>{}; const betaResponse=new Promise<Response>(resolve=>{resolveBeta=resolve;}); vi.spyOn(globalThis,"fetch").mockImplementation((input)=>{ const url=String(input); if(url.includes("/health"))return response(health); if(url.endsWith("/snapshots"))return response([snapshot,beta,gamma]); if(url.includes("snapshot-alpha"))return response(snapshot); if(url.includes("snapshot-beta"))return betaResponse; if(url.includes("snapshot-gamma"))return response(gamma); if(url.includes("/runs"))return response([]); throw new Error(url); }); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await openSnapshots(userEvent.setup());const selector=screen.getByRole("combobox",{name:"Active snapshot"}); fireEvent.change(selector,{target:{value:"snapshot-beta"}}); fireEvent.change(selector,{target:{value:"snapshot-gamma"}}); expect(await screen.findByText("Fast Gamma", {selector: "header strong"})).toBeInTheDocument(); resolveBeta(new Response(JSON.stringify(beta),{headers:{"Content-Type":"application/json"}})); await waitFor(()=>expect(screen.queryByRole("heading",{name:"Slow Beta"})).not.toBeInTheDocument()); expect(localStorage.getItem("war-room-snapshot")).toBe("snapshot-gamma"); });
 test("unmount aborts effect-owned requests", ()=>{ const signals:AbortSignal[]=[]; vi.spyOn(globalThis,"fetch").mockImplementation((_input,init)=>{ if(init?.signal)signals.push(init.signal); return new Promise(()=>{}); }); const {unmount}=render(<App/>); unmount(); expect(signals.length).toBeGreaterThan(0); expect(signals.every(signal=>signal.aborted)).toBe(true); });
@@ -230,8 +228,8 @@ test("falls back from a deleted persisted snapshot",async()=>{ localStorage.setI
 test("core shell has no detectable accessibility violations",async()=>{ mockApi(); const {container}=render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const result=await axe.run(container); expect(result.violations).toEqual([]); });
 test("context drawer receives focus and restores it on escape",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const trigger=screen.getByRole("button",{name:"Open league context"}); await user.click(trigger); expect(screen.getByRole("button",{name:"Close league context"})).toHaveFocus(); await user.keyboard("{Escape}"); expect(trigger).toHaveFocus(); });
 test("context drawer traps focus, makes the background inert, and restores focus",async()=>{mockApi();const user=userEvent.setup();const{container}=render(<App/>);await screen.findByRole("heading", {name:snapshot.league_name!});const trigger=screen.getByRole("button",{name:"Open league context"});await user.click(trigger);const close=screen.getByRole("button",{name:"Close league context"});expect(document.querySelector("#main-content")).toHaveProperty("inert",true);await user.tab();expect(screen.getByText("Saved snapshots")).toHaveFocus();await user.keyboard("{Shift>}{Tab}{/Shift}");expect(close).toHaveFocus();fireEvent.click(container.querySelector(".scrim")!);expect(document.querySelector("#main-content")).toHaveProperty("inert",false);expect(trigger).toHaveFocus()});
-test("responsive menu exposes reconciled navigation and restores focus",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const trigger=screen.getByRole("button",{name:"Open navigation"}); await user.click(trigger); expect(screen.getByLabelText("Mobile primary navigation")).toBeInTheDocument(); expect(within(screen.getByRole("dialog",{name:"Mobile primary navigation"})).getByRole("navigation",{name:"Primary navigation"}).textContent).toBe("HomeTransactions"); expect(screen.getByRole("button",{name:"Close navigation"})).toHaveFocus(); await user.keyboard("{Escape}"); expect(trigger).toHaveFocus(); });
-test("snapshot changes isolate observed league records",async()=>{ const user=userEvent.setup(); const other={...snapshot,snapshot_id:"snapshot-other",league_id:99,league_name:"Other League",teams:[{...snapshot.teams[2],team_id:3,display_name:"Other Default",standing:1},{...snapshot.teams[1],team_id:2,display_name:"Unrelated Two",standing:2}]}; vi.spyOn(globalThis,"fetch").mockImplementation((input)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([snapshot,other]);if(url.includes("snapshot-other"))return response(other);if(url.includes("snapshot-alpha"))return response(snapshot);if(url.includes("/runs"))return response([]);throw new Error(url);});render(<App/>);await screen.findByRole("heading", {name:snapshot.league_name!});await openSnapshots(user);await user.selectOptions(screen.getByRole("combobox",{name:"Active snapshot"}),"snapshot-other");await user.keyboard("{Escape}");expect(await screen.findByText("Other League", {selector: "header strong"})).toBeInTheDocument();await user.click(screen.getByText("Standings & scores", {selector:"summary"}));const observed=within(await screen.findByRole("region",{name:"Current league standings"}));expect(observed.getByText("Other Default")).toBeInTheDocument();expect(screen.queryByText("North Harbor")).not.toBeInTheDocument();});
+test("responsive menu exposes reconciled navigation and restores focus",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const trigger=screen.getByRole("button",{name:"Open navigation"}); await user.click(trigger); expect(screen.getByLabelText("Mobile primary navigation")).toBeInTheDocument(); const links = within(screen.getByRole("dialog",{name:"Mobile primary navigation"})); expect(links.getByRole("button",{name:"Transactions"})).toBeInTheDocument(); expect(within(links.getByRole("group",{name:"History"})).getByRole("button",{name:"Season Archive"})).toBeInTheDocument(); expect(within(links.getByRole("group",{name:"League"})).getByRole("button",{name:"League Matchups"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:"Close navigation"})).toHaveFocus(); await user.keyboard("{Escape}"); expect(trigger).toHaveFocus(); });
+test("snapshot changes isolate observed league records",async()=>{ const user=userEvent.setup(); const other={...snapshot,snapshot_id:"snapshot-other",league_id:99,league_name:"Other League",teams:[{...snapshot.teams[2],team_id:3,display_name:"Other Default",standing:1},{...snapshot.teams[1],team_id:2,display_name:"Unrelated Two",standing:2}]}; vi.spyOn(globalThis,"fetch").mockImplementation((input)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([snapshot,other]);if(url.includes("snapshot-other"))return response(other);if(url.includes("snapshot-alpha"))return response(snapshot);if(url.includes("/runs"))return response([]);throw new Error(url);});render(<App/>);await screen.findByRole("heading", {name:snapshot.league_name!});await openSnapshots(user);await user.selectOptions(screen.getByRole("combobox",{name:"Active snapshot"}),"snapshot-other");await user.keyboard("{Escape}");expect(await screen.findByText("Other League", {selector: "header strong"})).toBeInTheDocument();await user.click(screen.getByRole("button",{name:"League Overview"}));const observed=within(await screen.findByRole("region",{name:"Current league standings"}));expect(observed.getByText("Other Default")).toBeInTheDocument();expect(screen.queryByText("North Harbor")).not.toBeInTheDocument();});
 
 
 test("startup prefers latest configured-league evidence over saved selection and publication order",async()=>{
@@ -319,6 +317,7 @@ test("Home automatically prepares one outlook and reuses it in League without st
   expect(await screen.findByRole("heading", {name:snapshot.league_name!})).toBeInTheDocument();
   expect(await screen.findByText(/Projected champion:/)).toBeInTheDocument();
   expect(screen.getByRole("button", {name:"Home"})).toHaveAttribute("aria-current", "page");
+  await user.click(screen.getByRole("button", {name:"Playoff Race"}));
   await user.click(screen.getByText("Projected season details",{selector:"summary"}));
   expect(await screen.findByText(/Champion in this projected season/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Home"}));
@@ -383,9 +382,10 @@ test("unsupported projected scoring leaves saved Home information available", as
     }, 422);
     return fallback(input, init);
   });
+  window.history.replaceState(null, "", "/league/playoff-race");
   render(<App/>);
   expect(await screen.findByText(/Projected season unsupported.*Current scoring evidence is unresolved/)).toBeInTheDocument();
-  expect(screen.getByRole("heading", {name:snapshot.league_name!})).toBeInTheDocument();
+  expect(screen.getByRole("heading", {name:"Playoff Race",level:1})).toBeInTheDocument();
   expect(screen.getByText(snapshot.league_name!, {selector:"header strong"})).toBeInTheDocument();
   expect(screen.getByRole("button", {name:"Refresh ESPN league"})).toBeEnabled();
 });
@@ -403,8 +403,8 @@ test("run list failure and retry are independent of the saved snapshot and proje
   await screen.findByText("Run list unavailable");
   expect(screen.queryByText("No active runs")).not.toBeInTheDocument();
   expect(await screen.findByText(/Projected champion:/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", {name:"Playoff Race"}));
   expect(screen.getByText(/Retained Monte Carlo results are unavailable\./)).toBeInTheDocument();
-
   await user.click(screen.getByText("Projected season details",{selector:"summary"}));
   expect(screen.getByText(/Champion in this projected season/)).toBeInTheDocument();
   await user.click(screen.getByText("Forecast details",{selector:"summary"}));
@@ -433,13 +433,14 @@ test("a failed run-history reload withdraws previously loaded run information", 
   fetch.mockImplementation((input,init) =>
     String(input).includes("/runs?") ? (fail ? response({error:{message:"Run store unavailable."}},503) :
       response([completed])) : fallback(input,init));
+  window.history.replaceState(null, "", "/league/playoff-race");
   render(<App/>);
   expect(await screen.findByText(/retained runs have different or unverified forecast policies/)).toBeInTheDocument();
   await user.click(screen.getByRole("button",{name:"Open run operations"}));
   fail=true;
   await user.click(screen.getByRole("button",{name:"Refresh"}));
   await screen.findByText("Run list unavailable");
-  await user.click(screen.getByRole("button",{name:"Home"}));
+  await user.click(screen.getByRole("button",{name:"Playoff Race"}));
   expect(screen.queryByText(/retained runs have different or unverified forecast policies/)).not.toBeInTheDocument();
   expect(screen.getByText(/Retained Monte Carlo results are unavailable\./)).toBeInTheDocument();
   expect(screen.getByText(/Projected champion:/)).toBeInTheDocument();
@@ -481,6 +482,7 @@ test("League opens existing baseline setup with matching policies and waits for 
   });
   render(<App/>);
   await screen.findByRole("heading", {name:snapshot.league_name!});
+  await user.click(screen.getByRole("button",{name:"Playoff Race"}));
   await user.click(screen.getByRole("button",{name:"Monte Carlo"}));
   expect(screen.getByRole("button",{name:"Monte Carlo"})).toHaveAttribute("aria-pressed","true");
   expect(screen.getByText("Showing the projected season.")).toBeVisible();
@@ -497,17 +499,19 @@ test("League opens existing baseline setup with matching policies and waits for 
 
 
 test.each([
-  ["/league/overview", "home-standings"],
-  ["/league/playoff-race", "command-race"],
-])("opens the single Home canvas from %s", async (path, target) => {
+  ["/league/overview", "league-overview-heading", "League Overview"],
+  ["/league/playoff-race", "command-race", "Playoff Race"],
+])("opens the dedicated league workspace from %s", async (path, target, heading) => {
   window.history.replaceState(null, "", path);
   mockApi({runs: []});
   render(<App/>);
-  await screen.findByRole("region",{name:"League Command Center"});
-  expect(screen.getAllByRole("region",{name:"League Command Center"})).toHaveLength(1);
+  await screen.findByRole("heading",{name:heading,level:1});
   expect(document.getElementById(target)).toHaveFocus();
-  if (target === "home-standings") {
+  if (heading === "League Overview") {
     expect(screen.getByRole("region",{name:"Current league standings"})).toBeVisible();
+    expect(screen.queryByRole("region",{name:"League Command Center"})).not.toBeInTheDocument();
+  } else {
+    expect(screen.getByRole("region",{name:"League Command Center"})).toBeVisible();
   }
 });
 
@@ -516,7 +520,7 @@ test("Back restores the contextual matchup trigger and active snapshot", async (
   mockApi({runs: []});
   render(<App/>);
   await screen.findByRole("heading", {name:snapshot.league_name!});
-  await user.click(screen.getByText("Standings & scores",{selector:"summary"}));
+  await user.click(screen.getByRole("button",{name:"League Overview"}));
   await user.click(screen.getByRole("button",{name:"All matchups"}));
   expect(await screen.findByRole("heading",{name:"League Matchups"})).toBeInTheDocument();
   window.history.back();
@@ -541,7 +545,7 @@ test("opens with observed and projected league evidence independently of a manag
   expect(await lead.findByText("Projected regular-season first place")).toBeVisible();
   expect(lead.getByText(leader.display_name)).toBeVisible();
   expect(screen.queryByText(/Your team \/ /)).not.toBeInTheDocument();
-  expect(screen.getAllByRole("group",{name:"Forecast mode"})).toHaveLength(1);
+  expect(screen.queryByRole("group",{name:"Forecast mode"})).not.toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"Configure matching Monte Carlo"})).not.toBeInTheDocument();
 });
 
@@ -559,7 +563,7 @@ test.each(["/home", "/league/overview", "/league/playoff-race"])(
     const selector = await within(header).findByRole("combobox",{name:"Manager perspective"});
     expect(selector).toHaveValue("");
     await user.selectOptions(selector, JSON.stringify(["avery",1]));
-    expect(screen.getByText("Your team / North Harbor",{selector:"summary"})).toBeVisible();
+    if (path === "/home") expect(screen.getByText("Your team / North Harbor",{selector:"summary"})).toBeVisible();
     await user.selectOptions(selector, JSON.stringify(["blair",2]));
     expect(selector).toHaveValue(JSON.stringify(["blair",2]));
     expect(screen.queryByText("Your team / North Harbor",{selector:"summary"})).not.toBeInTheDocument();
