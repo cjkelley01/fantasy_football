@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from functools import partial
 import math
+from types import MappingProxyType
 from typing import Hashable, Iterable, Mapping, TypeVar
 
 from fantasy_football import live_scoring
@@ -21,6 +22,7 @@ from fantasy_football.canonical.model import (
     LeagueSnapshot,
     MatchupEntryStatus,
     MatchupPhase,
+    Player,
     ProjectionClass,
     ProjectionSource,
     SUPPORTED_SCHEMA_VERSIONS,
@@ -145,7 +147,9 @@ def supports_immutable_snapshot_reuse(value: object) -> bool:
     return False
 
 
-_VALIDATED_SNAPSHOT: ContextVar[LeagueSnapshot | None] = ContextVar(
+_VALIDATED_SNAPSHOT: ContextVar[
+    tuple[LeagueSnapshot, Mapping[int, Player] | None] | None
+] = ContextVar(
     "validated_canonical_snapshot", default=None
 )
 
@@ -153,16 +157,33 @@ _VALIDATED_SNAPSHOT: ContextVar[LeagueSnapshot | None] = ContextVar(
 def validate_snapshot(snapshot: LeagueSnapshot) -> None:
     """Validate a snapshot, honoring only an identity-scoped validation context."""
 
-    if _VALIDATED_SNAPSHOT.get() is snapshot:
+    scope = _VALIDATED_SNAPSHOT.get()
+    if scope is not None and scope[0] is snapshot:
         return
     _validate_snapshot(snapshot)
+
+
+def snapshot_player_index(snapshot: LeagueSnapshot) -> Mapping[int, Player]:
+    """Reuse immutable player records only within the exact validated scope."""
+    scope = _VALIDATED_SNAPSHOT.get()
+    if scope is not None and scope[0] is snapshot:
+        if scope[1] is not None:
+            return scope[1]
+        if type(snapshot.players) is tuple and all(
+            type(player) is Player for player in snapshot.players
+        ):
+            index = MappingProxyType({player.player_id: player for player in snapshot.players})
+            _VALIDATED_SNAPSHOT.set((snapshot, index))
+            return index
+    return {player.player_id: player for player in snapshot.players}
 
 
 @contextmanager
 def validated_snapshot(snapshot: LeagueSnapshot):
     """Validate once, then safely reuse the same immutable object in one context."""
 
-    if _VALIDATED_SNAPSHOT.get() is snapshot:
+    scope = _VALIDATED_SNAPSHOT.get()
+    if scope is not None and scope[0] is snapshot:
         yield
         return
     _validate_snapshot(snapshot)
@@ -172,7 +193,7 @@ def validated_snapshot(snapshot: LeagueSnapshot):
 
 @contextmanager
 def _bind_validated_snapshot(snapshot: LeagueSnapshot):
-    token = _VALIDATED_SNAPSHOT.set(snapshot)
+    token = _VALIDATED_SNAPSHOT.set((snapshot, None))
     try:
         yield
     finally:

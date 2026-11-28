@@ -332,6 +332,11 @@ Activation trials visit only configured ordinary slots eligible for the
 recovering player, in existing slot order. A standalone compact activation
 validates before mutating the current branch. Activation with a paired drop
 still evaluates that drop and activation in an isolated fork.
+Transaction validation can reuse a read-only player-ID index inside the exact
+validated snapshot scope. It builds the index lazily from the validated,
+immutable player tuple and discards it when the scope exits. Standalone calls
+still build a fresh index. Authorization, ownership and slot checks use the
+same player records and remain in their existing order.
 
 `PreparedNormalOutcomes` reuses immutable historical JSON key fragments, preserving
 the full player-week universe, both SHA-256 counters and identical Box–Muller
