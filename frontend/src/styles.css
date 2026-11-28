@@ -635,3 +635,5 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 }
 .workspace-sidebar .product-nav-group > button,
 .mobile-menu .product-nav-group > button { padding-inline-start: .9rem; }
+
+.home-detail-links { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }

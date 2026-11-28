@@ -18,7 +18,7 @@ to simulations. See the [roster execution contract](docs/TECHNICAL_REFERENCE.md#
 
 Deterministic analysis shows one projected season under ESPN projections and the configured league rules. Sampled decision analysis uses **expected championship probability**, evaluated for every manager, as its default objective. Paired season analysis measures downstream qualification, seeding, waiver competition and placement consequences; the published aggregate outputs are a documented subset of the broader [required output contract](docs/VALIDATION.md#release-acceptance-remains-pending). Secondary objectives remain future scope. War Room converts ESPN means into uncertain league seasons; it does not initially aim to outperform those player-mean forecasts. ESPN is the sole initial projection source. Another source requires demonstrated incremental value and independent approval as a versioned official model, not an automatic missing-data fallback.
 
-Navigation gives direct access to Home, My Team, League Matchups, Season Archive, and Transactions.
+Navigation gives direct access to Home, My Team, League Overview, Playoff Race, League Matchups, Season Archive, and Transactions.
 
 | Availability | What you can use |
 |---|---|

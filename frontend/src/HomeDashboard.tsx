@@ -1,18 +1,18 @@
-import type {ReactNode} from "react";
 import { currentMatchupPeriod } from "./LeagueOverviewContext";
 import type { useManagerPerspective } from "./ManagerPerspective";
 import type { ProjectedBaselineResult, SnapshotSummary } from "./types/api";
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, children, openTeam, openMatchups}: {
+export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   profileUnavailable: boolean;
   managerState: ReturnType<typeof useManagerPerspective>;
-  children: ReactNode;
   openTeam: () => void;
   openMatchups: () => void;
+  openLeague: () => void;
+  openPlayoffRace: () => void;
 }) {
   const state = managerState;
   const period = currentMatchupPeriod(snapshot);
@@ -24,6 +24,7 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
 
   const observedLeaders = snapshot.teams.filter(item=>item.standing===1);
   const projectedLeaders = projected?.teams.filter(item=>item.final_regular_rank===1);
+  const projectedChampion = snapshot.teams.find(team => team.team_id === projected?.champion_team_id);
   const scoringWeek = snapshot.live_scoring?.current_scoring_period;
   const freshness = new Date(snapshot.retrieval_finished_at_utc);
 
@@ -51,13 +52,13 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
           <dt>Projected season</dt>
           <dd>{projectedLeaders?.length
             ? projectedLeaders.map(item=>snapshot.teams.find(candidate=>candidate.team_id===item.team_id)?.display_name).filter(Boolean).join(", ") || "Projected leader unavailable"
-            : projected ? "Projected leader unavailable" : "See season outlook below"}</dd>
+            : "Projected leader unavailable"}</dd>
           {Boolean(projectedLeaders?.length) && <dd className="home-story-caption">Projected regular-season first place</dd>}
+          {projectedChampion && <dd className="home-story-caption">Projected champion: {projectedChampion.display_name}</dd>}
         </div>
       </dl>
     </section>
-    {children}
-    {team && <details className="home-personal">
+    {team && <details className="home-personal" open>
       <summary>Your team / {team.display_name}</summary>
       <div className="home-briefing">
       <section className="home-summary">
@@ -89,5 +90,9 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
       </section>
       </div>
     </details>}
+    <section className="home-detail-links" aria-label="League details">
+      <button id="home-league-overview" className="workspace-action" type="button" onClick={openLeague}>View league overview</button>
+      <button id="home-playoff-race" className="workspace-action" type="button" onClick={openPlayoffRace}>View playoff race</button>
+    </section>
   </div>;
 }
