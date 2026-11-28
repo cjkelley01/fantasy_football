@@ -96,7 +96,9 @@ def test_refresh_profile_never_discloses_credentials_and_http_publishes(refresh_
             "credential_mode": "private_credentials_configured",
             "manual_rule_configuration_available": False,
             "automatic_refresh_enabled": False,
+            "last_successful_check_at_utc": None,
         }
+        assert profile_response.headers["cache-control"] == "no-store"
         assert "private-cookie-value" not in profile_response.text
         response = client.post("/api/v1/refreshes", json=_request())
         assert response.status_code == 202
@@ -110,6 +112,8 @@ def test_refresh_profile_never_discloses_credentials_and_http_publishes(refresh_
         assert result["snapshot"]["live_scoring"]["supported_simulation_week"] == 2
         assert result["snapshot"]["live_scoring"]["boundary_method"] == "manual_override"
         assert result["refresh"]["publication_committed"] is True
+        checked = client.get("/api/v1/refresh/profile").json()["last_successful_check_at_utc"]
+        assert checked == result["refresh"]["finished_at_utc"]
         assert result["validation_findings"]
         assert "private-cookie-value" not in str(result)
         assert len(store.list_snapshots()) == 1

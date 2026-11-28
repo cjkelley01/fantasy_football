@@ -1027,6 +1027,14 @@ Public failures use safe typed context and validation locations without supplied
 
 Stop revalidates ownership before writing the run-specific shutdown control. Authenticated listener-loss/timeout recovery revalidates root identity and descendant lineage; it does not require surviving HTTP health and cannot target arbitrary processes merely because they own a port. No guessed PID, manual metadata deletion, live-lease bypass or unverified tree termination is authorized. Bounded cooperative waits and retained leases are described in T8; recovery procedures remain in USER_GUIDE. [Disposable-process test definitions](../tests/test_local_installation.py) describe separately authorized real Windows evidence, not guarantees established by mocked liveness or numerical spawn-worker tests.
 
+### Refresh freshness
+
+The no-store refresh profile includes `last_successful_check_at_utc`. It is
+the latest completed, verified publication time for the configured league and
+season from the refresh coordinator's process-local records, or null if the
+service has no such record. The timestamp comes from refresh completion
+and is separate from immutable snapshot retrieval and retained-run times.
+
 ### Shared saved forecast
 
 The snapshot-scoped read returns source snapshot metadata and one compatible

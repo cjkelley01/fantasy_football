@@ -674,6 +674,7 @@ class LeagueRefreshProfile(ContractModel):
     credential_mode: Literal["public", "private_credentials_configured"]
     manual_rule_configuration_available: bool
     automatic_refresh_enabled: bool = False
+    last_successful_check_at_utc: datetime | None = None
 
 
 class SnapshotRefreshRequest(ContractModel):

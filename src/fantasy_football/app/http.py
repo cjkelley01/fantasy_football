@@ -338,8 +338,10 @@ def create_app(
 
     @app.get("/api/v1/refresh/profile", response_model=LeagueRefreshProfile)
     def refresh_profile(
+        response: Response,
         coordinator: SnapshotRefreshCoordinator = Depends(refreshes),
     ) -> LeagueRefreshProfile:
+        response.headers["Cache-Control"] = "no-store"
         return coordinator.profile()
 
     @app.post(
