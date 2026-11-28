@@ -30,6 +30,7 @@ from fantasy_football.canonical.serialization import (
 from fantasy_football.canonical.validation import (
     CanonicalValidationError,
     require_understood_rules,
+    snapshot_player_index,
     validate_snapshot,
     validated_snapshot,
 )
@@ -53,6 +54,20 @@ def test_representative_snapshot_is_valid_and_immutable() -> None:
         snapshot.season = 2027  # type: ignore[misc]
     assert next(item for item in snapshot.player_weeks if item.player_id == -101).projected_lineup_available is False
     assert next(item for item in snapshot.player_weeks if item.player_id == 1).projected_lineup_available is True
+
+
+def test_player_index_reuse_is_read_only_and_bound_to_exact_snapshot() -> None:
+    snapshot = canonical_snapshot()
+    other = replace(snapshot)
+    with validated_snapshot(snapshot):
+        index = snapshot_player_index(snapshot)
+        assert dict(index) == {player.player_id: player for player in snapshot.players}
+        with pytest.raises(TypeError):
+            index[snapshot.players[0].player_id] = snapshot.players[-1]  # type: ignore[index]
+        with validated_snapshot(other):
+            assert snapshot_player_index(other) is not index
+        assert snapshot_player_index(snapshot) is index
+    assert snapshot_player_index(snapshot) is not index
 
 
 def test_validated_snapshot_context_is_identity_scoped_and_fail_closed() -> None:

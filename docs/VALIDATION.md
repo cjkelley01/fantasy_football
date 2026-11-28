@@ -138,6 +138,33 @@ The aspirational 10,000 complete paths/60-second target (ten-second stretch) is 
 
 Future performance acceptance requires repeated wall/CPU throughput, peak parent and aggregate-child memory, startup/JIT/serialization, worker scaling, polling/query latency and logical versus physical SQLite/WAL storage on representative pools, rosters, horizons and contested transactions. Profile generation/legality, completion/V(R), simulation and result transfer separately. Any cache/compiled/vectorized optimization must preserve standalone validation, complete snapshot/companion/lineup/lock/cutoff/carry/source-time/path-realization binding and exact reference sequences, states, objectives/ties, paths and worker/batch/resume parity. Existing small-fixture timings cannot select an arbitrary league's resource policy.
 
+On the separate four-worker benchmark branch, the following comparisons
+measured the roster changes.
+
+The compact IR trial change was compared against `dc64256` through Simulation
+Center with four workers, the same saved snapshot, and a fixed 5,000-path
+request. Submit to Open results took 168.46 seconds before and 154.80 seconds
+after. Backend running time was 163.91 and 150.20 seconds respectively. Peak
+sampled process-tree RSS was about 1.28 GiB in both runs. Both completed all
+paths with identical retained analytical results. The timings are single
+observations and do not establish throughput across league snapshots.
+Separate four-worker service runs produced identical full precision-result
+digests, including all 5,000 ordered path summaries. Their wall times are
+excluded from the comparison because the two runs shared the host concurrently.
+
+The scoped player-index change used the same fixed 5,000-path request and
+four-worker saved-snapshot browser workflow as the compact IR trial. Against
+`64cb764`, Submit to Open results took 154.80 seconds before and 141.95
+seconds after. Peak sampled process-tree RSS stayed near 1.28 GiB. The retained
+analytical result and full precision-result digest matched, including all 5,000
+ordered path summaries. These are single observations on the same local host.
+The first fixed 10,000-path browser run on the scoped-index version completed
+all 10,000 paths in 267.48 seconds from Submit to Open results, with 263.07
+seconds in the backend running state and about 1.30 GiB peak process-tree RSS.
+It met the submitted 5-percentage-point half-width target. This run establishes
+a timing for this snapshot and configuration, without a 10,000-path
+before/after comparison.
+
 Required diagnostic work includes aggregate essential-transaction frequencies/counts, roster turnover, unfillable slots and named-player retention/drop probability and weeks held, including whether traded-in players survive or are replaced. Define reproducible representative and analytically interesting path-history sampling, with selection bias, exact coverage/identity, memory/storage/privacy bounds and per-team reconciliation; compact summaries or one selected ledger do not establish that protocol.
 
 An optional pre-run estimate must sample bounded current-engine/snapshot/worker/hardware work, separately measure generation/legality, completion/V(R) and paired simulation, estimate a finite universe where combinatorially possible and sample screen survival where needed. Report runtime ranges, bottlenecks, startup/nonlinear/adaptive uncertainty, ceilings and revised measured progress. If skipped, provide no estimate; do not substitute saved timing histories. Report benchmark/preflight cost and exposure separately. Scope and evidence review are required before adding this functionality.

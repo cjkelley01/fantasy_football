@@ -391,7 +391,9 @@ def test_compact_fork_isolates_candidate_mutations() -> None:
 def test_native_ir_activation_matches_reference_after_placement() -> None:
     from dataclasses import replace
 
-    from fantasy_football.evolving_state import activate_from_ir, place_on_ir
+    import pytest
+
+    from fantasy_football.evolving_state import TransactionStateError, activate_from_ir, place_on_ir
     from tests.test_roster_value import _valuation_snapshot
 
     snapshot = _valuation_snapshot()
@@ -436,6 +438,13 @@ def test_native_ir_activation_matches_reference_after_placement() -> None:
         ordinary_slot_id=entry.lineup_slot_id,
     )
     compact = CompactSeasonState.from_reference(prepare_season(snapshot), placed)
+    with pytest.raises(TransactionStateError, match="not ordinary configured capacity"):
+        compact.activate_from_ir(
+            team_id=entry.team_id,
+            player_id=entry.player_id,
+            ordinary_slot_id=reserve.slot_id,
+        )
+    assert compact.to_reference() == placed
     compact.activate_from_ir(
         team_id=entry.team_id,
         player_id=entry.player_id,

@@ -18,6 +18,7 @@ from fantasy_football.canonical.model import (
     RosterEntry,
     SlotKind,
 )
+from fantasy_football.canonical.validation import snapshot_player_index as _player_map
 from fantasy_football.canonical.validation import validate_snapshot
 
 TRANSACTION_SCHEMA_MIN_VERSION = 3
@@ -246,10 +247,6 @@ def _fail(
 
 def _slot_map(snapshot: LeagueSnapshot):
     return {item.slot_id: item for item in snapshot.rules.lineup_slots}
-
-
-def _player_map(snapshot: LeagueSnapshot):
-    return {item.player_id: item for item in snapshot.players}
 
 
 def _availability_map(state: EvolvingLeagueState):
