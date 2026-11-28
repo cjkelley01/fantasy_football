@@ -310,6 +310,16 @@ class BackgroundRunStore:
                 "SELECT count(*) FROM runs WHERE status IN ('queued','running','cancel_requested')"
             ).fetchone()[0]
 
+    def retained_baselines(self) -> tuple[sqlite3.Row, ...]:
+        with self._connection() as connection:
+            return tuple(connection.execute(
+                "SELECT run_id, snapshot_id, request_json, request_sha256 FROM runs "
+                "WHERE run_type='baseline' AND status='completed' "
+                "AND result_json IS NOT NULL AND expires_at>? "
+                "ORDER BY finished_at DESC, created_at DESC, run_id",
+                (_text(_now()),),
+            ))
+
     def active_ids(self) -> tuple[str, ...]:
         with self._connection() as connection:
             return tuple(

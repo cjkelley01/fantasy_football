@@ -186,6 +186,14 @@ boundary when available, or the last displayed week. In Postseason Outlook,
 choose **Championship** or **Consolation** when both are supported. **Your team** starts open on Home when a manager is mapped, or select any team
 for its observed roster and season detail.
 
+Home also shows a **Saved forecast** when a compatible baseline is retained.
+In Simulation Center, select **Match projected season policies** before
+submitting a baseline for this card.
+Compare **Forecast snapshot** with the active snapshot time near the league
+name. A result labeled **Earlier snapshot forecast** describes the league
+at its own retrieval time. **View saved forecast in Playoff Race** opens the
+exact saved run without submitting work or switching your active snapshot.
+
 Expand **Projected season details** to inspect weekly scores, lineups, and modeled
 transactions. A projected champion is the winner of this single scenario. Choose
 **Monte Carlo** to show compatible probability estimates or configure a matching

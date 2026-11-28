@@ -55,6 +55,7 @@ from fantasy_football.app.contracts import (
 )
 from fantasy_football.app.current_results import league_results, recent_league_results
 from fantasy_football.app.refresh import SnapshotRefreshCoordinator
+from fantasy_football.app.shared_forecast import SharedForecast, shared_forecast
 from fantasy_football.app.service import (
     ApplicationDependencies,
     ApplicationService,
@@ -314,6 +315,16 @@ def create_app(
             return recent_league_results(snapshot_store.load(snapshot_id))
         except CurrentWeekEvidenceError as error:
             return _error(422, "recent_results_unverified", "invalid_request", str(error))
+
+    @app.get("/api/v1/snapshots/{snapshot_id}/shared-forecast", response_model=SharedForecast | None)
+    def snapshot_shared_forecast(
+        snapshot_id: str, league_id: int, season: int, response: Response,
+        coordinator: BackgroundRunCoordinator = Depends(runs),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        return shared_forecast(coordinator.service, coordinator.store, SnapshotSelector(
+            snapshot_id=snapshot_id, league_id=league_id, season=season,
+        ))
 
     @app.get("/api/v1/snapshots/{snapshot_id}/managers", response_model=ManagerPerspectives | None)
     def snapshot_managers(snapshot_id: str, response: Response):

@@ -96,6 +96,14 @@ refreshes. A validated publication activates the new snapshot.
 Home links to League Overview and Playoff Race for their detailed evidence. Home
 uses a compact deterministic outlook from the projected season.
 
+The **Saved forecast** card reads one compatible completed Monte Carlo run.
+It shows completion time, the forecast snapshot's retrieval time, completed
+paths, run precision status, and the selected team's estimates when available.
+The active snapshot retrieval time stays visible in the Home heading.
+An earlier-snapshot forecast is labeled separately. Its exact-run link opens
+the retained Playoff Race evidence in the source snapshot context and leaves
+the active snapshot selected for other workspaces.
+
 ## League Overview
 
 League Overview contains observed standings, recent results and current pairings.

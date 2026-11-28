@@ -9,6 +9,7 @@ import type {
   RecentLeagueResults,
   CglHistory,
   SnapshotSummary,
+  SharedForecast,
   LeagueRefreshProfile, SnapshotRefreshRequest, SnapshotRefreshSubmission,
   SnapshotRefreshRecord, SnapshotRefreshResult,
   BackgroundProgress, BaselineAnalysisRequest, ActionSearchRequest,
@@ -85,6 +86,11 @@ export const api = {
   snapshots: (signal?: AbortSignal) => getJson<readonly SnapshotSummary[]>("/api/v1/snapshots", signal),
   snapshot: (snapshotId: string, signal?: AbortSignal) =>
     getJson<SnapshotSummary>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}`, signal),
+  sharedForecast: (snapshot: SnapshotSummary, signal?: AbortSignal) =>
+    getJson<SharedForecast | null>(
+      `/api/v1/snapshots/${encodeURIComponent(snapshot.snapshot_id)}/shared-forecast?league_id=${snapshot.league_id}&season=${snapshot.season}`,
+      signal,
+    ),
   snapshotManagers: (snapshotId: string, signal?: AbortSignal) =>
     getJson<ManagerPerspectives | null>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}/managers`, signal),
   recentLeagueResults: (snapshotId: string, signal?: AbortSignal) =>

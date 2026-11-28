@@ -255,6 +255,12 @@ export interface BackgroundBaselineResultSummary {
   readonly result: BaselineAnalysisResult;
 }
 
+export interface SharedForecast {
+  readonly snapshot: SnapshotSummary;
+  readonly run: BackgroundRunRecord;
+  readonly result: BaselineAnalysisResult;
+}
+
 export interface RosterChangeInput { readonly player_id:number; readonly from_team_id:number|null; readonly to_team_id:number|null; }
 export interface ProtectedPlayerInput { readonly team_id:number; readonly player_id:number; }
 export interface SimulationConfiguration { readonly master_seed:number;readonly path_count:number;readonly first_path_index:number;readonly ir_policy:"projection_based"|"strict";readonly waiver_boundary:"unresolved"|"modeled_weekly_v1";readonly reject_incomplete_valuations:boolean;readonly require_complete:boolean; readonly use_observed_current_week_lineup?:boolean; readonly automatic_roster_policy?:"mandatory_marginal_lineup_v1"; readonly standings_fallback_seed?:number|null; }

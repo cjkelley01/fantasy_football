@@ -11,6 +11,7 @@ function mockApi(options: { snapshots?: unknown; detail?: unknown; runs?: unknow
     if(url.includes("/health")) return response(health);
     if(url.endsWith("/analyses/projected-baseline")) return response(outlook(snapshot));
     if(url.endsWith("/managers")) return response(options.managers ?? null);
+    if(url.includes("/shared-forecast?")) return response(null);
     if(url.endsWith("/recent-results")) return response(options.recentResults ?? null);
     if(url.endsWith("/league-results")) return response(options.leagueResults ?? null);
     if(url.includes(`/snapshots/${snapshot.snapshot_id}`)) return response(options.detail ?? snapshot);
