@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { CommandCenter, LeagueOverview, PlayoffRace, type ForecastRequest } from "./LeagueOverview";
+import { SavedForecast, SavedForecastEvidence } from "./SavedForecast";
 import type {ProjectedSeasonState} from "./useProjectedSeason";
 import { api } from "./lib/api";
 import { snapshot } from "./test/fixtures";
@@ -14,6 +15,31 @@ const run=(id:string,finished:string):BackgroundRunRecord=>({api_schema_version:
 const result=(record:BackgroundRunRecord,incomplete=false):BackgroundBaselineResultSummary=>({api_schema_version:"1.0",run:record,result:{api_schema_version:"1.0",provenance:{snapshot_id:snapshot.snapshot_id,canonical_sha256:snapshot.canonical_sha256,simulation_config_sha256:"c".repeat(64),engine_run_identity_sha256:"d".repeat(64),model_id:"provisional_empirical_residual",model_parameters:[],master_seed:8128,first_path_index:0,requested_path_count:1000,effective_request_sha256:"e".repeat(64),application_run:{identity_schema_version:"application-run-identity-v1",analytical_equivalence_sha256:"1".repeat(64),application_execution_sha256:"2".repeat(64),presentation_query_sha256:"3".repeat(64),execution_nonce:"test-execution",build:record.build}},precision_config_sha256:"f".repeat(64),stopping_reason:incomplete?"maximum_paths_reached":"precision_reached",league_wide_precision_reached:!incomplete,requested_paths:1000,completed_paths:incomplete?900:1000,incomplete_paths:incomplete?100:0,candidate_coverage_complete:null,teams:snapshot.teams.map((team,index)=>({team_id:team.team_id,championship:estimate(index===2?null:[.42,.29,.18,.11][index]),playoff_qualification:estimate([.9,.76,.47,.22][index]),final_placements:snapshot.teams.map((_,place)=>({placement:place+1,estimate:estimate(place===index?.4:.2)}))})),incomplete_capabilities:incomplete?[["postseason",17]]:[],limitations:["Historical projection provenance remains provisional."]}});
 
 afterEach(()=>vi.restoreAllMocks());
+
+test("labels an earlier saved forecast and opens its exact source run", async () => {
+  const prior = {...snapshot, snapshot_id:"prior-snapshot", canonical_sha256:"1".repeat(64)};
+  const record = {...run("prior-run","2026-10-20T12:00:00Z"), snapshot_id:prior.snapshot_id,
+    expires_at_utc:"2099-01-01T00:00:00Z"};
+  const raw = result(record);
+  const payload = {...raw, result:{...raw.result, provenance:{...raw.result.provenance,
+    snapshot_id:prior.snapshot_id, canonical_sha256:prior.canonical_sha256}}};
+  vi.spyOn(api,"sharedForecast").mockResolvedValue({...payload, snapshot:prior});
+  vi.spyOn(api,"run").mockResolvedValue(record);
+  vi.spyOn(api,"snapshot").mockResolvedValue(prior);
+  vi.spyOn(api,"runResult").mockResolvedValue(payload);
+  const submit = vi.spyOn(api,"submitBaseline");
+  const openRun = vi.fn();
+  const view = render(<SavedForecast snapshot={snapshot} team={snapshot.teams[0]} openRun={openRun}/>);
+  expect(await screen.findByText(/Earlier snapshot forecast/)).toBeInTheDocument();
+  expect(screen.getByText(/Playoffs 90%.*Championship 42%/)).toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("button",{name:"View saved forecast in Playoff Race"}));
+  expect(openRun).toHaveBeenCalledWith("prior-run");
+  view.rerender(<SavedForecastEvidence runId="prior-run"/>);
+  await screen.findByRole("heading",{name:"Championship probability"});
+  expect(api.snapshot).toHaveBeenCalledWith("prior-snapshot",expect.any(AbortSignal));
+  expect(screen.getByRole("combobox",{name:"Completed run"})).toHaveValue("prior-run");
+  expect(submit).not.toHaveBeenCalled();
+});
 test("selects the newest usable run and presents percentages, intervals, and exact placements",async()=>{const older=run("older","2026-10-20T12:00:00Z"),newer=run("newer","2026-10-21T12:00:00Z");vi.spyOn(globalThis,"fetch").mockImplementation(input=>Promise.resolve(new Response(JSON.stringify(result(String(input).includes("newer")?newer:older)),{headers:{"Content-Type":"application/json"}})));render(<PlayoffRace snapshot={snapshot} runs={[older,newer]}/>);expect(await screen.findByRole("heading",{name:"Championship probability"})).toBeInTheDocument();expect(screen.getByRole("combobox",{name:"Completed run"})).toHaveValue("newer");expect(screen.getAllByText("42%").length).toBeGreaterThan(0);expect(screen.getByText(/39%–45% simultaneous interval/)).toBeInTheDocument();expect(screen.getByText("Accessible exact placement table")).toBeInTheDocument();expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0)});
 test("explicit run selection changes retained evidence without mixing runs",async()=>{const user=userEvent.setup(),older=run("older","2026-10-20T12:00:00Z"),newer=run("newer","2026-10-21T12:00:00Z");vi.spyOn(globalThis,"fetch").mockImplementation(input=>Promise.resolve(new Response(JSON.stringify(result(String(input).includes("newer")?newer:older)),{headers:{"Content-Type":"application/json"}})));render(<PlayoffRace snapshot={snapshot} runs={[older,newer]}/>);const select=await screen.findByRole("combobox",{name:"Completed run"});await user.selectOptions(select,"older");await waitFor(()=>expect(select).toHaveValue("older"));expect(screen.getByText("1,000 / 1,000")).toBeInTheDocument()});
 test("reports incomplete coverage and rejects mismatched snapshot provenance",async()=>{const record=run("run-incomplete","2026-10-21T12:00:00Z");const bad={...result(record,true),result:{...result(record,true).result,provenance:{...result(record,true).result.provenance,canonical_sha256:"0".repeat(64)}}};vi.spyOn(globalThis,"fetch").mockResolvedValue(new Response(JSON.stringify(bad),{headers:{"Content-Type":"application/json"}}));render(<PlayoffRace snapshot={snapshot} runs={[record]}/>);expect(await screen.findByRole("heading",{name:"Result unavailable"})).toBeInTheDocument();expect(screen.getByText(/canonical identity does not match/)).toBeInTheDocument();expect(screen.queryByRole("heading",{name:"Championship probability"})).not.toBeInTheDocument()});

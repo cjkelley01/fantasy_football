@@ -15,7 +15,8 @@ const paths = {
 
 export type Destination = keyof typeof paths;
 export type WorkspaceRoute =
-  | { destination: Exclude<Destination, "history" | "simulation"> }
+  | { destination: Exclude<Destination, "history" | "simulation" | "baselineEvidence"> }
+  | { destination: "baselineEvidence"; runId?: string }
   | { destination: "simulation"; actionSearch?: true }
   | { destination: "history"; year?: number };
 
@@ -24,6 +25,8 @@ export function readWorkspaceRoute(pathname: string): WorkspaceRoute {
   if (path === "/tools/simulation/action-search") return {destination:"simulation",actionSearch:true};
   if (path === "/players-moves/opportunities") return {destination:"opportunities"};
   if (path === "/players-moves/trade-lab") return {destination:"trades"};
+  const forecast = /^\/league\/baseline-evidence\/([\w-]+)$/.exec(path);
+  if (forecast) return { destination: "baselineEvidence", runId: forecast[1] };
   const archive = /^\/history\/seasons\/(\d{4})$/.exec(path);
   if (archive && Number(archive[1]) >= 2000) {
     return { destination: "history", year: Number(archive[1]) };
@@ -33,6 +36,9 @@ export function readWorkspaceRoute(pathname: string): WorkspaceRoute {
 }
 
 export function workspacePath(route: WorkspaceRoute): string {
+  if (route.destination === "baselineEvidence" && route.runId) {
+    return `${paths.baselineEvidence}/${encodeURIComponent(route.runId)}`;
+  }
   if (route.destination === "simulation" && route.actionSearch) return "/tools/simulation/action-search";
   return route.destination === "history" && route.year !== undefined
     ? `${paths.history}/${route.year}` : paths[route.destination];

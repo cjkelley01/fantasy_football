@@ -21,6 +21,7 @@ from fantasy_football.app.background import (
 from fantasy_football.app.contracts import (
     BaselineAnalysisRequest,
     ManualScenarioRequest,
+    SnapshotListQuery,
 )
 from fantasy_football.app.http import create_app
 from fantasy_football.app.service import (
@@ -113,6 +114,43 @@ def test_background_baseline_lifecycle_and_direct_parity(background) -> None:
     assert result.result["teams"] == direct.model_dump(mode="json")["teams"]
     assert result.result["provenance"]["engine_run_identity_sha256"] == direct.provenance.engine_run_identity_sha256
     assert store.progress(submission.run_id).status == "completed"
+
+
+def test_shared_forecast_uses_retained_compatible_run_and_rejects_expiry(background, monkeypatch):
+    snapshot, service, store, coordinator = background
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(), precision=_precision(),
+        outcome_model=_model(),
+    )
+    baseline = coordinator.submit("baseline", request)
+    assert _wait(store, baseline.run_id).status == "completed"
+    incompatible = request.model_copy(update={
+        "simulation": request.simulation.model_copy(update={"require_complete": False}),
+    })
+    rejected = coordinator.submit("baseline", incompatible)
+    assert _wait(store, rejected.run_id).status == "completed"
+    source, = service.list_snapshots(SnapshotListQuery(
+        league_id=snapshot.league_id, season=snapshot.season,
+    ))
+    active = source.model_copy(update={
+        "snapshot_id":"later-snapshot",
+        "published_at_utc":source.published_at_utc + timedelta(minutes=1),
+    })
+    monkeypatch.setattr(service, "list_snapshots", lambda _query: (active, source))
+    with TestClient(create_app(service, background_coordinator=coordinator)) as client:
+        query = {"league_id":snapshot.league_id, "season":snapshot.season}
+        for item in (source, active):
+            path = f"/api/v1/snapshots/{item.snapshot_id}/shared-forecast"
+            response = client.get(path, params=query)
+            assert response.status_code == 200
+            assert response.headers["cache-control"] == "no-store"
+            assert response.json()["run"]["run_id"] == baseline.run_id
+            assert response.json()["snapshot"]["snapshot_id"] == source.snapshot_id
+        with store._connection() as connection:
+            connection.execute("UPDATE runs SET expires_at=? WHERE run_id=?", (
+                (_now() - timedelta(seconds=1)).isoformat(), baseline.run_id,
+            ))
+        assert client.get(path, params=query).json() is None
 
 
 @pytest.mark.parametrize("evaluation_mode", ["fixed", "progressive"])

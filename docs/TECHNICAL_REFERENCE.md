@@ -465,6 +465,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | GET | `/api/v1/snapshots` | `none` | `array[SnapshotSummary]` | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}` | `none` | `SnapshotSummary` | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/managers` | `none` | `ManagerPerspectives` or JSON null | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/shared-forecast` | query `league_id`, `season` | `SharedForecast` or JSON null | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/recent-results` | `none` | `RecentLeagueResults` or JSON null | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/league-results` | `none` | `RecentLeagueResults[]` or JSON null | 200 |
 | GET | `/api/v1/refresh/profile` | `none` | `LeagueRefreshProfile` | 200 |
@@ -1025,6 +1026,22 @@ Public failures use safe typed context and validation locations without supplied
 [Launcher identity helpers](../scripts/local-runtime.ps1) authenticate recorded PID/creation time, interpreter/command identity and configured paths, with listener/health agreement while available. Launcher metadata **schema 2** carries the exact command-line SHA-256/interpreter binding; legacy metadata follows its supported weaker compatibility checks and cannot be presumed to contain that evidence. Startup records the actual reported server PID. Reused PID, changed executable/command, foreign listener or ambiguous ownership fails closed.
 
 Stop revalidates ownership before writing the run-specific shutdown control. Authenticated listener-loss/timeout recovery revalidates root identity and descendant lineage; it does not require surviving HTTP health and cannot target arbitrary processes merely because they own a port. No guessed PID, manual metadata deletion, live-lease bypass or unverified tree termination is authorized. Bounded cooperative waits and retained leases are described in T8; recovery procedures remain in USER_GUIDE. [Disposable-process test definitions](../tests/test_local_installation.py) describe separately authorized real Windows evidence, not guarantees established by mocked liveness or numerical spawn-worker tests.
+
+### Shared saved forecast
+
+The snapshot-scoped read returns source snapshot metadata and one compatible
+retained baseline. It prefers the active snapshot, then earlier publications
+of the same league and season. Within a snapshot it orders by latest finish,
+latest creation, then run ID. It skips expired and unavailable runs and
+verifies retained request and result identities, canonical digest, model and
+effective sampling inputs, and complete path coverage. Projection-aligned
+simulation policies and the supported observed-week boundary determine
+eligibility. A budget-limited run can be shown with its unmet precision
+status. Missing compatible evidence yields JSON null.
+
+The exact-run evidence route resolves the run's own source snapshot and uses
+the existing retained-result viewer. Reading the card or opening the run
+does not submit work or change the selected snapshot.
 
 ### Frontend state, requests and replay
 

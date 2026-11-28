@@ -1,10 +1,11 @@
+import { SavedForecast } from "./SavedForecast";
 import { currentMatchupPeriod } from "./LeagueOverviewContext";
 import type { useManagerPerspective } from "./ManagerPerspective";
 import type { ProjectedBaselineResult, SnapshotSummary } from "./types/api";
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace}: {
+export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   profileUnavailable: boolean;
@@ -13,6 +14,7 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
   openMatchups: () => void;
   openLeague: () => void;
   openPlayoffRace: () => void;
+  openSavedForecast: (runId: string) => void;
 }) {
   const state = managerState;
   const period = currentMatchupPeriod(snapshot);
@@ -90,6 +92,7 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
       </section>
       </div>
     </details>}
+    <SavedForecast snapshot={snapshot} team={team} openRun={openSavedForecast}/>
     <section className="home-detail-links" aria-label="League details">
       <button id="home-league-overview" className="workspace-action" type="button" onClick={openLeague}>View league overview</button>
       <button id="home-playoff-race" className="workspace-action" type="button" onClick={openPlayoffRace}>View playoff race</button>
