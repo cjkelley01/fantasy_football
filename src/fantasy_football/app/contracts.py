@@ -738,6 +738,10 @@ class BackgroundRunSubmission(ContractModel):
     created_at_utc: datetime
 
 
+class BaselineAdmission(BackgroundRunSubmission):
+    reused: bool
+
+
 class BackgroundRunRecord(ContractModel):
     api_schema_version: Literal["1.0"] = API_SCHEMA_VERSION
     run_id: str
