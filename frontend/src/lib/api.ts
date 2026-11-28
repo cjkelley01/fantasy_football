@@ -93,6 +93,8 @@ export const api = {
     ),
   snapshotManagers: (snapshotId: string, signal?: AbortSignal) =>
     getJson<ManagerPerspectives | null>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}/managers`, signal),
+  snapshotBaselineStatus: (snapshotId: string, signal?: AbortSignal) =>
+    getJson<BackgroundRunRecord | null>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}/baseline-status`, signal),
   recentLeagueResults: (snapshotId: string, signal?: AbortSignal) =>
     getJson<RecentLeagueResults | null>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}/recent-results`, signal),
   leagueResults: (snapshotId: string, signal?: AbortSignal) =>

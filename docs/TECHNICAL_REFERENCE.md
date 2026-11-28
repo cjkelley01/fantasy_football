@@ -479,6 +479,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | GET | `/api/v1/snapshots/{snapshot_id}` | `none` | `SnapshotSummary` | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/managers` | `none` | `ManagerPerspectives` or JSON null | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/shared-forecast` | query `league_id`, `season` | `SharedForecast` or JSON null | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/baseline-status` | `none` | `BackgroundRunRecord` or JSON null | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/recent-results` | `none` | `RecentLeagueResults` or JSON null | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/league-results` | `none` | `RecentLeagueResults[]` or JSON null | 200 |
 | GET | `/api/v1/refresh/profile` | `none` | `LeagueRefreshProfile` | 200 |
@@ -1098,6 +1099,13 @@ status. Missing compatible evidence yields JSON null.
 The exact-run evidence route resolves the run's own source snapshot and uses
 the existing retained-result viewer. Reading the card or opening the run
 does not submit work or change the selected snapshot.
+
+The no-store baseline status read scopes to one snapshot. It prefers running,
+queued and stopping work in that order, then the most recently created retained
+terminal record. Home polls every four seconds while visible and reloads the
+saved forecast when it sees a new completed result. Readiness still requires
+a compatible result from the shared forecast endpoint. A status record
+does not establish analytical compatibility or precision.
 
 ### Frontend state, requests and replay
 

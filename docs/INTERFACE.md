@@ -107,6 +107,10 @@ successful check visible.
 An earlier-snapshot forecast is labeled separately. Its exact-run link opens
 the retained Playoff Race evidence in the source snapshot context and leaves
 the active snapshot selected for other workspaces.
+While Home is visible, the card reports queued, running, or stopping baseline
+work for the active snapshot. The previously saved forecast remains visible
+with its source date. When a compatible result completes, the card can switch
+to that result without a page reload. A status read does not start work.
 
 ## League Overview
 

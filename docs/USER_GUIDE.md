@@ -200,6 +200,9 @@ Compare **Forecast snapshot** with the active snapshot time near the league
 name. A result labeled **Earlier snapshot forecast** describes the league
 at its own retrieval time. **View saved forecast in Playoff Race** opens the
 exact saved run without submitting work or switching your active snapshot.
+If a baseline is queued or running for the active snapshot, the card shows
+that status while keeping the prior result dated and available. The card
+updates when a compatible forecast is ready.
 
 **Last successful ESPN check** shows the last verified refresh since the local
 service started. It is separate from the retrieval time of the snapshot you

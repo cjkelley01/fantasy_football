@@ -120,6 +120,37 @@ def test_background_baseline_lifecycle_and_direct_parity(background) -> None:
     assert store.progress(submission.run_id).status == "completed"
 
 
+def test_snapshot_baseline_status_is_scoped_and_prefers_active_work(background, monkeypatch):
+    snapshot, service, store, coordinator = background
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(), precision=_precision(),
+        outcome_model=_model(),
+    )
+    previous = coordinator.submit("baseline", request)
+    assert _wait(store, previous.run_id).status == "completed"
+    release = Event()
+    original = service.run_baseline
+
+    def blocked(request):
+        assert release.wait(5)
+        return original(request)
+
+    monkeypatch.setattr(service, "run_baseline", blocked)
+    with TestClient(create_app(service, background_coordinator=coordinator)) as client:
+        path = f"/api/v1/snapshots/{snapshot.snapshot_id}/baseline-status"
+        try:
+            active = coordinator.submit("baseline", request)
+            response = client.get(path)
+            assert response.headers["cache-control"] == "no-store"
+            assert response.json()["run_id"] == active.run_id
+            assert response.json()["status"] in {"queued", "running"}
+            assert client.get("/api/v1/snapshots/elsewhere/baseline-status").json() is None
+        finally:
+            release.set()
+        assert _wait(store, active.run_id).status == "completed"
+        assert client.get(path).json()["status"] == "completed"
+
+
 def test_ensure_baseline_reuses_active_and_qualified_completed_runs(background, monkeypatch) -> None:
     snapshot, service, store, coordinator = background
     request = BaselineAnalysisRequest(
