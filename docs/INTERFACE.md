@@ -100,6 +100,10 @@ The **Saved forecast** card reads one compatible completed Monte Carlo run.
 It shows completion time, the forecast snapshot's retrieval time, completed
 paths, run precision status, and the selected team's estimates when available.
 The active snapshot retrieval time stays visible in the Home heading.
+Home also shows the last successfully verified ESPN refresh completion for
+the same league and season. That check time comes from the running service
+and is cleared on service restart. A failed refresh leaves the previous
+successful check visible.
 An earlier-snapshot forecast is labeled separately. Its exact-run link opens
 the retained Playoff Race evidence in the source snapshot context and leaves
 the active snapshot selected for other workspaces.

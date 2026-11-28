@@ -5,7 +5,7 @@ import type { ProjectedBaselineResult, SnapshotSummary } from "./types/api";
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast}: {
+export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast, lastSuccessfulCheck}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   profileUnavailable: boolean;
@@ -15,6 +15,7 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
   openLeague: () => void;
   openPlayoffRace: () => void;
   openSavedForecast: (runId: string) => void;
+  lastSuccessfulCheck?: string;
 }) {
   const state = managerState;
   const period = currentMatchupPeriod(snapshot);
@@ -29,6 +30,7 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
   const projectedChampion = snapshot.teams.find(team => team.team_id === projected?.champion_team_id);
   const scoringWeek = snapshot.live_scoring?.current_scoring_period;
   const freshness = new Date(snapshot.retrieval_finished_at_utc);
+  const checked = lastSuccessfulCheck ? new Date(lastSuccessfulCheck) : null;
 
   return <div className="surface workspace-page product-home">
     <section className="home-season-lead" aria-label="League season">
@@ -36,8 +38,11 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
         <p className="home-kicker">{snapshot.season} season{scoringWeek!=null && ` / Week ${scoringWeek}`}</p>
         <h1>{snapshot.league_name ?? "Current league"}</h1>
         {Number.isFinite(freshness.getTime()) && <p className="home-freshness">
-          Snapshot <time dateTime={freshness.toISOString()}>{snapshotTime.format(freshness)}</time>
+          Snapshot retrieved <time dateTime={freshness.toISOString()}>{snapshotTime.format(freshness)}</time>
         </p>}
+        {!profileUnavailable && <p className="home-freshness">Last successful ESPN check: {checked && Number.isFinite(checked.getTime())
+          ? <time dateTime={checked.toISOString()}>{snapshotTime.format(checked)}</time>
+          : "No verified check since service startup"}</p>}
         {profileUnavailable && <p className="home-freshness" role="status">ESPN connection unavailable. This snapshot has not been verified against the configured league.</p>}
       </div>
       <dl className="home-season-story">

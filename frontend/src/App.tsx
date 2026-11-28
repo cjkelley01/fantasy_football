@@ -44,6 +44,7 @@ export function App() {
   const [refreshOpen,setRefreshOpen]=useState(false);
   const [automaticRefresh,setAutomaticRefresh]=useState(false);
   const [profileUnavailable,setProfileUnavailable]=useState(false);
+  const [lastCheck, setLastCheck] = useState<{leagueId: number; season: number; finishedAt: string}>();
   const [reopenVersion,setReopenVersion]=useState(0);
   const [preferredRun,setPreferredRun]=useState<string|null>(null);
   const requestVersion=useRef(0);
@@ -99,6 +100,7 @@ export function App() {
       setHealth(nextHealth); setSnapshots(nextSnapshots);
       setAutomaticRefresh(profile?.automatic_refresh_enabled===true);
       setProfileUnavailable(profile===undefined);
+      setLastCheck(profile?.last_successful_check_at_utc ? {leagueId:profile.league_id, season:profile.season, finishedAt:profile.last_successful_check_at_utc} : undefined);
       const currentSnapshots=[...(profile?nextSnapshots.filter(item=>item.league_id===profile.league_id&&item.season===profile.season):nextSnapshots)].sort((a,b)=>Date.parse(b.retrieval_finished_at_utc)-Date.parse(a.retrieval_finished_at_utc)||Date.parse(b.published_at_utc)-Date.parse(a.published_at_utc));
       if (currentSnapshots.length) {
         const id = currentSnapshots[0].snapshot_id;
@@ -193,7 +195,10 @@ export function App() {
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
   const activeRuns=runs.filter(run=>["queued","running","cancel_requested"].includes(run.status));
-  const acceptPublication=useCallback((publication:SnapshotRefreshResult)=>{const snapshot=publication.snapshot;requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);},[]);
+  const acceptPublication=useCallback((publication:SnapshotRefreshResult)=>{const snapshot=publication.snapshot;
+    const finishedAt=publication.refresh.finished_at_utc;
+    if (finishedAt) setLastCheck({leagueId:snapshot.league_id, season:snapshot.season, finishedAt});
+    requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);},[]);
 
   return <div className={homeRoute?"app-shell home-route":"app-shell"}>
     <a className="skip-link" href="#main-content">Skip to analytical content</a>
@@ -217,6 +222,7 @@ export function App() {
     {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard snapshot={selected} profileUnavailable={profileUnavailable} projected={projection.state.status==="available"?projection.state.result:undefined} managerState={managerState}
       openTeam={()=>navigate("team")} openMatchups={()=>navigate("matchups")}
       openLeague={()=>navigate("league")} openPlayoffRace={()=>navigate("playoffs")}
+      lastSuccessfulCheck={lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined}
       openSavedForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>

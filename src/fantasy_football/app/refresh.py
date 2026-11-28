@@ -111,6 +111,19 @@ class SnapshotRefreshCoordinator:
 
     def profile(self) -> LeagueRefreshProfile:
         settings, manual_config = self._configuration()
+        with self._lock:
+            last_successful_check = max(
+                (
+                    job.record.finished_at_utc
+                    for job in self._jobs.values()
+                    if job.record.league_id == settings.league_id
+                    and job.record.season == settings.season
+                    and job.record.status == "completed"
+                    and job.record.publication_committed
+                    and job.record.finished_at_utc is not None
+                ),
+                default=None,
+            )
         return LeagueRefreshProfile(
             league_id=settings.league_id,
             season=settings.season,
@@ -119,6 +132,7 @@ class SnapshotRefreshCoordinator:
             ),
             manual_rule_configuration_available=manual_config is not None,
             automatic_refresh_enabled=settings.auto_refresh_on_startup,
+            last_successful_check_at_utc=last_successful_check,
         )
 
     def submit(self, request: SnapshotRefreshRequest) -> SnapshotRefreshSubmission:

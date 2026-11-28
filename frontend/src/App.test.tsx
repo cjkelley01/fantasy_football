@@ -328,6 +328,8 @@ test("Home automatically prepares one outlook and reuses it in League without st
 });
 
 test.each(["completed", "failed"] as const)("startup observes existing ESPN refresh and preserves saved results until publication (%s)", async (status) => {
+  const previousCheck = "2026-10-19T12:00:00Z";
+  const finishedCheck = "2026-10-20T12:00:00Z";
   const published = {...snapshot, snapshot_id:"published-beta", canonical_sha256:"b".repeat(64), league_name:"Published league"};
   const record = {refresh_id:"startup-existing", league_id:snapshot.league_id, season:snapshot.season,
     status:"running", stage:"retrieving_and_validating", publication_committed:false};
@@ -341,11 +343,11 @@ test.each(["completed", "failed"] as const)("startup observes existing ESPN refr
     if(url.endsWith("/managers"))return response(null);
     if(url.endsWith("/runs"))return response([]);
     if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",
-      league_id:snapshot.league_id,season:snapshot.season,automatic_refresh_enabled:true});
+      league_id:snapshot.league_id,season:snapshot.season,automatic_refresh_enabled:true,last_successful_check_at_utc:previousCheck});
     if(url.endsWith("/refreshes/current"))return response(record);
     if(url.endsWith("/refreshes/startup-existing"))return pending;
     if(url.endsWith("/refreshes/startup-existing/result"))return response({
-      refresh:{...record,status:"completed",snapshot_id:published.snapshot_id,publication_committed:true},
+      refresh:{...record,status:"completed",snapshot_id:published.snapshot_id,publication_committed:true,finished_at_utc:finishedCheck},
       snapshot:published,validation_findings:[],unresolved_capabilities:[],
     });
     if(url.endsWith("/analyses/projected-baseline")) {
@@ -370,6 +372,8 @@ test.each(["completed", "failed"] as const)("startup observes existing ESPN refr
     expect(screen.getByText("Sanitized Gridiron League", {selector: "header strong"})).toBeInTheDocument();
     expect(screen.getByText(/Projected champion:/)).toBeInTheDocument();
   }
+  const freshness = within(screen.getByRole("region",{name:"League season"})).getByText(/Last successful ESPN check/);
+  expect(freshness.querySelector("time")).toHaveAttribute("datetime", new Date(status==="completed"?finishedCheck:previousCheck).toISOString());
   expect(fetch.mock.calls.filter(([url,init])=>String(url).endsWith("/refreshes")&&init?.method==="POST")).toHaveLength(0);
 });
 

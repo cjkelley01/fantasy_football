@@ -689,9 +689,10 @@ Acceptance gate:
 - the local application can render at least one historical Record Book view and one retained War Room analysis from their proper authorities;
 - existing applications remain runnable.
 
-The next scoped follow-up is [Shared Saved Forecast](BACKLOG.md#cgl-shared-saved-forecast).
-It builds on the existing retained analysis and manager-first Home. Broader
-analytical outputs and execution scheduling depend on proving this reuse flow.
+Home and Playoff Race share a compatible retained baseline. The next follow-up
+is [Snapshot Freshness and Forecast Admission](BACKLOG.md#cgl-snapshot-freshness),
+which clarifies when league data was checked and defines the gate before
+automatic forecast scheduling.
 
 ### Phase 2 — Existing-feature parity and consolidation
 
@@ -875,6 +876,20 @@ across publications and automatic or overnight execution through the existing
 background coordinator. Validate and publish source snapshots independently
 of forecast scheduling. Keep the initial refresh entry points manual and opt-in at startup. Later, evaluate scheduled checks around waiver processing, kickoff and settled results. Track successful checks separately from publication and use verified analytical input changes to decide whether to queue a new forecast. Coalesce pending analytical jobs when publications arrive close together. A paired comparison may reuse baseline paths only
 under the exact identity and path-exposure requirements of its comparison.
+
+Before enabling automated baseline submission, verify the following admission rules:
+
+- An identical queued or running baseline satisfies the new request. An
+  available completed baseline satisfies it only if its identity, output and
+  achieved precision meet the requested profile.
+- Start with exact validated snapshot, model, policies, seed, path plan and
+  precision profile. A different snapshot publication is a different identity.
+  Cross-publication reuse requires an approved equivalence contract that covers
+  rosters, rules, projections, standings, availability, and applicable live evidence.
+- Coalesce pending automatic requests for the same league and season toward the
+  newest eligible publication. Preserve already accepted interactive work and
+  immutable source snapshots. Failed, cancelled, expired and incompatible
+  results cannot satisfy a new request.
 
 For planning, aim to show a saved forecast on Home in under two seconds.
 Use 10,000 complete paths in under 60 seconds from submit to results as a

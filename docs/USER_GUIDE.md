@@ -194,6 +194,10 @@ name. A result labeled **Earlier snapshot forecast** describes the league
 at its own retrieval time. **View saved forecast in Playoff Race** opens the
 exact saved run without submitting work or switching your active snapshot.
 
+**Last successful ESPN check** shows the last verified refresh since the local
+service started. It is separate from the retrieval time of the snapshot you
+selected. A failed refresh leaves the previous successful check time in place.
+
 Expand **Projected season details** to inspect weekly scores, lineups, and modeled
 transactions. A projected champion is the winner of this single scenario. Choose
 **Monte Carlo** to show compatible probability estimates or configure a matching
