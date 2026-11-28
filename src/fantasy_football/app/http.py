@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from fantasy_football.app.automatic_baseline import AutomaticBaselineScheduler
 from fantasy_football.app.background import (
     BackgroundRunCoordinator,
     BackgroundRunPolicy,
@@ -124,11 +125,7 @@ def create_app(
     snapshot_store = SnapshotStore(database_path)
     application_service = service or ApplicationService(ApplicationDependencies(snapshot_store))
     owned_refresh_coordinator = None
-    if refresh_coordinator is None and service is None:
-        refresh_coordinator = SnapshotRefreshCoordinator.production(
-            snapshot_store, application_service
-        )
-        owned_refresh_coordinator = refresh_coordinator
+    automatic_baselines = None
     temporary_run_store = None
     if background_coordinator is None:
         if service is None:
@@ -142,11 +139,19 @@ def create_app(
         background_coordinator = BackgroundRunCoordinator(
             application_service, BackgroundRunStore(run_store_path), BackgroundRunPolicy()
         )
+    if refresh_coordinator is None and service is None:
+        automatic_baselines = AutomaticBaselineScheduler(background_coordinator)
+        refresh_coordinator = SnapshotRefreshCoordinator.production(
+            snapshot_store, application_service, automatic_baselines.offer,
+        )
+        owned_refresh_coordinator = refresh_coordinator
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         yield
         LOGGER.info("Application shutdown stage=coordinator_stop_requested")
+        if automatic_baselines is not None:
+            automatic_baselines.close()
         refresh_finished = True
         if owned_refresh_coordinator is not None:
             refresh_finished = owned_refresh_coordinator.close()

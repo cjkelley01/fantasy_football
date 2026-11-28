@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from fantasy_football.monte_carlo import (
+    MonteCarloCancelled,
     combine_monte_carlo_batches,
     run_monte_carlo_batch,
 )
@@ -146,6 +147,27 @@ def test_adaptive_runner_stops_at_first_league_wide_precision_checkpoint() -> No
     assert result.league_wide_precision_reached
     assert result.requested_paths == 2
     assert len(result.checkpoints) == 1
+
+
+def test_precision_stop_does_not_start_another_path_inside_the_first_batch(monkeypatch):
+    from fantasy_football import monte_carlo
+
+    original = monte_carlo.run_monte_carlo_path
+    visited = []
+
+    def record(snapshot, config, model, index, **kwargs):
+        result = original(snapshot, config, model, index, **kwargs)
+        visited.append(index)
+        return result
+
+    monkeypatch.setattr(monte_carlo, "run_monte_carlo_path", record)
+    with pytest.raises(MonteCarloCancelled):
+        run_monte_carlo_to_precision(
+            _snapshot(), _config(0, 4), PrescribedModel(),
+            _precision(minimum_paths=4, maximum_paths=4),
+            stop_requested=lambda: bool(visited),
+        )
+    assert visited == [0]
 
 
 def test_adaptive_runner_reports_maximum_paths_without_false_convergence() -> None:

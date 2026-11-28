@@ -886,10 +886,11 @@ Before enabling automated baseline submission, verify the following admission ru
   precision profile. A different snapshot publication is a different identity.
   Cross-publication reuse requires an approved equivalence contract that covers
   rosters, rules, projections, standings, availability, and applicable live evidence.
-- Coalesce pending automatic requests for the same league and season toward the
-  newest eligible publication. Preserve already accepted interactive work and
-  immutable source snapshots. Failed, cancelled, expired and incompatible
-  results cannot satisfy a new request.
+- When a newer verified publication arrives, cancel the superseded automatic
+  run at a safe simulation boundary and keep only the newest pending automatic
+  request while it stops. Preserve accepted interactive work, completed run
+  evidence and immutable source snapshots. Failed, cancelled, expired and
+  incompatible results cannot satisfy a new request.
 
 For planning, aim to show a saved forecast on Home in under two seconds.
 Use 10,000 complete paths in under 60 seconds from submit to results as a

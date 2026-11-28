@@ -33,6 +33,7 @@ class Settings:
     credentials: EspnCredentials | None = field(default=None, repr=False)
     manual_rule_config_path: Path | None = field(default=None, repr=False)
     auto_refresh_on_startup: bool = False
+    auto_baseline_on_refresh: bool = False
 
 
 _LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
@@ -120,6 +121,9 @@ def load_settings(
     auto_refresh = values.get("WAR_ROOM_AUTO_REFRESH", "false").strip().lower()
     if auto_refresh not in {"true", "false"}:
         raise SettingsError("WAR_ROOM_AUTO_REFRESH must be true or false")
+    auto_baseline = values.get("WAR_ROOM_AUTO_BASELINE", "false").strip().lower()
+    if auto_baseline not in {"true", "false"}:
+        raise SettingsError("WAR_ROOM_AUTO_BASELINE must be true or false")
     return Settings(
         league_id=_required_positive_int(values, "ESPN_LEAGUE_ID"),
         season=_required_positive_int(values, "ESPN_SEASON"),
@@ -130,4 +134,5 @@ def load_settings(
             values, base_directory=configuration_base
         ),
         auto_refresh_on_startup=auto_refresh == "true",
+        auto_baseline_on_refresh=auto_baseline == "true",
     )

@@ -68,6 +68,10 @@ class MonteCarloError(ValueError):
     """Raised for invalid configuration, path execution, or reconciliation."""
 
 
+class MonteCarloCancelled(Exception):
+    """A cooperative stop discarded an unpublished path batch."""
+
+
 @dataclass(frozen=True, slots=True)
 class MonteCarloPartialWeekInput:
     """Source-bound observed scoring and lineups; realizations use existing draws."""
@@ -989,6 +993,7 @@ def run_monte_carlo_batch(
     model: PlayerOutcomeModel,
     *,
     _lineup_workspace: LineupOptimizationWorkspace | None = None,
+    stop_requested: Callable[[], bool] | None = None,
 ) -> MonteCarloBatchResult:
     if not getattr(model, "model_id", None) or not hasattr(model, "generate_scenario"):
         raise MonteCarloError("model does not satisfy PlayerOutcomeModel")
@@ -998,13 +1003,16 @@ def run_monte_carlo_batch(
             raise MonteCarloError(
                 "lineup workspace belongs to a different canonical snapshot object"
             )
-        paths = tuple(
-            run_monte_carlo_path(
+        paths = []
+        for path_index in config.path_indices:
+            if stop_requested is not None and stop_requested():
+                raise MonteCarloCancelled
+            paths.append(run_monte_carlo_path(
                 snapshot, config, model, path_index, lineup_workspace=lineup_workspace
-            )[0]
-            for path_index in config.path_indices
-        )
-        return _aggregate(snapshot, config, model, paths)
+            )[0])
+        if stop_requested is not None and stop_requested():
+            raise MonteCarloCancelled
+        return _aggregate(snapshot, config, model, tuple(paths))
 
 
 def aggregate_monte_carlo_paths(

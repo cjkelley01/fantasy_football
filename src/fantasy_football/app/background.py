@@ -37,6 +37,7 @@ from fantasy_football.app.contracts import (
     TeamScenarioResult,
 )
 from fantasy_football.app.service import ApplicationService, ApplicationServiceError, _sha256
+from fantasy_football.monte_carlo import MonteCarloCancelled
 from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
 from fantasy_football.postseason import PostseasonCapabilityError
 
@@ -392,24 +393,23 @@ class BackgroundRunStore:
                 (progress.model_dump_json(), run_id),
             )
 
-    def request_cancel(self, run_id: str) -> BackgroundRunRecord:
+    def request_cancel(self, run_id: str, *, reason: str = "user_cancelled") -> BackgroundRunRecord:
         row = self._row(run_id)
         if row["status"] in _TERMINAL:
             return self._record(row)
         with self._connection() as connection:
             if row["status"] == "queued":
                 progress = BackgroundProgress.model_validate_json(row["progress_json"]).model_copy(
-                    update={"status": "cancelled", "stage": "cancelled", "stop_reason": "user_cancelled"}
+                    update={"status": "cancelled", "stage": "cancelled", "stop_reason": reason}
                 )
                 connection.execute(
-                    "UPDATE runs SET status='cancelled',finished_at=?,stop_reason='user_cancelled',progress_json=? WHERE run_id=? AND status='queued'",
-                    (_text(_now()), progress.model_dump_json(), run_id),
+                    "UPDATE runs SET status='cancelled',finished_at=?,stop_reason=?,progress_json=? WHERE run_id=? AND status='queued'",
+                    (_text(_now()), reason, progress.model_dump_json(), run_id),
                 )
-            else:
-                connection.execute(
-                    "UPDATE runs SET status='cancel_requested' WHERE run_id=? AND status='running'",
-                    (run_id,),
-                )
+            connection.execute(
+                "UPDATE runs SET status='cancel_requested',stop_reason=? WHERE run_id=? AND status='running'",
+                (reason, run_id),
+            )
         return self.get(run_id)
 
     def finish(self, run_id: str, status: str, *, result_json: str | None = None,
@@ -710,8 +710,8 @@ class BackgroundRunCoordinator:
         submission, _ = self._submit(run_type, request, reuse_baseline=False)
         return submission
 
-    def ensure_baseline(self, request: BaselineAnalysisRequest) -> BaselineAdmission:
-        submission, reused = self._submit("baseline", request, reuse_baseline=True)
+    def ensure_baseline(self, request: BaselineAnalysisRequest, *, automatic: bool = False) -> BaselineAdmission:
+        submission, reused = self._submit("baseline", request, reuse_baseline=True, automatic=automatic)
         return BaselineAdmission(**submission.model_dump(), reused=reused)
 
     def _compatible_completed_baseline(self, row, request: BaselineAnalysisRequest, canonical_sha256: str) -> bool:
@@ -740,7 +740,7 @@ class BackgroundRunCoordinator:
 
     def _submit(
         self, run_type: Literal["baseline", "manual_scenario", "action_search"],
-        request, *, reuse_baseline: bool,
+        request, *, reuse_baseline: bool, automatic: bool = False,
     ) -> tuple[BackgroundRunSubmission, bool]:
         loaded = self._validate(run_type, request)
         payload = request.model_dump_json()
@@ -769,7 +769,7 @@ class BackgroundRunCoordinator:
             )
             self._events[run_id] = event
             try:
-                future = self._executor.submit(self._execute, run_id, run_type, request, event)
+                future = self._executor.submit(self._execute, run_id, run_type, request, event, automatic)
             except Exception as exc:
                 self._events.pop(run_id, None)
                 self.store.fail_queued_submission(run_id)
@@ -782,7 +782,7 @@ class BackgroundRunCoordinator:
         future.add_done_callback(lambda completed, identity=run_id: self._release(identity, completed))
         return submission, False
 
-    def _execute(self, run_id: str, run_type: str, request, event: Event) -> None:
+    def _execute(self, run_id: str, run_type: str, request, event: Event, automatic: bool = False) -> None:
         if not self.store.transition_running(run_id):
             return
         try:
@@ -812,15 +812,15 @@ class BackgroundRunCoordinator:
                     ),
                 )
             elif run_type == "baseline":
-                result = self.service.run_baseline(request)
+                result = (
+                    self.service.run_baseline(request, stop_requested=event.is_set)
+                    if automatic else self.service.run_baseline(request)
+                )
             else:
                 result = self.service.run_manual_scenario(request)
             if event.is_set() or self.store.get(run_id).status == "cancel_requested":
                 self.store.discard_candidates(run_id)
-                self.store.finish(
-                    run_id, "cancelled", stop_reason="user_cancelled",
-                    maximum_storage_bytes=self.policy.maximum_result_store_bytes,
-                )
+                self._finish_cancelled(run_id)
             else:
                 stop = getattr(result, "stop_reason", None)
                 committed = self.store.finish(
@@ -830,18 +830,14 @@ class BackgroundRunCoordinator:
                 )
                 if not committed and self.store.get(run_id).status == "cancel_requested":
                     self.store.discard_candidates(run_id)
-                    self.store.finish(
-                        run_id, "cancelled", stop_reason="user_cancelled",
-                        maximum_storage_bytes=self.policy.maximum_result_store_bytes,
-                    )
+                    self._finish_cancelled(run_id)
+        except MonteCarloCancelled:
+            self._finish_cancelled(run_id)
         except Exception as exc:  # worker boundary intentionally converts to safe terminal metadata
             LOGGER.exception("Background analytical run %s failed", run_id, exc_info=exc)
             if event.is_set():
                 self.store.discard_candidates(run_id)
-                self.store.finish(
-                    run_id, "cancelled", stop_reason="user_cancelled",
-                    maximum_storage_bytes=self.policy.maximum_result_store_bytes,
-                )
+                self._finish_cancelled(run_id)
             else:
                 self.store.discard_candidates(run_id)
                 error_code = "background_execution_failed"
@@ -865,15 +861,19 @@ class BackgroundRunCoordinator:
                     maximum_storage_bytes=self.policy.maximum_result_store_bytes,
                 )
                 if not committed and self.store.get(run_id).status == "cancel_requested":
-                    self.store.finish(
-                        run_id, "cancelled", stop_reason="user_cancelled",
-                        maximum_storage_bytes=self.policy.maximum_result_store_bytes,
-                    )
+                    self._finish_cancelled(run_id)
         finally:
             self.store.purge(self.policy.maximum_retained_runs)
 
-    def cancel(self, run_id: str) -> BackgroundRunRecord:
-        record = self.store.request_cancel(run_id)
+    def _finish_cancelled(self, run_id: str) -> None:
+        self.store.finish(
+            run_id, "cancelled",
+            stop_reason=self.store.get(run_id).stop_reason or "user_cancelled",
+            maximum_storage_bytes=self.policy.maximum_result_store_bytes,
+        )
+
+    def cancel(self, run_id: str, *, reason: str = "user_cancelled") -> BackgroundRunRecord:
+        record = self.store.request_cancel(run_id, reason=reason)
         with self._lock:
             event = self._events.get(run_id)
             future = self._futures.get(run_id)
