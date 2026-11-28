@@ -863,7 +863,7 @@ owns performance evidence and equivalence checks.
 
 Start with one completed War Room baseline shared by Home and Playoff Race.
 Home shows a compact outlook with the forecast date, source snapshot and
-completed path count, and links to the corresponding run in Playoff Race.
+completed path count, and links to the corresponding run in Playoff Race. Show the active snapshot retrieval time separately from the forecast run time. If a newer snapshot is published and a previously compatible same-league, same-season forecast is still available, label it as an earlier-snapshot forecast and identify its source. The exact-run link opens that run in its original snapshot context. A prior forecast stays distinct from the outlook for the active snapshot.
 Eligibility requires compatible validated snapshot, model and simulation
 policies, and an available result. If no compatible result is available, Home
 still displays observed manager context and separately labeled projection
@@ -873,7 +873,7 @@ not submit a Monte Carlo run.
 After that flow is verified, consider additional forecast outputs, freshness
 across publications and automatic or overnight execution through the existing
 background coordinator. Validate and publish source snapshots independently
-of forecast scheduling. A paired comparison may reuse baseline paths only
+of forecast scheduling. Keep the initial refresh entry points manual and opt-in at startup. Later, evaluate scheduled checks around waiver processing, kickoff and settled results. Track successful checks separately from publication and use verified analytical input changes to decide whether to queue a new forecast. Coalesce pending analytical jobs when publications arrive close together. A paired comparison may reuse baseline paths only
 under the exact identity and path-exposure requirements of its comparison.
 
 For planning, aim to show a saved forecast on Home in under two seconds.
