@@ -185,6 +185,11 @@ Target content:
 - direct links to the authoritative detailed views.
 
 The dashboard performs no independent analytics. It composes results owned elsewhere.
+Home leads with the selected manager's current context and links to League
+Overview for observed league details, Playoff Race for detailed forecasts, and
+Transactions for evaluating moves. The first shared forecast slice adds a
+compact saved outlook to Home. [Shared forecast delivery](#115-shared-forecast-delivery)
+defines its scope and dependencies.
 
 Weekly Briefing
 
@@ -684,6 +689,10 @@ Acceptance gate:
 - the local application can render at least one historical Record Book view and one retained War Room analysis from their proper authorities;
 - existing applications remain runnable.
 
+The next scoped follow-up is [Shared Saved Forecast](BACKLOG.md#cgl-shared-saved-forecast).
+It builds on the existing retained analysis and manager-first Home. Broader
+analytical outputs and execution scheduling depend on proving this reuse flow.
+
 ### Phase 2 — Existing-feature parity and consolidation
 
 Goal: move or expose all valuable existing functionality in its agreed destination before inventing major new models.
@@ -843,6 +852,37 @@ Before consolidation:
 The long-term plan should converge toward one refresh creating or publishing the canonical current snapshot used by the combined local application. Historical rebuilds, public-safe exports, projections, and forecasts may then derive from that snapshot through explicit pipelines.
 
 Until convergence is proven, both current refresh processes should remain documented and independently recoverable.
+
+### 11.5 Shared forecast delivery
+
+War Room owns the league's operational forecasts and on-demand scenario
+comparisons. [Methodology](METHODOLOGY.md) governs analytical behavior.
+[Technical Reference](TECHNICAL_REFERENCE.md) owns the execution, identity
+and retention contracts. [Validation](VALIDATION.md#execution-benchmark-and-scope)
+owns performance evidence and equivalence checks.
+
+Start with one completed War Room baseline shared by Home and Playoff Race.
+Home shows a compact outlook with the forecast date, source snapshot and
+completed path count, and links to the corresponding run in Playoff Race.
+Eligibility requires compatible validated snapshot, model and simulation
+policies, and an available result. If no compatible result is available, Home
+still displays observed manager context and separately labeled projection
+information when supported. Page navigation reads retained results and does
+not submit a Monte Carlo run.
+
+After that flow is verified, consider additional forecast outputs, freshness
+across publications and automatic or overnight execution through the existing
+background coordinator. Validate and publish source snapshots independently
+of forecast scheduling. A paired comparison may reuse baseline paths only
+under the exact identity and path-exposure requirements of its comparison.
+
+For planning, aim to show a saved forecast on Home in under two seconds.
+Use 10,000 complete paths in under 60 seconds from submit to results as a
+first engineering milestone and 5–10 seconds as a stretch goal. Track engine
+time separately from end-to-end latency. These are planning targets.
+[WR-008](BACKLOG.md#simulation-performance-evaluation) tracks performance
+and reproducibility work. Run budgets and the precision actually achieved
+remain separate from elapsed time.
 
 ## 12. User journeys
 
