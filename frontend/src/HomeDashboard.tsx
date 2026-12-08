@@ -93,7 +93,7 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
             </li>;
           })}</ul>
         </> : <p>No confirmed pairing for this team in the current scoring period.</p>}
-        <button id="home-current-matchup" className="workspace-action" type="button" onClick={openMatchups}>View league matchups</button>
+        <button id="home-current-matchup" className="workspace-action" type="button" onClick={openMatchups}>View my matchups</button>
       </section>
       </div>
     </details>}

@@ -230,7 +230,7 @@ League-wide and metric precision warnings remain prominent after completion. Nul
 
 ## League Matchups
 
-The League Matchups scoreboard groups the active snapshot's schedule and verified prior regular-season scores by matchup period. It defaults to the current period when known. Select a week or multiweek period to view its pairings or reconciled scores. Scores are tied to the selected snapshot and use captured ESPN winner labels. Unverified periods show known pairings and an explicit score-availability message. Archived postseason results remain in Season Archive.
+The League Matchups scoreboard groups the active snapshot's schedule and verified prior regular-season scores by matchup period. It defaults to the current period when known. Select a week or multiweek period to view its pairings or reconciled scores. Scores are tied to the selected snapshot and use captured ESPN winner labels. Unverified periods show known pairings and an explicit score-availability message. Archived postseason results remain in Season Archive. Home opens **My matchups**, scoped to the validated manager perspective and current matchup period. The selected period uses the same verified scores and schedule as the league view. The full scoreboard is available from either scope. The personal route can be reopened and asks for a manager selection if none is resolved.
 
 ## Opportunity Explorer
 
