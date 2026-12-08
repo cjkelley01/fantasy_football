@@ -400,6 +400,28 @@ still included health and progress p95 above 100 ms during parent preparation.
 An explicit budget with no child allowance retains the in-process behavior
 and its documented latency limitation.
 
+One bounded follow-up on the same 40-path, one-child workload measured
+51.33/33.07 ms loaded health/progress p95 (104 requests per endpoint). The
+startup health outlier was 114.02 ms during parent-side preparation of
+automatic roster evidence. The 1.48 s of parent-thread preparation included
+0.66 s preparing automatic roster evidence and 0.81 s binding current-week
+sources, where the parent re-serializes and hashes the captured payloads.
+Worker spawn took 0.68 s wall time and 0.03 s of parent-thread CPU. Another
+health sample reached 112.09 ms during result finalization. These measurements
+support focusing on repeated source serialization rather than worker
+admission or spawn tuning.
+
+Keeping verified source bytes through one execution could eliminate repeated
+encoding if the consumers still bind those exact bytes and their parsed
+payloads to the canonical source digests. The current consumer contract
+verifies parsed payload content and accepts mutable containers. Reusing
+earlier bytes without that binding would weaken verification. This follow-up
+made no execution change. Exact worker parity and the representative
+full-run p95 checks pass on this fixture, as do the recorded lifecycle
+checks. Startup responsiveness and the unisolated no-child-budget case
+remain open. The evidence is ready for integration review while release
+acceptance remains pending.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
