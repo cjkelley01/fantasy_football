@@ -15,6 +15,52 @@ const state:CompletedStateDetail={api_schema_version:"1.0",run_id:run.run_id,com
 function json(body:unknown){return Promise.resolve(new Response(JSON.stringify(body),{headers:{"Content-Type":"application/json"}}))}
 function mock(){return vi.spyOn(globalThis,"fetch").mockImplementation(input=>{const url=String(input);if(url.endsWith("/result"))return json(summary);if(url.includes("/candidates/candidate-positive"))return json(detail);if(url.includes("/states/state-shared"))return json(state);if(url.includes("/candidates?"))return json(page);throw new Error(url)})}
 afterEach(()=>vi.restoreAllMocks());
+test.each([true,false])("compares two retained acquisitions with shared evidence: %s", async shared=>{
+  const first={...candidates[2],candidate_id:"waiver",completed_state_sha256:"waiver-state",
+    acquisition_condition:"conditional_waiver" as const,evaluated_paths:1000};
+  const second={...first,candidate_id:"alternate",completed_state_sha256:shared?"waiver-state":"alternate-state",
+    acquisition_condition:shared?"conditional_waiver" as const:"immediate_free_agent" as const};
+  const action={...detail.actions[1],dropped_player_id:101};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
+    const url=String(input);
+    if(url.endsWith("/result"))return json(summary);
+    if(url.includes("/candidates?"))return json({...page,candidates:[first,second]});
+    if(url.endsWith("/candidates/waiver"))return json({...detail,candidate:first,actions:[action]});
+    if(url.endsWith("/candidates/alternate"))return json({...detail,candidate:second,
+      actions:[shared?action:{...action,team_id:2,acquired_player_id:505,dropped_player_id:null,conditional:false}]});
+    if(url.endsWith("/states/waiver-state"))return json({...state,completed_state_sha256:"waiver-state",
+      candidate_ids:shared?[first.candidate_id,second.candidate_id]:[first.candidate_id]});
+    if(url.endsWith("/states/alternate-state"))return json({...state,run_id:"different-run",
+      completed_state_sha256:"alternate-state",candidate_ids:[second.candidate_id]});
+    throw new Error(url);
+  });
+  const user=userEvent.setup();
+  render(<OpportunityExplorer snapshot={snapshot} runs={[run]}/>);
+  await screen.findByRole("table",{name:"Modeled season impact for North Harbor"});
+  const adds=screen.getAllByRole("button",{name:"Add to comparison"});
+  const before=fetch.mock.calls.length;
+  await user.click(adds[0]);
+  await user.click(adds[1]);
+  const comparison=within(await screen.findByRole("region",{name:"Standalone acquisition comparison"}));
+  const option1=within(comparison.getByRole("region",{name:"Option 1"}));
+  const option2=within(comparison.getByRole("region",{name:"Option 2"}));
+  expect(await option1.findByText("Drop Sanitized Player")).toBeVisible();
+  expect(option1.getByText(/assumes the claim succeeds/)).toBeVisible();
+  expect(option1.getByRole("row",{name:/Championship.*\+4\.25.*\+3\.25 to \+5\.25/})).toBeVisible();
+  if(shared){
+    expect(comparison.getByText(/same completed state and share its evaluation/)).toBeVisible();
+    expect(await option2.findByRole("table",{name:"Modeled season impact for North Harbor"})).toBeVisible();
+    expect(fetch.mock.calls.slice(before).filter(([url])=>String(url).endsWith("/states/waiver-state"))).toHaveLength(1);
+  }else{
+    expect(await option2.findByText("Add Player 505")).toBeVisible();
+    expect(option2.getByText("No drop in this path")).toBeVisible();
+    expect(option2.getByRole("heading",{name:"Free-agent move for Sunday Union"})).toBeVisible();
+    expect(option2.getByText("Completed-state impact evidence is unavailable for this path.")).toBeVisible();
+    expect(option2.queryByRole("table")).not.toBeInTheDocument();
+  }
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
 test.each([
   {condition:"conditional_waiver", evaluated:true, missing:false, drop:101},
   {condition:"immediate_free_agent", evaluated:false, missing:false, drop:null},
