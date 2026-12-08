@@ -360,6 +360,32 @@ did not reduce health p95. The diagnostic was not adopted. The serial fallback
 still runs CPU-heavy paths in the HTTP process. The active gate continues to
 cover that fallback.
 
+#### Serial process isolation decision pending
+
+The remaining blocker is CPU contention between in-process path computation
+and HTTP handling. The smallest process-isolation candidate is to reuse the
+existing spawn executor for one numerical child when a background baseline
+has a budget of one. The child would run the same ordered paths sequentially.
+The parent would retain admission, evidence preparation, progress, path
+reconciliation, precision decisions, checkpoint contracts and durable result
+publication. The child would have no run-store lease or publication authority.
+
+One child must consume the existing one-worker allowance and count against
+the same global budget. Preserve the current in-process fallback where a
+child cannot be admitted and keep that case visible against the latency gate.
+Reuse the automatic run's cooperative cancellation signal, bounded dispatch
+and child-exit barrier. Manual-run shutdown must retain its existing
+semantics, and the parent must keep the lease until the child exits. Startup
+and child failures must follow the existing truthful run-state and recovery
+contracts, including preservation of previously retained results. No implicit
+retry or checkpoint resume is part of this proposal.
+
+Approval and disposable Windows verification are pending. Require exact
+in-process/one-child/two-child path and result parity, the 100 ms loaded
+health/progress gate, CPU and aggregate RSS evidence, and cancellation,
+shutdown, lease and restart checks. A one-child probe would establish
+whether remaining parent-side work also needs attention.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
