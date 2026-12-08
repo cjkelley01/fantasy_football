@@ -36,10 +36,11 @@ test("changing the comparison while evidence is pending discards the removed opt
   const user=userEvent.setup();
   render(<OpportunityExplorer snapshot={snapshot} runs={[run]}/>);
   const adds=await screen.findAllByRole("button",{name:"Add to comparison"});
+  expect(adds[1]).toHaveAccessibleDescription(/removed/);
   await user.click(adds[0]);
   await user.click(adds[1]);
   await waitFor(()=>expect(removedSignal).toBeDefined());
-  await user.click(screen.getAllByRole("button",{name:"Remove from comparison"}).at(-1)!);
+  await user.click(screen.getByRole("button",{name:"Remove from comparison",description:"Standalone Acquisition / removed"}));
   await user.click(adds[2]);
   const comparison=within(await screen.findByRole("region",{name:"Standalone acquisition comparison"}));
   expect(await comparison.findByText("Add Player 303")).toBeVisible();
