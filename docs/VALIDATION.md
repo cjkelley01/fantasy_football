@@ -349,6 +349,17 @@ fallback still exceeds the gate, with slow requests concentrated during
 in-process path computation. These measurements cover one saved snapshot and
 one Windows host.
 
+A follow-up serial-only trial added a diagnostic 1 ms scheduler yield after
+each completed path on the same Windows workload. The control measured health
+and progress p95 at 196/291 ms (28 samples per endpoint), 8.69 s of parent CPU
+and 8.51 s from submission to observed terminal status. The trial measured
+214/216 ms (30 samples), 8.28 s of parent CPU and 8.14 s to observed completion.
+All 40 paths, the complete precision result and both engine digests matched.
+A yield at the existing path boundary left both endpoints above 100 ms and
+did not reduce health p95. The diagnostic was not adopted. The serial fallback
+still runs CPU-heavy paths in the HTTP process. The active gate continues to
+cover that fallback.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
