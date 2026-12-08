@@ -33,7 +33,7 @@ Product navigation is in [README](README.md); workspace/presentation contracts a
 
 ### Development efficiency and scope discipline
 
-For substantive work, agree a concise objective, scope, exclusions, acceptance criteria, verification and stopping condition. Make routine reversible choices within the approved scope. Obtain approval for material scope, methodology, architecture, security, cost or release changes. Escalate material correctness, data integrity, security and dependency blockers. Record unrelated opportunities briefly in the existing backlog or PR discussion.
+For substantive work, agree a concise objective, scope, exclusions, acceptance criteria, verification and stopping condition. An approved package authorizes its investigation, implementation, proportionate verification, documentation and PR preparation. Make routine reversible choices and continue through approved dependent tasks. Escalate destructive actions, material scope, methodology, architecture, security, cost or release changes, unresolved correctness and data integrity issues, and failed acceptance criteria. Preserve repository merge and evidence gates. Record unrelated opportunities briefly in the existing backlog or PR discussion.
 
 Default to one primary implementation package and, when useful, one bounded research or investigation package. Finish active work before opening another package unless a material blocker or dependency changes the sequence. Prefer small complete slices and proportional documentation. Reopen accepted decisions when new evidence or a demonstrated problem warrants review.
 
