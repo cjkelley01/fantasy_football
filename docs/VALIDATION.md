@@ -284,6 +284,24 @@ single-run result did not meet the health target under either policy. It
 establishes process behavior and numerical parity for this probe only.
 The responsiveness and broader release gates remain open.
 
+#### Responsiveness follow-up
+
+On the same copied snapshot, separate fixed 40-path runs sampled idle and
+loaded requests. Idle health p95 was 2.13 ms or less and retained-run progress
+p95 was 3.32 ms or less (40 samples per phase). The instrumented loaded runs
+measured health/progress p95 at 243.05/230.93 ms with serial execution (29
+samples each) and 176.45/30.37 ms with two workers (94 each).
+
+Slow serial requests coincided with in-process path execution. Slow parallel
+health requests clustered around parent-side run preparation and finalization,
+including snapshot reload, observed-week work, executor startup, and path
+aggregation. The trace showed no health samples above 90 ms between the last
+child spawn and the start of aggregation. A trial removing the health
+handler's threadpool hop still measured loaded health p95 at 183.43 ms serial
+and 178.21 ms parallel, so the trial was removed. The 100 ms gate remains open.
+These are disposable one-host measurements and do not establish a release
+guarantee.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
