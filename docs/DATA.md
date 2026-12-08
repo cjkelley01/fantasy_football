@@ -416,6 +416,31 @@ Source: [adapter](../src/fantasy_football/espn_adapter.py), [canonical model](..
 
 Application refresh preserves the current ESPN period even when the ordinary fully-unplayed boundary is unavailable; this does not relax canonical validation or grant execution by itself. The source-bound translator checks immutable payload identities, current `mMatchup` sides' `rosterForCurrentScoringPeriod.entries[].lineupSlotId`, nested and current `kona_player_info` `lineupLocked`, source-0 actuals, period-specific totals and historical standings. Current team scores come from `pointsByScoringPeriod`, corroborated by the scoring roster's `appliedStatTotal`; cumulative `totalPoints` is not a current-week actual. Exact decimal-rational source sums are separate from unchanged simulator float arithmetic.
 
+The scoring-roster player field
+`rosterForCurrentScoringPeriod.entries[].playerPoolEntry.appliedStatTotal`
+can corroborate an explicit zero for a locked bench player whose NFL game is
+final and whose player-pool actual is unavailable. Both immutable league
+captures must agree on the week, matchup, player, fantasy team, bench slot,
+lock, NFL team and numeric zero. The captured initial and reconciliation
+requests use the same league endpoint described in the source inventory above.
+Their stored view identities are `mTeam,mRoster,mMatchup,mSettings,mStandings`
+and `mTeam,mRoster,mStandings` respectively. A reconciliation payload lacking
+the scoring-roster row cannot corroborate it. This accepts a source value without creating
+a source-0 stat row. Existing team-total reconciliation still applies.
+
+**Verified live:** a Week 12 `mMatchupScore` plus `mScoreboard` response
+returned an explicit zero for the observed bench case. The same field was
+present in both pinned league captures, and the contemporaneous
+`kona_player_info` response had a projection but no source-0 actual.
+War Room checked the raw league captures directly. The `espn-api` client
+did not translate the score field. The captured period reconciled all 14
+team totals using the existing starter evidence. Some displayed numeric
+values differ from source-0 scores at floating-point precision, so this
+observation supplies no general starter-score authority. **Verified by
+tests:** missing, nonzero, unlocked and mismatched copies, and starter rows,
+cannot use this exception. The cause of the missing source-0 row is
+**Unverified**.
+
 **Verified live:** in the 20 November 2026 capture, all 47 completed-game pool entries were locked, all 557 scheduled-game entries were unlocked, and all 14 current scoring rosters (233 assignments) and historical standings prefixes reconciled. A missing nonstarter score/projection remains unavailable; explicit NFL bye evidence is required for nonparticipating zero contribution. **Verified by tests:** conflicting roster, lock, score, period and cutoff claims reject. **Unsupported:** in-progress remaining-performance inference and automatically inferred current fantasy-bye roster authority. No participation or completion is inferred from a stat row, kickoff time, absent score or today's date. Raw sources remain immutable and private; these counts do not authenticate other leagues or retrievals.
 
 Trade Lab uses the approved modeled individual-game rule with corroborated current player-pool and roster flags. A verified bye has no game lock by itself. A game-related lock can defer the entire exchange to the next supported week. A true trade flag, absent or contradictory copies, and unresolved separate restrictions fail closed. These rules establish modeled eligibility only. ESPN's complete flag semantics and actual approval behavior remain unverified. See [timed trade admission](TECHNICAL_REFERENCE.md#effective-dated-trade-lab-execution).

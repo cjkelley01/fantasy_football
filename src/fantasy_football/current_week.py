@@ -216,6 +216,61 @@ def bind_current_week_sources(snapshot, responses):
     return live, raw, initial
 
 
+def _locked_bench_zero(root, *, week, period_id, entry, nfl_team_id):
+    """Return the unique matchup ID supporting one explicit locked bench zero."""
+    if type(root.get("scoringPeriodId")) is not int or root["scoringPeriodId"] != week:
+        return None
+    schedule = root.get("schedule")
+    if not isinstance(schedule, list):
+        return None
+    team_sides = [
+        (matchup.get("id"), team)
+        for matchup in schedule
+        if isinstance(matchup, dict)
+        and type(matchup.get("matchupPeriodId")) is int
+        and matchup["matchupPeriodId"] == period_id
+        for team in (matchup.get("home"), matchup.get("away"))
+        if isinstance(team, dict)
+        and type(team.get("teamId")) is int
+        and team["teamId"] == entry.team_id
+    ]
+    if len(team_sides) != 1:
+        return None
+    matchup_id, team = team_sides[0]
+    roster = team.get("rosterForCurrentScoringPeriod")
+    entries = roster.get("entries") if isinstance(roster, dict) else None
+    if not isinstance(entries, list) or any(not isinstance(row, dict) for row in entries):
+        return None
+    matches = [
+        row for row in entries
+        if type(row.get("playerId")) is int and row["playerId"] == entry.player_id
+    ]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    pool_entry = row.get("playerPoolEntry")
+    if not isinstance(pool_entry, dict):
+        return None
+    player = pool_entry.get("player")
+    if not isinstance(player, dict):
+        return None
+    actual = pool_entry.get("appliedStatTotal")
+    if (
+        type(matchup_id) is int
+        and type(row.get("lineupSlotId")) is int
+        and row.get("lineupSlotId") == entry.lineup_slot_id
+        and pool_entry.get("lineupLocked") is True
+        and type(player.get("id")) is int
+        and player.get("id") == entry.player_id
+        and type(player.get("proTeamId")) is int
+        and player.get("proTeamId") == nfl_team_id
+        and type(actual) in (int, float)
+        and actual == 0
+    ):
+        return matchup_id
+    return None
+
+
 def _build_current_week_input(
     snapshot: LeagueSnapshot,
     responses: Sequence[CapturedResponse],
@@ -322,13 +377,29 @@ def _build_current_week_input(
         projection = None
         remaining = RemainingContributionStatus.NOT_APPLICABLE
         if status is NFLGameStatus.COMPLETED:
+            actual = observation.actual_points if (
+                observation is not None and observation.actual_status is ScoreEvidenceStatus.CONFIRMED
+            ) else None
+            if (
+                actual is None and lock and roles[entry.lineup_slot_id] is LineupRole.BENCH
+                and observation is not None and observation.actual_status is ScoreEvidenceStatus.UNAVAILABLE
+                and (reconciliation := raw.get("league-reconciliation")) is not None
+                and reconciliation.request_type == "league_reconciliation"
+                and reconciliation.endpoint == initial.endpoint
+            ):
+                box_context = dict(
+                    week=week, period_id=period.matchup_period_id,
+                    entry=entry, nfl_team_id=player.nfl_team_id,
+                )
+                matchup_id = _locked_bench_zero(root, **box_context)
+                if matchup_id is not None and matchup_id == _locked_bench_zero(
+                    reconciliation.payload, **box_context
+                ):
+                    actual, source_id = 0.0, initial.source_id
             _require(
-                lock
-                and observation is not None
-                and observation.actual_status is ScoreEvidenceStatus.CONFIRMED,
+                lock and actual is not None,
                 "A completed player's actual score or lineup lock is unverified.",
             )
-            actual = observation.actual_points
             state = PlayerScoreState.COMPLETED_FIXED
         elif status is NFLGameStatus.SCHEDULED:
             _require(not lock, "Scheduled-game and lineup-lock evidence disagree.")
