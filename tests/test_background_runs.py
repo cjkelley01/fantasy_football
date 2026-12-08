@@ -4,6 +4,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -21,7 +22,9 @@ from fantasy_football.app.background import (
     BackgroundRunStore,
     _now,
 )
-from fantasy_football.app.automatic_baseline import AutomaticBaselineScheduler
+from fantasy_football.app.automatic_baseline import (
+    AutomaticBaselineScheduler, automatic_baseline_request,
+)
 from fantasy_football.app.contracts import (
     BaselineAnalysisRequest,
     ManualScenarioRequest,
@@ -118,6 +121,162 @@ def test_background_baseline_lifecycle_and_direct_parity(background) -> None:
     assert result.result["teams"] == direct.model_dump(mode="json")["teams"]
     assert result.result["provenance"]["engine_run_identity_sha256"] == direct.provenance.engine_run_identity_sha256
     assert store.progress(submission.run_id).status == "completed"
+
+
+def _unsupported_projected_snapshot():
+    from fantasy_football.espn_adapter import translate_bundle
+    from tests.adapter_fixtures import source_bundle
+
+    bundle = source_bundle()
+    for team in bundle.pro_schedule.payload["settings"]["proTeams"]:
+        for game in team.get("proGamesByScoringPeriod", {}).get("2", []):
+            game.pop("status", None)
+            game["statsOfficial"] = False
+    captured = translate_bundle(replace(bundle, preserve_current_week=True)).snapshot
+    return replace(captured, snapshot_id="unsupported-boundary")
+
+
+def test_unsupported_projected_boundary_is_rejected_before_queueing(tmp_path, monkeypatch):
+    snapshot = _unsupported_projected_snapshot()
+
+    def unexpected_engine(*args, **kwargs):
+        pytest.fail("unsupported projected baseline reached the engine")
+
+    monkeypatch.setattr("fantasy_football.app.service.run_monte_carlo_to_precision", unexpected_engine)
+    service = ApplicationService(ApplicationDependencies(FixtureStore(snapshot)))
+    store = BackgroundRunStore(tmp_path / "runs.sqlite3")
+    coordinator = BackgroundRunCoordinator(service, store)
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(), precision=_precision(),
+        outcome_model=_model(),
+    )
+    try:
+        client = TestClient(create_app(service, background_coordinator=coordinator))
+        for route in (
+            "/api/v1/analyses/baseline", "/api/v1/runs/baseline",
+            "/api/v1/runs/baseline/ensure",
+        ):
+            response = client.post(route, json=request.model_dump(mode="json"))
+            assert response.status_code == 422, response.text
+            error = response.json()["error"]
+            assert error["code"] == "baseline_scoring_boundary_unavailable"
+            assert "Match projected season policies" in error["message"]
+        assert store.list() == ()
+        status = client.get(f"/api/v1/snapshots/{snapshot.snapshot_id}/baseline-status")
+        assert status.status_code == 200
+        assert status.json() is None
+    finally:
+        coordinator.close()
+
+
+@pytest.mark.parametrize("boundary", ["legacy", "unplayed", "partial_required", "observed_opt_in"])
+def test_admission_guard_defers_other_boundaries_to_existing_validation(boundary):
+    from fantasy_football.espn_adapter import translate_bundle
+    from tests.adapter_fixtures import source_bundle
+    from tests.test_current_week import _bundle
+
+    if boundary == "legacy":
+        snapshot = _scenario_snapshot()
+    elif boundary == "unplayed":
+        snapshot = translate_bundle(source_bundle()).snapshot
+    elif boundary == "partial_required":
+        snapshot = translate_bundle(_bundle()).snapshot
+        assert snapshot.live_scoring.partial_week_simulation_required
+    else:
+        snapshot = _unsupported_projected_snapshot()
+
+    snapshot = replace(snapshot, snapshot_id="scoring-boundary-fixture")
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot),
+        simulation=_simulation().model_copy(update={
+            "use_observed_current_week_lineup": boundary == "observed_opt_in",
+        }),
+        precision=_precision(),
+        outcome_model=_model(),
+    )
+    ApplicationService.validate_baseline_scoring_boundary(request, snapshot)
+
+
+@pytest.mark.parametrize("reused_manual", [False, True])
+def test_rejected_automatic_replacement_preserves_manual_jobs(background, monkeypatch, reused_manual):
+    snapshot, service, store, coordinator = background
+    first = service.inspect_snapshot(_selector(snapshot))
+    unsupported = _unsupported_projected_snapshot()
+    unsupported_store = FixtureStore(unsupported)
+    newer = first.model_copy(update={
+        "snapshot_id": unsupported.snapshot_id,
+        "published_at_utc": first.published_at_utc + timedelta(seconds=1),
+    })
+    load = service._load
+
+    def load_either(selector):
+        if selector.snapshot_id == unsupported.snapshot_id:
+            return unsupported_store.load(selector.snapshot_id)
+        return load(selector)
+
+    monkeypatch.setattr(service, "_load", load_either)
+    release = Event()
+    started = Event()
+
+    def wait_for_cancel_or_release(_request, *, stop_requested=None):
+        started.set()
+        deadline = time.monotonic() + 8
+        while not release.wait(.005):
+            if stop_requested and stop_requested():
+                raise MonteCarloCancelled
+            assert time.monotonic() < deadline
+        raise MonteCarloCancelled
+
+    monkeypatch.setattr(service, "run_baseline", wait_for_cancel_or_release)
+    ensure = coordinator.ensure_baseline
+    admissions = []
+    rejections = []
+    admitted_first = Event()
+    rejected_newer = Event()
+
+    def track_admission(request, *, automatic=False):
+        try:
+            admission = ensure(request, automatic=automatic)
+        except ApplicationServiceError as exc:
+            rejections.append((exc.code, tuple(store.list())))
+            rejected_newer.set()
+            raise
+        admissions.append(admission)
+        admitted_first.set()
+        return admission
+
+    monkeypatch.setattr(coordinator, "ensure_baseline", track_admission)
+    request = automatic_baseline_request(first)
+    if not reused_manual:
+        request = request.model_copy(update={"simulation": request.simulation.model_copy(
+            update={"master_seed": request.simulation.master_seed + 1}
+        )})
+    scheduler = AutomaticBaselineScheduler(coordinator)
+    try:
+        if reused_manual:
+            manual = coordinator.submit("baseline", request)
+        scheduler.offer(first)
+        assert admitted_first.wait(3)
+        assert started.wait(3)
+        assert admissions[0].reused is reused_manual
+        if not reused_manual:
+            manual = coordinator.submit("baseline", request)
+        scheduler.offer(newer)
+        assert rejected_newer.wait(5)
+        assert len(rejections) == 1
+        code, runs = rejections[0]
+        assert code == "baseline_scoring_boundary_unavailable"
+        by_id = {run.run_id: run for run in runs}
+        assert all(run.snapshot_id != unsupported.snapshot_id for run in runs)
+        assert by_id[manual.run_id].status in {"running", "queued"}
+        if not reused_manual:
+            superseded = by_id[admissions[0].run_id]
+            assert superseded.status == "cancelled"
+            assert superseded.stop_reason == "superseded_snapshot"
+            assert not superseded.result_available
+    finally:
+        scheduler.close()
+        release.set()
 
 
 def test_snapshot_baseline_status_is_scoped_and_prefers_active_work(background, monkeypatch):

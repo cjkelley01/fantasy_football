@@ -54,7 +54,7 @@ from fantasy_football.app.contracts import (
     TeamSummary,
     WeeklyLineupResult,
 )
-from fantasy_football.canonical.model import SlotKind
+from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
 from fantasy_football.canonical.validation import (
     authoritative_current_matchup_period_scoring_weeks,
     validated_snapshot,
@@ -706,10 +706,37 @@ class ApplicationService:
             hypothetical_final_roster=hypothetical[0].final_evolving_state.roster_entries,
         )
 
+    @staticmethod
+    def validate_baseline_scoring_boundary(
+        request: BaselineAnalysisRequest, snapshot: LeagueSnapshot
+    ) -> None:
+        live = snapshot.live_scoring
+        if (
+            live is None
+            or live.partial_week_simulation_required
+            or request.simulation.use_observed_current_week_lineup
+            or has_safe_v1_boundary(
+                live,
+                authoritative_current_matchup_period_scoring_weeks=(
+                    authoritative_current_matchup_period_scoring_weeks(snapshot)
+                ),
+            )
+        ):
+            return
+        raise ApplicationServiceError(
+            "baseline_scoring_boundary_unavailable",
+            "unsupported_configuration",
+            "This snapshot does not support the projected season scoring boundary. "
+            "Turn off Match projected season policies to use the observed current-week "
+            "lineup, or refresh the league snapshot.",
+            snapshot_id=snapshot.snapshot_id,
+        )
+
     def run_baseline(
         self, request: BaselineAnalysisRequest, *, stop_requested: Callable[[], bool] | None = None,
     ) -> BaselineAnalysisResult:
         loaded = self._load(request.snapshot)
+        self.validate_baseline_scoring_boundary(request, loaded.snapshot)
         simulation = self._simulation(request.simulation, loaded=loaded)
         precision = self._precision(request.precision)
         self._validate_precision_paths(simulation, precision)
