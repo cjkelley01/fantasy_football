@@ -405,7 +405,8 @@ def run_monte_carlo_to_precision(
     )
     executor_context = (
         ParallelMonteCarloExecutor(
-            snapshot, simulation_configuration, model, parallel_execution
+            snapshot, simulation_configuration, model, parallel_execution,
+            stop_requested=stop_requested,
         )
         if parallel_execution is not None
         else nullcontext(None)

@@ -176,8 +176,9 @@ def create_app(
                 "code=background_shutdown_pending"
             )
         LOGGER.info(
-            "Application shutdown stage=lifespan_complete "
+            "Application shutdown stage=%s "
             "background_finished=%s refresh_finished=%s",
+            "lifespan_complete" if background_finished and refresh_finished else "lifespan_pending",
             background_finished,
             refresh_finished,
         )

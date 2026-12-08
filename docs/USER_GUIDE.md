@@ -130,6 +130,11 @@ when the snapshot supplies the required lock and scoring evidence. Normal
 capacity limits apply to the teams changed by a simulated move. Inspect **Live
 scoring boundary** for any remaining evidence limitations.
 
+Background baselines can use up to two engine workers within the existing local
+budget. Short checkpoints can run serially. Cancellation is confirmed after
+analytical work has stopped. If shutdown remains pending, use the normal launcher
+recovery procedure and leave the run-store lease in place.
+
 ### Identify the simulation boundary actually used
 
 Read the refresh finding **Simulation boundary: week …** and the selected snapshot's **Simulation horizon**. Simulation Center also exposes **Live scoring boundary**, including **Supported V1 start** when established; unresolved values remain unresolved. Analyses use the selected published snapshot's first simulation week and evidence, not a newly inferred week just because you opened a viewer later.

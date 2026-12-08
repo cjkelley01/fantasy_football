@@ -484,6 +484,45 @@ def test_shared_forecast_uses_retained_compatible_run_and_rejects_expiry(backgro
         assert client.get(path, params=query).json() is None
 
 
+@pytest.mark.parametrize(("active_runs", "expected_workers"), [(1, 2), (2, 1)])
+def test_background_baseline_respects_shared_worker_budget(
+    tmp_path, monkeypatch, active_runs, expected_workers
+) -> None:
+    snapshot = _scenario_snapshot()
+    service = ApplicationService(ApplicationDependencies(FixtureStore(snapshot)))
+    store = BackgroundRunStore(tmp_path / "worker-budget.sqlite3")
+    coordinator = BackgroundRunCoordinator(
+        service, store, BackgroundRunPolicy(maximum_active_runs=active_runs)
+    )
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot),
+        simulation=_simulation(paths=20),
+        precision=_precision(paths=20).model_copy(update={"minimum_paths": 20}),
+        outcome_model=_model().model_copy(update={
+            "base_stddev_points": 0.01, "projection_scale": 0.0,
+        }),
+    )
+    direct = service.run_baseline(request).model_dump(mode="json")
+    actual_workers = []
+    original = service.run_baseline
+
+    def observe(request, *, parallel_execution=None):
+        actual_workers.append(parallel_execution.worker_count if parallel_execution else 1)
+        return original(request, parallel_execution=parallel_execution)
+
+    monkeypatch.setattr(service, "run_baseline", observe)
+    try:
+        submission = coordinator.submit("baseline", request)
+        assert _wait(store, submission.run_id, timeout=30).status == "completed"
+        assert actual_workers == [expected_workers]
+        actual = store.result(submission.run_id).result
+        for result in (actual, direct):
+            result["provenance"].pop("application_run")
+        assert actual == direct
+    finally:
+        coordinator.close()
+
+
 @pytest.mark.parametrize("evaluation_mode", ["fixed", "progressive"])
 def test_partial_week_search_rejects_before_enumeration_and_paths(
     tmp_path, monkeypatch, evaluation_mode

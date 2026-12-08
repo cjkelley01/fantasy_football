@@ -5,6 +5,7 @@ from __future__ import annotations
 import multiprocessing
 import pickle
 import time
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 
@@ -12,6 +13,7 @@ from fantasy_football.canonical.model import LeagueSnapshot
 from fantasy_football.canonical.validation import validated_snapshot
 from fantasy_football.monte_carlo import (
     MonteCarloBatchResult,
+    MonteCarloCancelled,
     MonteCarloConfig,
     MonteCarloError,
     MonteCarloPathSummary,
@@ -76,17 +78,20 @@ _WORKER_SNAPSHOT: LeagueSnapshot | None = None
 _WORKER_CONFIG: MonteCarloConfig | None = None
 _WORKER_MODEL: PlayerOutcomeModel | None = None
 _WORKER_LINEUPS = None
+_WORKER_STOP = None
 
 
 def _initialize_worker(
     snapshot: LeagueSnapshot,
     config: MonteCarloConfig,
     model: PlayerOutcomeModel,
+    stop_event=None,
 ) -> None:
-    global _WORKER_SNAPSHOT, _WORKER_CONFIG, _WORKER_MODEL, _WORKER_LINEUPS
+    global _WORKER_SNAPSHOT, _WORKER_CONFIG, _WORKER_MODEL, _WORKER_LINEUPS, _WORKER_STOP
     _WORKER_SNAPSHOT = snapshot
     _WORKER_CONFIG = config
     _WORKER_MODEL = model
+    _WORKER_STOP = stop_event
     from fantasy_football.lineup_optimizer import prepare_lineup_optimization
 
     _WORKER_LINEUPS = prepare_lineup_optimization(snapshot)
@@ -98,16 +103,18 @@ def _run_worker_chunk(
     if _WORKER_SNAPSHOT is None or _WORKER_CONFIG is None or _WORKER_MODEL is None:
         raise ParallelExecutionError("Monte Carlo worker was not initialized")
     with validated_snapshot(_WORKER_SNAPSHOT):
-        return tuple(
-            run_monte_carlo_path(
+        paths = []
+        for path_index in path_indices:
+            if _WORKER_STOP is not None and _WORKER_STOP.is_set():
+                raise MonteCarloCancelled
+            paths.append(run_monte_carlo_path(
                 _WORKER_SNAPSHOT,
                 _WORKER_CONFIG,
                 _WORKER_MODEL,
                 path_index,
                 lineup_workspace=_WORKER_LINEUPS,
-            )[0]
-            for path_index in path_indices
-        )
+            )[0])
+        return tuple(paths)
 
 
 def _chunks(values: tuple[int, ...], size: int) -> tuple[tuple[int, ...], ...]:
@@ -135,6 +142,8 @@ class ParallelMonteCarloExecutor:
         config: MonteCarloConfig,
         model: PlayerOutcomeModel,
         execution: ParallelExecutionConfiguration,
+        *,
+        stop_requested: Callable[[], bool] | None = None,
     ) -> None:
         if not isinstance(execution, ParallelExecutionConfiguration):
             raise ParallelExecutionError(
@@ -155,6 +164,8 @@ class ParallelMonteCarloExecutor:
         self._pool: ProcessPoolExecutor | None = None
         self._active = False
         self._lineup_workspace = None
+        self._stop_requested = stop_requested
+        self._stop_event = None
 
     def __enter__(self) -> ParallelMonteCarloExecutor:
         if self._active:
@@ -165,23 +176,35 @@ class ParallelMonteCarloExecutor:
         )
         workers = min(self._execution.worker_count, len(path_chunks))
         if workers > 1:
+            context = multiprocessing.get_context(self._execution.start_method)
+            self._stop_event = context.Event() if self._stop_requested is not None else None
             self._pool = ProcessPoolExecutor(
                 max_workers=workers,
-                mp_context=multiprocessing.get_context(self._execution.start_method),
+                mp_context=context,
                 initializer=_initialize_worker,
-                initargs=(self._snapshot, self._config, self._model),
+                initargs=(self._snapshot, self._config, self._model, self._stop_event),
             )
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
         if self._pool is not None:
+            if exc is not None and self._stop_event is not None:
+                self._stop_event.set()
             self._pool.shutdown(wait=True, cancel_futures=exc is not None)
             self._pool = None
         self._active = False
+        self._stop_event = None
+
+    def _check_cancelled(self) -> None:
+        if self._stop_requested is not None and self._stop_requested():
+            if self._stop_event is not None:
+                self._stop_event.set()
+            raise MonteCarloCancelled
 
     def run_batch(self, config: MonteCarloConfig) -> ParallelMonteCarloResult:
         if not self._active:
             raise ParallelExecutionError("parallel executor must be used as a context manager")
+        self._check_cancelled()
         if simulation_configuration_fingerprint(
             self._snapshot, config, self._model
         ) != simulation_configuration_fingerprint(
@@ -217,18 +240,25 @@ class ParallelMonteCarloExecutor:
                 config,
                 self._model,
                 _lineup_workspace=self._lineup_workspace,
+                stop_requested=self._stop_requested,
             )
         else:
             if self._pool is None:
                 raise ParallelExecutionError("parallel executor is not active")
             completed: list[MonteCarloPathSummary] = []
             maximum = self._execution.max_in_flight_tasks or len(path_chunks)
+            if self._stop_requested is not None:
+                maximum = min(maximum, workers_used)
             chunks = iter(path_chunks)
             pending = set()
             for _ in range(min(maximum, len(path_chunks))):
                 pending.add(self._pool.submit(_run_worker_chunk, next(chunks)))
             while pending:
-                done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                done, pending = wait(
+                    pending, timeout=0.1 if self._stop_requested is not None else None,
+                    return_when=FIRST_COMPLETED,
+                )
+                self._check_cancelled()
                 for future in done:
                     completed.extend(future.result())
                     try:

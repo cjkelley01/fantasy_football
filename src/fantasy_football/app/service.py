@@ -71,6 +71,7 @@ from fantasy_football.evolving_state import (
     initialize_evolving_state,
 )
 from fantasy_football.live_scoring import BoundaryMethod, has_safe_v1_boundary
+from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
 from fantasy_football.monte_carlo import MonteCarloConfig
 from fantasy_football.monte_carlo_precision import (
     MonteCarloPrecisionResult,
@@ -733,7 +734,9 @@ class ApplicationService:
         )
 
     def run_baseline(
-        self, request: BaselineAnalysisRequest, *, stop_requested: Callable[[], bool] | None = None,
+        self, request: BaselineAnalysisRequest, *,
+        parallel_execution: ParallelExecutionConfiguration | None = None,
+        stop_requested: Callable[[], bool] | None = None,
     ) -> BaselineAnalysisResult:
         loaded = self._load(request.snapshot)
         self.validate_baseline_scoring_boundary(request, loaded.snapshot)
@@ -742,6 +745,7 @@ class ApplicationService:
         self._validate_precision_paths(simulation, precision)
         result = run_monte_carlo_to_precision(
             loaded.snapshot, simulation, self._model(request.outcome_model), precision,
+            parallel_execution=parallel_execution,
             stop_requested=stop_requested,
         )
         return BaselineAnalysisResult(

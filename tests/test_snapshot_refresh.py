@@ -103,8 +103,9 @@ def test_verified_refresh_admits_automatic_work_through_background_store(refresh
     )
     started = Event()
 
-    def observe(request, *, stop_requested):
+    def observe(request, *, stop_requested, parallel_execution):
         assert request.snapshot.snapshot_id == refresh.current().snapshot_id
+        assert parallel_execution.worker_count == 2
         started.set()
         deadline = time.monotonic() + 5
         while not stop_requested() and time.monotonic() < deadline:

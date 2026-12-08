@@ -261,6 +261,29 @@ Finalist validation must compare recall against broad/full evaluation, retaining
 
 Operational evidence must identify revision/working tree, environment, workload dimensions, policies, paths/workers, sample method, repeated-run counts, commands/results, exclusions and independent disposition. [CONTRIBUTING](../CONTRIBUTING.md#tier-4-release-verification) owns procedures and [integration selection](../CONTRIBUTING.md#tier-5-explicitly-authorized-integration); [application contracts](TECHNICAL_REFERENCE.md#http-api-dtos-and-evolution) owns runtime/API/storage behavior. This chapter states acceptance and evidence limits, not new developer commands, runtime defaults or integration authorization.
 
+### Background baseline Windows probe
+
+A disposable Windows HTTP server used a copied saved CGL snapshot, with ESPN
+refresh disabled, to compare fixed 25-path baselines under one- and two-worker
+policies. Retained results matched exactly apart from application-execution
+provenance. A 200-path automatic request reached cancellation in 1.89 seconds
+after the request, with its children exited and no retained result. A separate
+40-path manual run exercised bounded shutdown. Teardown reported pending
+while children and the lease were still live. The process tree exited in
+3.00 seconds and restart preserved the completed result and both cancellation
+records. Both SQLite stores passed integrity checks.
+
+| Observed phase | Server peak RSS | Child-tree peak RSS | Simultaneous tree peak RSS | Health / progress p95 |
+|---|---:|---:|---:|---:|
+| One-worker parity run | 466.2 MiB | 7.8 MiB | 473.9 MiB | 215.82 / 266.08 ms (25 each) |
+| Two-worker session, including cancellation and shutdown trials | 544.8 MiB | 318.4 MiB | 762.7 MiB | 166.16 / 31.75 ms during the parity run (64 each) |
+
+Peaks are sampled RSS maxima and may occur at different times. Health and
+progress use nearest-rank p95 from local HTTP round trips. The one-host,
+single-run result did not meet the health target under either policy. It
+establishes process behavior and numerical parity for this probe only.
+The responsiveness and broader release gates remain open.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
