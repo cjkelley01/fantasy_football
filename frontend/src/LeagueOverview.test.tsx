@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { CommandCenter, LeagueOverview, PlayoffRace, type ForecastRequest } from "./LeagueOverview";
@@ -24,6 +24,7 @@ test("labels an earlier saved forecast and opens its exact source run", async ()
   const payload = {...raw, result:{...raw.result, provenance:{...raw.result.provenance,
     snapshot_id:prior.snapshot_id, canonical_sha256:prior.canonical_sha256}}};
   vi.spyOn(api,"sharedForecast").mockResolvedValue({...payload, snapshot:prior});
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
   vi.spyOn(api,"run").mockResolvedValue(record);
   vi.spyOn(api,"snapshot").mockResolvedValue(prior);
   vi.spyOn(api,"runResult").mockResolvedValue(payload);
@@ -39,6 +40,43 @@ test("labels an earlier saved forecast and opens its exact source run", async ()
   expect(api.snapshot).toHaveBeenCalledWith("prior-snapshot",expect.any(AbortSignal));
   expect(screen.getByRole("combobox",{name:"Completed run"})).toHaveValue("prior-run");
   expect(submit).not.toHaveBeenCalled();
+});
+
+test("updates a queued and running forecast on Home without hiding the earlier result", async () => {
+  vi.useFakeTimers();
+  const prior = {...snapshot, snapshot_id:"prior-snapshot", canonical_sha256:"1".repeat(64)};
+  const current = {...run("current-run","2026-10-21T12:00:00Z"), expires_at_utc:"2099-01-01T00:00:00Z"};
+  const older = {...current, run_id:"prior-run", snapshot_id:prior.snapshot_id};
+  const olderResult = result(older).result;
+  const check = vi.spyOn(api,"snapshotBaselineStatus")
+    .mockResolvedValueOnce({...current,status:"queued",result_available:false})
+    .mockResolvedValueOnce({...current,status:"running",result_available:false})
+    .mockResolvedValue(current);
+  const lookup = vi.spyOn(api,"sharedForecast")
+    .mockResolvedValueOnce({run:older,snapshot:prior,result:{...olderResult,provenance:{
+      ...olderResult.provenance,snapshot_id:prior.snapshot_id,canonical_sha256:prior.canonical_sha256,
+    }}})
+    .mockResolvedValue({...result(current),snapshot});
+  const submit = vi.spyOn(api,"submitBaseline");
+  try {
+    const view = render(<SavedForecast snapshot={snapshot} team={snapshot.teams[0]} openRun={vi.fn()}/>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByText("Forecast queued for this snapshot")).toBeVisible();
+    expect(screen.getByText(/Earlier snapshot forecast/)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByText("Forecast running for this snapshot")).toBeVisible();
+    expect(screen.getByText(/Earlier snapshot forecast/)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByText("Saved forecast ready for this snapshot")).toBeVisible();
+    expect(screen.queryByText(/Earlier snapshot forecast/)).not.toBeInTheDocument();
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(submit).not.toHaveBeenCalled();
+    view.unmount();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(check).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 test("selects the newest usable run and presents percentages, intervals, and exact placements",async()=>{const older=run("older","2026-10-20T12:00:00Z"),newer=run("newer","2026-10-21T12:00:00Z");vi.spyOn(globalThis,"fetch").mockImplementation(input=>Promise.resolve(new Response(JSON.stringify(result(String(input).includes("newer")?newer:older)),{headers:{"Content-Type":"application/json"}})));render(<PlayoffRace snapshot={snapshot} runs={[older,newer]}/>);expect(await screen.findByRole("heading",{name:"Championship probability"})).toBeInTheDocument();expect(screen.getByRole("combobox",{name:"Completed run"})).toHaveValue("newer");expect(screen.getAllByText("42%").length).toBeGreaterThan(0);expect(screen.getByText(/39%–45% simultaneous interval/)).toBeInTheDocument();expect(screen.getByText("Accessible exact placement table")).toBeInTheDocument();expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0)});
 test("explicit run selection changes retained evidence without mixing runs",async()=>{const user=userEvent.setup(),older=run("older","2026-10-20T12:00:00Z"),newer=run("newer","2026-10-21T12:00:00Z");vi.spyOn(globalThis,"fetch").mockImplementation(input=>Promise.resolve(new Response(JSON.stringify(result(String(input).includes("newer")?newer:older)),{headers:{"Content-Type":"application/json"}})));render(<PlayoffRace snapshot={snapshot} runs={[older,newer]}/>);const select=await screen.findByRole("combobox",{name:"Completed run"});await user.selectOptions(select,"older");await waitFor(()=>expect(select).toHaveValue("older"));expect(screen.getByText("1,000 / 1,000")).toBeInTheDocument()});

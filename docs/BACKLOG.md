@@ -52,6 +52,8 @@ The [Master Plan](MASTER_PLAN.md) sets delivery order. Start with integration st
 
 | <a id="cgl-records-leaderboards"></a>**CGL Records and Leaderboards** | WR-027 follow-up. Show completed-season regular-season wins and points leaders with season filtering and source provenance. | Enhancement / P2 | In Review | Browser verification matched all 14 published wins and points rows, including ties, and exercised year filtering and archive links. Review completed-season coverage and evidence before merge. Weekly, career, postseason and other categories are separately scoped. [Interface](INTERFACE.md#records--leaderboards). | — | — |
 
+| <a id="cgl-home-forecast-status"></a>**CGL Home Forecast Status** | WR-027 follow-up. Show active baseline status and refresh the saved result on Home. | Enhancement / P2 | In Progress | Keep the dated prior forecast while active-snapshot work runs. Verify snapshot isolation, queued and running status, transition to compatible retained evidence without reload, and read-only navigation. [Interface](INTERFACE.md#dashboard). | — | — |
+
 ## CGL integration and stabilization baseline
 
 **First development package, proposed for separate approval.** Start with a read-only comparison of the current upstream revision, [records PR #215](https://github.com/tdkelley2001/fantasy_football/pull/215), [Home forecast-status PR #216](https://github.com/tdkelley2001/fantasy_football/pull/216), and the local preview and root changes. Pin exact revisions and identify overlap, technical owner, verification already recorded, gaps and proposed disposition for each slice. Preserve all open PRs and local evidence. The candidate revision and any branch, merge, live verification or implementation work require their applicable approval.

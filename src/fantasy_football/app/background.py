@@ -327,6 +327,17 @@ class BackgroundRunStore:
                 (_text(_now()),),
             ))
 
+    def current_baseline(self, snapshot_id: str) -> BackgroundRunRecord | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM runs WHERE snapshot_id=? AND run_type='baseline' "
+                "AND (status IN ('queued','running','cancel_requested') OR expires_at>?) "
+                "ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 "
+                "WHEN 'cancel_requested' THEN 2 ELSE 3 END, created_at DESC, run_id LIMIT 1",
+                (snapshot_id, _text(_now())),
+            ).fetchone()
+        return self._record(row) if row is not None else None
+
     def matching_baselines(self, snapshot_id: str, request_json: str) -> tuple[sqlite3.Row, ...]:
         with self._connection() as connection:
             return tuple(connection.execute(

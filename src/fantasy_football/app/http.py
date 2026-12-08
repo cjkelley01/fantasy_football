@@ -332,6 +332,14 @@ def create_app(
             snapshot_id=snapshot_id, league_id=league_id, season=season,
         ))
 
+    @app.get("/api/v1/snapshots/{snapshot_id}/baseline-status", response_model=BackgroundRunRecord | None)
+    def snapshot_baseline_status(
+        snapshot_id: str, response: Response,
+        coordinator: BackgroundRunCoordinator = Depends(runs),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        return coordinator.store.current_baseline(snapshot_id)
+
     @app.get("/api/v1/snapshots/{snapshot_id}/managers", response_model=ManagerPerspectives | None)
     def snapshot_managers(snapshot_id: str, response: Response):
         response.headers["Cache-Control"] = "no-store"
