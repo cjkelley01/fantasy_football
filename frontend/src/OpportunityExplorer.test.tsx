@@ -16,9 +16,10 @@ function json(body:unknown){return Promise.resolve(new Response(JSON.stringify(b
 function mock(){return vi.spyOn(globalThis,"fetch").mockImplementation(input=>{const url=String(input);if(url.endsWith("/result"))return json(summary);if(url.includes("/candidates/candidate-positive"))return json(detail);if(url.includes("/states/state-shared"))return json(state);if(url.includes("/candidates?"))return json(page);throw new Error(url)})}
 afterEach(()=>vi.restoreAllMocks());
 test.each([
-  {condition:"conditional_waiver", evaluated:true, drop:101},
-  {condition:"immediate_free_agent", evaluated:false, drop:null},
-] as const)("shows the action and supported impact for $condition", async ({condition,evaluated,drop})=>{
+  {condition:"conditional_waiver", evaluated:true, missing:false, drop:101},
+  {condition:"immediate_free_agent", evaluated:false, missing:false, drop:null},
+  {condition:"conditional_waiver", evaluated:true, missing:true, drop:101},
+] as const)("shows the action and supported impact for $condition (missing evidence: $missing)", async ({condition,evaluated,missing,drop})=>{
   const candidate={...candidates[2],acquisition_condition:condition,evaluated_paths:evaluated?1000:0};
   const action={...detail.actions[1],team_id:2,dropped_player_id:drop,conditional:condition==="conditional_waiver"};
   const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
@@ -28,13 +29,15 @@ test.each([
     if(url.endsWith(`/candidates/${candidate.candidate_id}`))return json({...detail,candidate,actions:[action]});
     if(url.endsWith("/states/state-other"))return json({...state,completed_state_sha256:"state-other",
       candidate_ids:[candidate.candidate_id],evaluated_paths:candidate.evaluated_paths,
-      all_team_impacts:evaluated?state.all_team_impacts:[]});
+      all_team_impacts:evaluated&&!missing?state.all_team_impacts:[]});
     throw new Error(url);
   });
   render(<OpportunityExplorer snapshot={snapshot} runs={[run]}/>);
   const evidence=within(await screen.findByRole("region",{name:"Add/drop evidence"}));
   expect(evidence.getByText("Add Player 303")).toBeVisible();
-  if(evaluated){
+  if(missing){
+    expect(await evidence.findByText("Completed-state impact evidence is unavailable for this path.")).toBeVisible();
+  }else if(evaluated){
     expect(evidence.getByRole("heading",{name:"Waiver claim for Sunday Union"})).toBeVisible();
     expect(evidence.getByText("Drop Sanitized Player")).toBeVisible();
     expect(evidence.getByText(/assumes the claim succeeds/)).toBeVisible();
