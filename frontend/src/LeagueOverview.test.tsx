@@ -16,7 +16,7 @@ const result=(record:BackgroundRunRecord,incomplete=false):BackgroundBaselineRes
 
 afterEach(()=>vi.restoreAllMocks());
 
-test("labels an earlier saved forecast and opens its exact source run", async () => {
+test.each([false, true])("keeps an earlier saved forecast when the current snapshot lacks an eligible result (completed manual run: %s)", async (completedManual) => {
   const prior = {...snapshot, snapshot_id:"prior-snapshot", canonical_sha256:"1".repeat(64)};
   const record = {...run("prior-run","2026-10-20T12:00:00Z"), snapshot_id:prior.snapshot_id,
     expires_at_utc:"2099-01-01T00:00:00Z"};
@@ -24,7 +24,9 @@ test("labels an earlier saved forecast and opens its exact source run", async ()
   const payload = {...raw, result:{...raw.result, provenance:{...raw.result.provenance,
     snapshot_id:prior.snapshot_id, canonical_sha256:prior.canonical_sha256}}};
   vi.spyOn(api,"sharedForecast").mockResolvedValue({...payload, snapshot:prior});
-  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(
+    completedManual ? run("ineligible-manual-run","2026-10-21T12:00:00Z") : null,
+  );
   vi.spyOn(api,"run").mockResolvedValue(record);
   vi.spyOn(api,"snapshot").mockResolvedValue(prior);
   vi.spyOn(api,"runResult").mockResolvedValue(payload);
@@ -32,6 +34,8 @@ test("labels an earlier saved forecast and opens its exact source run", async ()
   const openRun = vi.fn();
   const view = render(<SavedForecast snapshot={snapshot} team={snapshot.teams[0]} openRun={openRun}/>);
   expect(await screen.findByText(/Earlier snapshot forecast/)).toBeInTheDocument();
+  expect(screen.queryByText("Saved forecast ready for this snapshot")).not.toBeInTheDocument();
+  expect(screen.queryByText("The latest baseline for this snapshot failed")).not.toBeInTheDocument();
   expect(screen.getByText(/Playoffs 90%.*Championship 42%/)).toBeInTheDocument();
   await userEvent.setup().click(screen.getByRole("button",{name:"View saved forecast in Playoff Race"}));
   expect(openRun).toHaveBeenCalledWith("prior-run");

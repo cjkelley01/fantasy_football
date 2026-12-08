@@ -1052,6 +1052,15 @@ and is separate from immutable snapshot retrieval and retained-run times.
 
 ### Baseline admission for automated callers
 
+The synchronous and background Monte Carlo baseline entry points reject a
+request with `baseline_scoring_boundary_unavailable` (HTTP 422) when live
+metadata is present, partial-week execution is optional, the request leaves
+observed-lineup opt-in off, and the canonical evidence does not establish a
+safe fully unplayed boundary. The background check runs before exact-match
+lookup and run creation. Requests that need observed current-week evidence
+still undergo the existing evidence checks. The deterministic projected
+baseline has its own admission contract.
+
 The ensure endpoint validates the snapshot and ordinary baseline policy.
 Under the background coordinator's submission lock it checks for an exact
 stored request match. An identical queued or running baseline is reused.

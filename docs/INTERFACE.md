@@ -292,6 +292,8 @@ Simulation Center can reopen retained manual results, **without reconstructing t
 
 Configure → Monitor → History submits explicit baseline/action-search work and delegates result rendering. Trade Lab owns manual construction. Deliberate submission blocks duplicate in-flight requests and does not retry ambiguous transport failures.
 
+With **Match projected season policies** selected, Simulation Center blocks a Monte Carlo baseline when the snapshot requires a fully unplayed scoring boundary and cannot establish one. Turn off that setting to request the observed current-week lineup, or refresh the snapshot. Current-week evidence checks still apply. Direct and background baseline APIs reject the same unsupported request before execution or creation of a run record. An automatic admission rejection creates no failed-run status on Home. Home can still show an eligible earlier result under its original snapshot.
+
 ### Workload and universe controls
 
 Quick/Balanced/Detailed baseline and maximum-per-state path ceilings are **5 / 25 / 100**. These are editable workloads, not runtime/precision guarantees or league/engine limits. Custom settings and effective-request review distinguish preset/user values, submitted units, derived worker/path budgets and backend admission.

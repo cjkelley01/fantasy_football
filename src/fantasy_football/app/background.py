@@ -715,6 +715,8 @@ class BackgroundRunCoordinator:
                     "Requested simulation paths exceed the background admission policy.",
                     requested_paths=request.simulation.path_count, maximum_paths=maximum,
                 )
+        if run_type == "baseline":
+            self.service.validate_baseline_scoring_boundary(request, loaded.snapshot)
         return loaded
 
     def submit(self, run_type: Literal["baseline", "manual_scenario", "action_search"], request) -> BackgroundRunSubmission:

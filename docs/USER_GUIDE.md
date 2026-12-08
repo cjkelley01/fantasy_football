@@ -198,6 +198,8 @@ choose **Championship** or **Consolation** when both are supported. **Your team*
 for its observed roster and season detail.
 
 Home also shows a **Saved forecast** when a compatible baseline is retained.
+If Simulation Center says the snapshot cannot support **Match projected season policies**, clear that checkbox to request the observed current-week lineup, or refresh and review the available scoring boundary. The observed lineup still needs verified current-week evidence.
+
 In Simulation Center, select **Match projected season policies** before
 submitting a baseline for this card.
 Compare **Forecast snapshot** with the active snapshot time near the league
