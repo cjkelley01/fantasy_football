@@ -353,6 +353,28 @@ def _compute_canonical_snapshot_fingerprint(snapshot: LeagueSnapshot) -> str:
     ).hexdigest()
 
 
+_BASELINE_CONFIG_DIGEST: ContextVar[
+    tuple[LeagueSnapshot, MonteCarloConfig, PlayerOutcomeModel, str | None] | None
+] = ContextVar("baseline_config_digest", default=None)
+_BASELINE_CONFIG_FIELDS = tuple(
+    field.name for field in fields(MonteCarloConfig)
+    if field.name not in {"first_path_index", "path_count"}
+)
+
+
+@contextmanager
+def baseline_configuration_fingerprint_scope(snapshot, config, model):
+    """Reuse identity for path slices of one application-owned immutable baseline."""
+    if not supports_immutable_snapshot_reuse(snapshot):
+        yield
+        return
+    token = _BASELINE_CONFIG_DIGEST.set((snapshot, config, model, None))
+    try:
+        yield
+    finally:
+        _BASELINE_CONFIG_DIGEST.reset(token)
+
+
 def simulation_configuration_fingerprint(
     snapshot: LeagueSnapshot,
     config: MonteCarloConfig,
@@ -360,6 +382,29 @@ def simulation_configuration_fingerprint(
 ) -> str:
     """Hash every common, simulation-relevant input except seed/path range."""
 
+    prepared = _BASELINE_CONFIG_DIGEST.get()
+    if (
+        prepared is None
+        or snapshot is not prepared[0]
+        or model is not prepared[2]
+        or not all(
+            getattr(config, name) is getattr(prepared[1], name)
+            for name in _BASELINE_CONFIG_FIELDS
+        )
+    ):
+        return _compute_simulation_configuration_fingerprint(snapshot, config, model)
+    digest = prepared[3]
+    if digest is None:
+        digest = _compute_simulation_configuration_fingerprint(snapshot, config, model)
+        _BASELINE_CONFIG_DIGEST.set((snapshot, prepared[1], model, digest))
+    return digest
+
+
+def _compute_simulation_configuration_fingerprint(
+    snapshot: LeagueSnapshot,
+    config: MonteCarloConfig,
+    model: PlayerOutcomeModel,
+) -> str:
     payload = {
         "contract": "m2.6-simulation-config-v1",
         "snapshot": {

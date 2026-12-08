@@ -326,6 +326,29 @@ and aggregation. The evidence supports evaluating reuse within a single
 execution with identical inputs and hashes. The responsiveness gate remains
 open, including the separate serial in-process contention.
 
+The execution-scoped fingerprint experiment was measured with the same
+fixed 40-path Windows probe. CPU is total server-parent process CPU. Wall
+time runs from submission to observed terminal status. Latencies use
+nearest-rank p95 from the indicated number of paired requests.
+
+| Workers and variant | Parent CPU (s) | Wall (s) | Health p95 (ms) | Progress p95 (ms) | Samples per endpoint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Serial before | 8.55 | 8.50 | 209.58 | 273.13 | 30 |
+| Serial after | 8.09 | 8.01 | 174.30 | 255.34 | 26 |
+| Serial after repeat | 8.08 | 8.00 | 217.18 | 212.22 | 26 |
+| Two workers before | 6.00 | 9.65 | 177.28 | 42.87 | 96 |
+| Two workers after | 4.56 | 7.98 | 44.98 | 31.85 | 87 |
+| Two workers after repeat | 4.66 | 8.56 | 48.23 | 60.03 | 96 |
+
+The complete precision results, including ordered paths, precision
+checkpoints, simulation configuration digest and engine run digest, compared
+exactly across variants and worker counts. The HTTP result compared exactly
+after omitting the application execution identity envelope. The two-worker
+measurements fall below 100 ms for both endpoints on this workload. Serial
+fallback still exceeds the gate, with slow requests concentrated during
+in-process path computation. These measurements cover one saved snapshot and
+one Windows host.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |

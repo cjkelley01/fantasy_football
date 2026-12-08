@@ -635,6 +635,14 @@ serially. Synchronous baselines remain serial. Workers return ordered path
 evidence for parent-side aggregation under the same seed, precision and
 retention contracts.
 
+During one application baseline execution, the parent may reuse the validated
+simulation configuration digest for path slices of the same immutable
+snapshot, model and configuration. It compares every configuration field
+except path start and count by identity. Other inputs use the ordinary
+validation and hashing path. The digest inputs and the seed-bearing run
+identity check stay the same. The scope exits with the baseline computation
+and is not passed to spawned workers or checkpoint recovery.
+
 After validation, background submission checks closing/queue capacity under lock before creating durable work. Queued, running and cancel_requested records count toward maximum_active_runs + maximum_pending_runs; a full queue rejects with background_queue_full instead of silently dropping or trimming work. Active scheduling uses a bounded thread executor; nested engine worker admission is separate. [T8 commit boundaries](#commit-and-cancellation-boundaries) retain submission compensation and cancellation races, rather than promising that every application executor shares this guarantee.
 
 `response_candidate_limit` (1–500, default 100) bounds serialized action-search summary rows and sets response_truncated; it does **not** cap the candidate universe or evaluation. Background observation copies all generated retained candidates independently of that display limit. Generation/state/path/time bounds can leave analytical coverage, precision or ranking incomplete and must disclose actual exposure. Search deadlines are cooperative at safe boundaries; an active exact batch can overrun and reports wall_clock_overrun_seconds while retaining completed work. These application budgets are not CPU/RSS isolation, a physical-memory ceiling or a throughput/precision guarantee. [Process workers and resource policies](#process-workers-and-resource-policies) owns numerical execution; [Preflight, bounded execution and trusted indexing](#preflight-bounded-execution-and-trusted-indexing) owns effective search limits.
