@@ -152,6 +152,21 @@ M8.2's retained 2026 evidence had common periods 15/16/17 (weeks 15,16,17-18), c
 
 ### Canonical validation and serialization
 
+The December 8, 2026 saved ESPN evidence and roster UI showed eight bench
+assignments against seven configured bench slots and a vacant TE slot. The
+adapter reads `teams[].roster.entries[].lineupSlotId` and
+`settings.rosterSettings.lineupSlotCounts` on the [league endpoint](#retrieval-and-provenance).
+Canonical validation preserves observed assignments and configured capacities
+when a team's total excess bench occupancy is at most its vacant starter
+capacity. Eligibility, ownership, configured positive capacities, starter and
+reserve occupancy, and position limits remain enforced.
+
+This is snapshot preservation. Current-week permission and simulated roster
+validators still enforce their slot limits. An unsupported partial-week companion
+becomes a current-week execution limitation on the saved snapshot so refresh
+can succeed and factual views remain available.
+
+
 Current canonical schema **4**; supported document reads **2, 3, 4**; new publication requires **4**. SQLite snapshot schema **1** and partial companion artifact **1** are independently versioned. Schema v1 is rejected. [canonical/model.py](../src/fantasy_football/canonical/model.py) uses frozen slotted dataclasses/tuples, stable flat identities and joins. LeagueSnapshot holds rules, teams, players, PlayerWeek, RosterEntry, MatchupPeriod/FantasyMatchup, NFLTeam/NFLGame, sources/interpretations/gaps and nullable LiveScoringState. LeagueRules groups scoring/slots/position limits, acquisition/trade/standings/championship/consolation and protection.
 
 Positive fantasy-team/period/matchup/NFL/source relationships and signed nonzero player IDs reconcile; source/request IDs are nonempty stable strings. RosterEntry is the sole owner relationship; Player does not duplicate owner state. Missing/unknown acquisition states do not imply free agency. EvolvingLeagueState/state_to_json is [transaction audit state](METHODOLOGY.md#roster-evolution-and-transaction-rules), not canonical JSON.

@@ -124,6 +124,10 @@ If the app reports that the configured store is unavailable, restore access to t
 3. Review validation findings, missing projections, explicit zeros, unresolved capabilities and the published snapshot ID. A snapshot is an immutable as-of collection of league evidence, not a continuously updated live model. Each publication appends a new identity rather than rewriting the earlier snapshot.
 4. Confirm which snapshot is active. A successful publication selects its new snapshot; you can also deliberately choose a retained snapshot in **Active snapshot**. Check league, season, publication/retrieval context and simulation horizon in **League context → Source & build**. Older data can remain selectable; it must not be mistaken for current advice.
 
+A refresh can preserve an ESPN roster with excess bench assignments and enough
+vacant starter slots. Inspect **Live scoring boundary** for current-week
+execution limitations. Refresh again when ESPN shows a supported lineup.
+
 ### Identify the simulation boundary actually used
 
 Read the refresh finding **Simulation boundary: week …** and the selected snapshot's **Simulation horizon**. Simulation Center also exposes **Live scoring boundary**, including **Supported V1 start** when established; unresolved values remain unresolved. Analyses use the selected published snapshot's first simulation week and evidence, not a newly inferred week just because you opened a viewer later.

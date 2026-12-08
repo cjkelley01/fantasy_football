@@ -775,3 +775,17 @@ def test_projected_baseline_rejects_unresolved_current_week(
             )
         )
     assert error.value.code == "current_week_evidence_unresolved"
+
+
+def test_partial_week_permission_error_is_reported_as_current_week_limitation(tmp_path, monkeypatch):
+    from fantasy_football import current_week
+    from fantasy_football.partial_week import PartialWeekError
+
+    snapshot, responses = _publish(tmp_path, _bundle())
+
+    def reject_permission(*args, **kwargs):
+        raise PartialWeekError("Observed bench occupancy exceeds execution capacity.")
+
+    monkeypatch.setattr(current_week, "require_executable_partial_week_evidence", reject_permission)
+    with pytest.raises(CurrentWeekEvidenceError, match="Observed bench occupancy exceeds"):
+        build_current_week_input(snapshot, responses)
