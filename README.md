@@ -46,6 +46,8 @@ The service binds to loopback on a trusted local machine. Host/Origin checks are
 - [Contributing](CONTRIBUTING.md): branch/fork collaboration, developer setup, verification and independent PR review. [AGENTS](AGENTS.md) defines standing engineering and evidence rules.
 - [Backlog](docs/BACKLOG.md): outstanding work, priorities, status and links to evidence/approval gates; a proposal is not implementation authorization.
 
+The [CGL War Room Master Plan](docs/MASTER_PLAN.md) describes the 2027 product direction and private beta milestone.
+
 ## Understand the system
 
 - [Methodology](docs/METHODOLOGY.md): analytical framework, player outcomes, season/transaction/partial-week mechanics, Monte Carlo/inference and hypothetical decision ranking.

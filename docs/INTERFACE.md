@@ -42,6 +42,10 @@ contextual entry control when it is still available.
 
 Opening a viewer or selecting a player does not start Monte Carlo or a search. Refresh is read-only and intentional, with startup retrieval explicitly enabled by local configuration. The normal panel uses the ESPN current period without a week override; advanced details retain technical identities. Startup selects the latest configured-league snapshot and presents its actual name and retrieval time. Successful publication appends/selects an immutable snapshot. Closing preserves background observation and work; reopening can rediscover the process-local refresh. Credentials stay server-side. [application contracts](TECHNICAL_REFERENCE.md#commit-and-cancellation-boundaries) owns commit/error semantics; after a late failure, publication metadata can still identify a committed snapshot.
 
+### Private beta acceptance journey
+
+The [minimum private beta journey](MASTER_PLAN.md#minimum-private-beta-and-broader-2027-objectives) uses the existing manager, matchup, transaction, playoff and history destinations. Verify manager consistency, URL/reload behavior, keyboard navigation, actual and stale evidence, and links to the exact retained result. Preserve the fuller [navigation walkthroughs](CGL_NAVIGATION_PROPOSAL.md#manager-walkthroughs) for the pending migration review.
+
 ## Identity and request isolation
 
 Stable canonical IDs and snapshot joins determine team/player/ownership/eligibility/slot/schedule/postseason context. Names are presentation, not identity. No universal league size, slot map, IR/flex rule or bracket is hardcoded into the interaction contract. A valid snapshot may lack a consumer capability.
