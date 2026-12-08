@@ -8,6 +8,8 @@ These rules apply to all future work in this repository. The owning [domain refe
 
 ## Authority and precedence
 
+The War Room project lead makes final decisions on scope, priorities, acceptance and merge authorization. Routine work can proceed under the lead's standing authorization and the risk-based PR workflow. Timmy remains a collaborator and optional reviewer unless an enforceable repository rule requires his review. Independent technical review and all applicable verification gates remain required for substantive changes to numerical identity, methodology, architecture, concurrency, data integrity or security. Follow [review and completion](CONTRIBUTING.md#review-and-completion) and all enforced branch protections.
+
 1. Independently accepted decisions and requirements remain binding, including applicable dependencies and acceptance gates. Only an explicitly approved successor may supersede them; a code discrepancy does not waive a requirement.
 2. Each owning domain reference defines its current technical contract, approved constraints and limitations. Link related owners rather than duplicating or overriding another domain's rules.
 3. BACKLOG preserves approved unimplemented requirements, unresolved defects, proposals and their evidence/approval gates. A proposal is not implementation authorization.
