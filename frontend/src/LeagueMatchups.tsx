@@ -4,11 +4,12 @@ import { ManagerSelectionStatus, type useManagerPerspective } from "./ManagerPer
 import { api } from "./lib/api";
 import type { RecentLeagueResults, SnapshotSummary } from "./types/api";
 
-export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope }: {
+export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, openTransactions }: {
   snapshot: SnapshotSummary;
   managerState: ReturnType<typeof useManagerPerspective>;
   myTeam: boolean;
   changeScope: (myTeam: boolean) => void;
+  openTransactions: () => void;
 }) {
   const team = managerState.team;
   const [selected, setSelected] = useState<number>();
@@ -69,6 +70,9 @@ export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope }: 
         </button>
       </div>}
       {myTeam && !team ? <ManagerSelectionStatus state={managerState}/> : <>
+        {myTeam && <button className="workspace-action" type="button" onClick={openTransactions}>
+          Explore roster moves
+        </button>}
         <div className="card-head"><h2>{actuals ? "Reconciled scores" : "Scheduled pairings"}</h2>
           <span>As of this snapshot</span>
         </div>

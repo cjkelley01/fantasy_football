@@ -161,6 +161,7 @@ test("remembers a manager perspective without changing the active snapshot", asy
   expect(within(matches).queryByText("Sunday Union")).not.toBeInTheDocument();
   await user.click(within(matches).getByRole("button", { name: "View all league matchups" }));
   expect(screen.getByRole("table", { name: "Scheduled pairings" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Explore roster moves" })).not.toBeInTheDocument();
   expect(window.location.pathname).toBe("/league/matchups");
   window.history.back();
   expect(await screen.findByRole("region", { name: "My team matchups" })).toBeVisible();
@@ -201,6 +202,22 @@ test("a reopened personal matchup view filters verified scores as the manager ch
   expect(within(region).getByText("Sunday Union · 30")).toBeVisible();
   expect(within(region).queryByText("North Harbor · 0")).not.toBeInTheDocument();
   expect(window.location.pathname).toBe("/league/matchups/my-team");
+  const beforeNavigation = vi.mocked(fetch).mock.calls.length;
+  await user.click(within(region).getByRole("button", { name: "Explore roster moves" }));
+  expect(await screen.findByRole("heading", { name: "Transactions" })).toBeVisible();
+  expect(window.location.pathname).toBe("/transactions");
+  expect(within(screen.getByRole("article").querySelector("header")!).getByText("Sunday Union")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Manager perspective" })).toHaveValue(JSON.stringify(["manager-b", 2]));
+  expect(screen.getByText(`Analysis horizon for this snapshot: weeks ${snapshot.first_simulation_week}–${snapshot.final_simulation_week}.`)).toBeVisible();
+  expect(screen.getByText(/Snapshot retrieved/).querySelector("time")).toHaveAttribute(
+    "datetime", new Date(snapshot.retrieval_finished_at_utc).toISOString(),
+  );
+  expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id);
+  expect(vi.mocked(fetch).mock.calls.slice(beforeNavigation).some(([url, init]) =>
+    String(url).includes("/runs/") && init?.method === "POST",
+  )).toBe(false);
+  window.history.back();
+  expect(await screen.findByRole("region", { name: "My team matchups" })).toBeVisible();
   localStorage.removeItem(key);
 });
 
