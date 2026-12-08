@@ -302,6 +302,30 @@ and 178.21 ms parallel, so the trial was removed. The 100 ms gate remains open.
 These are disposable one-host measurements and do not establish a release
 guarantee.
 
+More granular Windows traces on the same 40-path workload measured loaded
+health/progress p95 of 204.49/200.39 ms in serial (28 requests each) and
+167.64/30.03 ms with two workers (96 each). A two-worker repeat with
+configuration fingerprint timing measured 183.03/42.07 ms (96 each).
+Retained-run idle p95 stayed at or below 2.26/3.58 ms (40 each).
+
+Across the two new parallel traces, six of the 12 health samples at or
+above 90 ms intersected the pre-spawn configuration/identity checks. In the
+fingerprint trace, four configuration digest calculations consumed 1.15 s
+wall time and about 1.14 s of parent thread CPU before the first spawn.
+Three more digest calculations consumed about 0.76 s during aggregation
+and immediately afterward. Three of the seven slow health samples in that
+trace overlapped those final calculations. Worker startup took 1.46 s wall
+time with about 0.03 s of initiating-thread CPU across both spawn calls.
+Neither new trace recorded a health sample at or above 90 ms during spawn
+or the child-only computation phase. Snapshot execution reload spent about
+0.89 s, and preparation consumed about 1.33 s of thread CPU, split between
+automatic roster policy construction and current-week evidence composition.
+Those preparation stages also produced individual outliers. The dominant
+repeated source in these samples was configuration hashing around dispatch
+and aggregation. The evidence supports evaluating reuse within a single
+execution with identical inputs and hashes. The responsiveness gate remains
+open, including the separate serial in-process contention.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
