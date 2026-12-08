@@ -15,6 +15,41 @@ const state:CompletedStateDetail={api_schema_version:"1.0",run_id:run.run_id,com
 function json(body:unknown){return Promise.resolve(new Response(JSON.stringify(body),{headers:{"Content-Type":"application/json"}}))}
 function mock(){return vi.spyOn(globalThis,"fetch").mockImplementation(input=>{const url=String(input);if(url.endsWith("/result"))return json(summary);if(url.includes("/candidates/candidate-positive"))return json(detail);if(url.includes("/states/state-shared"))return json(state);if(url.includes("/candidates?"))return json(page);throw new Error(url)})}
 afterEach(()=>vi.restoreAllMocks());
+test("changing the comparison while evidence is pending discards the removed option", async()=>{
+  const [first,removed,replacement]=["first","removed","replacement"].map(id=>({
+    ...candidates[2],candidate_id:id,completed_state_sha256:`${id}-state`,
+  }));
+  const pending=deferred<Response>();
+  let removedSignal:AbortSignal | null | undefined;
+  vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{
+    const url=String(input);
+    if(url.endsWith("/result"))return json(summary);
+    if(url.includes("/candidates?"))return json({...page,candidates:[first,removed,replacement]});
+    if(url.endsWith("/candidates/removed")){
+      removedSignal=init?.signal;
+      return pending.promise;
+    }
+    const candidate=url.endsWith("/candidates/first")?first:replacement;
+    return json({...detail,candidate,actions:[{...detail.actions[1],conditional:false,
+      acquired_player_id:candidate===first?301:303}]});
+  });
+  const user=userEvent.setup();
+  render(<OpportunityExplorer snapshot={snapshot} runs={[run]}/>);
+  const adds=await screen.findAllByRole("button",{name:"Add to comparison"});
+  await user.click(adds[0]);
+  await user.click(adds[1]);
+  await waitFor(()=>expect(removedSignal).toBeDefined());
+  await user.click(screen.getAllByRole("button",{name:"Remove from comparison"}).at(-1)!);
+  await user.click(adds[2]);
+  const comparison=within(await screen.findByRole("region",{name:"Standalone acquisition comparison"}));
+  expect(await comparison.findByText("Add Player 303")).toBeVisible();
+  await act(async()=>pending.resolve(await json({...detail,candidate:removed,
+    actions:[{...detail.actions[1],acquired_player_id:302}]})));
+  expect(removedSignal?.aborted).toBe(true);
+  expect(comparison.getByText("Add Player 303")).toBeVisible();
+  expect(comparison.queryByText("Add Player 302")).not.toBeInTheDocument();
+});
+
 test.each([true,false])("compares two retained acquisitions with shared evidence: %s", async shared=>{
   const first={...candidates[2],candidate_id:"waiver",completed_state_sha256:"waiver-state",
     acquisition_condition:"conditional_waiver" as const,evaluated_paths:1000};
