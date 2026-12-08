@@ -71,6 +71,12 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   await screen.findByRole("heading",{name:"Transactions"});
   await user.click(screen.getByRole("button",{name:"Find projected trades"}));
   await user.click(await screen.findByText("Sanitized Player / Harbor Receiver / Week 9"));
+  const comparison=within(screen.getByRole("region",{name:"Projected trade opportunities"}));
+  expect(comparison.getByText(/Champion in each projection/)).toHaveTextContent(/North Harbor.*Sunday Union/);
+  const table=within(comparison.getByRole("table",{name:/Trade participants/}));
+  expect(table.getByRole("row",{name:/North Harbor.*811.40.*812.75/})).toBeVisible();
+  expect(table.getByRole("row",{name:/Sunday Union/})).toBeVisible();
+  expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/projected-scenario"))).toBe(false);
   await user.click(screen.getByRole("button",{name:"Open in Evaluate"}));
   expect(window.location.pathname).toBe("/transactions/evaluate");
   const nav=within(screen.getByRole("navigation",{name:"Transactions views"}));
