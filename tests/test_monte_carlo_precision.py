@@ -183,6 +183,26 @@ def test_adaptive_runner_reports_maximum_paths_without_false_convergence() -> No
     assert tuple(item.requested_paths for item in result.checkpoints) == (2, 3, 4)
 
 
+def test_incremental_checkpoints_match_independently_rebuilt_prefixes() -> None:
+    snapshot = _snapshot()
+    model = PrescribedModel()
+    simulation = _config(7, 5)
+    precision = _precision(target_half_width=0.01, maximum_paths=5, evaluation_interval=2)
+    actual = run_monte_carlo_to_precision(snapshot, simulation, model, precision)
+    batches = [
+        run_monte_carlo_batch(snapshot, replace(simulation, path_count=count), model)
+        for count in (2, 4, 5)
+    ]
+    checkpoints = tuple(
+        analyze_monte_carlo_precision(batch, precision).checkpoints[0] for batch in batches
+    )
+    expected = analyze_monte_carlo_precision(
+        batches[-1], precision, stopping_reason=StoppingReason.MAXIMUM_PATHS_REACHED,
+        checkpoints=checkpoints,
+    )
+    assert actual == expected
+
+
 def test_incomplete_capabilities_publish_no_probabilities_or_intervals() -> None:
     snapshot = _snapshot()
     snapshot = replace(

@@ -138,6 +138,7 @@ The aspirational 10,000 complete paths/60-second target (ten-second stretch) is 
 
 Future performance acceptance requires repeated wall/CPU throughput, peak parent and aggregate-child memory, startup/JIT/serialization, worker scaling, polling/query latency and logical versus physical SQLite/WAL storage on representative pools, rosters, horizons and contested transactions. Profile generation/legality, completion/V(R), simulation and result transfer separately. Any cache/compiled/vectorized optimization must preserve standalone validation, complete snapshot/companion/lineup/lock/cutoff/carry/source-time/path-realization binding and exact reference sequences, states, objectives/ties, paths and worker/batch/resume parity. Existing small-fixture timings cannot select an arbitrary league's resource policy.
 
+WR-008 baseline checkpoint comparison against `52ba480` used the same local saved snapshot, Normal parameters, seed, modeled weekly waiver policy, and single-worker application service. Full precision-result digests matched for both comparisons. The 25-path request with one checkpoint took 9.72 seconds before and 10.36 seconds after. The 100-path request with 16 checkpoints took 41.97 seconds before and 28.95 seconds after. These are single Windows wall-time observations excluding browser, queue and result persistence. Memory and 1,000-plus paths were outside this comparison.
 On the separate four-worker benchmark branch, the following comparisons
 measured the roster changes.
 
