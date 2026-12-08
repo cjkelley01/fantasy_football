@@ -244,7 +244,9 @@ this configuration within Transactions.
 Quick projections and broader searches show their own scope and coverage.
 
 Discover presents bounded projected exchanges first, with retained action
-searches in a disclosure. An evaluated exchange can open in Evaluate when its
+searches in a disclosure. Open an evaluated exchange to inspect the existing
+unchanged and hypothetical season outcomes directly in Discover. This review
+does not submit another analysis or change the current draft. An evaluated exchange can open in Evaluate when its
 single ordered trade, explicit ownership changes and effective timeline agree
 with the active snapshot. Live trades retain the exact resolved week. A
 structural candidate opens as a starting-roster edit only in the absence of
