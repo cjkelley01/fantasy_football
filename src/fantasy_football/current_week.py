@@ -31,6 +31,7 @@ from fantasy_football.partial_week import (
     ObservedLineupAssignment,
     PartialMatchupEvidence,
     PartialPlayerState,
+    PartialWeekError,
     PartialWeekEvidence,
     PlayerScoreState,
     ProposedLineupAssignment,
@@ -584,13 +585,16 @@ def _build_current_week_input(
             initial.source_id,
         ),
     )
-    require_executable_partial_week_evidence(
-        snapshot,
-        evidence,
-        projected_final=any(
-            state.score_state is PlayerScoreState.IN_PROGRESS for state in players
-        ),
-    )
+    try:
+        require_executable_partial_week_evidence(
+            snapshot,
+            evidence,
+            projected_final=any(
+                state.score_state is PlayerScoreState.IN_PROGRESS for state in players
+            ),
+        )
+    except PartialWeekError as exc:
+        raise CurrentWeekEvidenceError(str(exc)) from exc
     return MonteCarloPartialWeekInput(
         evidence,
         tuple(

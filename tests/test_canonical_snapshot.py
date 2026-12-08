@@ -229,6 +229,28 @@ def test_roster_capacity_overflow_is_rejected() -> None:
         validate_snapshot(invalid)
 
 
+def test_observed_bench_overflow_preserves_vacant_starter_and_assignments() -> None:
+    snapshot = canonical_snapshot()
+    players = tuple(
+        replace(player, acquisition_status="ONTEAM") if player.player_id in {3, 4} else player
+        for player in snapshot.players
+    )
+    entries = (
+        snapshot.roster_entries[0],
+        replace(snapshot.roster_entries[1], lineup_slot_id=20),
+        snapshot.roster_entries[2],
+        RosterEntry(3, 1, 20, 1),
+        RosterEntry(4, 1, 20, 1),
+    )
+    observed = replace(snapshot, players=players, roster_entries=entries)
+    assert set(snapshot_from_json(snapshot_to_json(observed)).roster_entries) == set(entries)
+
+    from fantasy_football.lineup_optimizer import LineupOptimizationError, validate_roster_state
+
+    with pytest.raises(LineupOptimizationError, match="occupancy 3 exceeds configured capacity 2"):
+        validate_roster_state(observed, entries)
+
+
 def test_missing_forward_week_is_rejected() -> None:
     snapshot = canonical_snapshot()
     invalid = replace(snapshot, player_weeks=tuple(item for item in snapshot.player_weeks if not (item.player_id == 4 and item.scoring_week == 17)))

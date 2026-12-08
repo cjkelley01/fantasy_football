@@ -521,9 +521,26 @@ def _validate_snapshot(snapshot: LeagueSnapshot) -> None:
             _fail("Player", player.player_id, "acquisition_status", "ONTEAM requires an authoritative RosterEntry")
         if player.acquisition_status in {"FREEAGENT", "WAIVERS"} and is_owned:
             _fail("Player", player.player_id, "acquisition_status", f"{player.acquisition_status} contradicts authoritative ownership")
+    # ESPN can show a vacant starter slot alongside excess bench assignments.
+    # Preserve observed assignments within the team's ordinary roster capacity.
+    # Modeled roster states enforce their own per-slot limits.
+    starter_slots = tuple(slot for slot in slot_by_id.values() if slot.kind is SlotKind.STARTER)
+    bench_overflow: Counter[int] = Counter()
     for (team_id, slot_id), count in occupancy.items():
-        if count > slot_by_id[slot_id].capacity:
-            _fail("FantasyTeam", team_id, "roster capacity", f"slot {slot_id} occupancy {count} exceeds capacity {slot_by_id[slot_id].capacity}")
+        slot = slot_by_id[slot_id]
+        if count <= slot.capacity:
+            continue
+        if slot.kind is SlotKind.BENCH:
+            bench_overflow[team_id] += count - slot.capacity
+            continue
+        _fail("FantasyTeam", team_id, "roster capacity", f"slot {slot_id} occupancy {count} exceeds capacity {slot.capacity}")
+    for team_id, overflow in bench_overflow.items():
+        vacant_starters = sum(slot.capacity - occupancy[(team_id, slot.slot_id)] for slot in starter_slots)
+        if overflow > vacant_starters:
+            _fail(
+                "FantasyTeam", team_id, "roster capacity",
+                f"bench overflow {overflow} exceeds vacant starter capacity {vacant_starters}",
+            )
     limit_by_position = {item.position_id: item.maximum for item in rules.position_limits}
     for (team_id, position_id), count in position_counts.items():
         maximum = limit_by_position.get(position_id)

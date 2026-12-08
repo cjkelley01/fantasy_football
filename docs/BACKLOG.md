@@ -62,6 +62,17 @@ Treat the preview scoring-mode guard, locked bench-zero evidence, observed bench
 
 **Exit evidence.** Deliver one proposed integration candidate and a capability matrix for the minimum manager journey with owning references, unresolved release blockers, rollback considerations and verification plan. Include scopes for (1) scoring-mode compatibility and unsupported boundaries, (2) official forecast eligibility, precision and exact reuse, and (3) freshness, material change and durable publication. Keep policies and numerical methodology unchanged during reconciliation. The package ends at review of the candidate and follow-up scopes. Feature implementation, new analysis methods, live data collection and host deployment belong to later authorization.
 
+### Observed bench overflow
+
+The December 8 ESPN refresh encountered eight bench assignments against seven
+configured slots with a vacant TE slot. Preserve the observed roster without
+moving anyone and keep factual views available. Review refresh and immutable
+reload with the affected saved snapshot and invalid capacity fixtures. A
+separate decision is required before carrying overfull bench groups into
+simulation, including vacancy, lock, trade, waiver and reacquisition behavior.
+Keep modeled slot limits and unsupported-analysis reporting in force meanwhile.
+See [canonical validation](DATA.md#canonical-validation-and-serialization).
+
 ## CGL integration follow-up
 
 WR-027 retains repeatable history generation as a later, separately scoped follow-up. Replace the local versioned input with a reproducible refresh that supports month-to-month updates, new seasons and corrections. Preserve the last validated archive on failure, record provenance and keep the existing public refresh recoverable until the replacement is accepted. Cadence, publication and access policy require agreement. See [refresh ownership](CGL_PRODUCT_PLAN.md#114-refresh-ownership).
