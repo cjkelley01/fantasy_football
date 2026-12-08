@@ -366,7 +366,17 @@ separate. These profile/candidate tables are bounded by the workspace's existing
 Every remaining week still contributes, including weeks with equal projections.
 
 Sequential precision/checkpoint runs retain one workspace across batches, as do
-initialized workers. Caches are neither global nor checkpoint contents. Explicit
+initialized workers. The baseline precision runner scopes the existing canonical
+fingerprint reuse to a single immutable snapshot for the run. It reconciles the
+first batch normally, then verifies each new batch's identity and contiguous
+path range against the validated prefix. It adds only new paths to integer
+counts and retains ordered paths for exact floating-point means and final
+evidence. Checkpoint schedules and precision calculations use the same counts
+and path exposure as rebuilding the full prefix. This still scans retained
+paths for the means and does not bound retained-path memory.
+This applies to in-run precision looks. It writes no recovery checkpoint and
+does not alter persisted checkpoint validation, resume, or job recovery.
+Caches are neither global nor checkpoint contents. Explicit
 `retain_result=True` keeps the full reference season trace. Summary-only
 partial-week execution scores the observed week with the reference composer and
 transaction rules. At the following weekly boundary, a validated evolving

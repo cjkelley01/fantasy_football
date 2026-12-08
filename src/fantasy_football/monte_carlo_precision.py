@@ -18,7 +18,9 @@ from fantasy_football.monte_carlo import (
     MonteCarloBatchResult,
     MonteCarloCancelled,
     MonteCarloConfig,
+    _extend_monte_carlo_prefix,
     combine_monte_carlo_batches,
+    reuse_search_snapshot_fingerprint,
     run_monte_carlo_batch,
 )
 from fantasy_football.monte_carlo_parallel import (
@@ -378,6 +380,7 @@ def analyze_monte_carlo_precision(
     )
 
 
+@reuse_search_snapshot_fingerprint
 def run_monte_carlo_to_precision(
     snapshot: LeagueSnapshot,
     simulation_configuration: MonteCarloConfig,
@@ -394,7 +397,7 @@ def run_monte_carlo_to_precision(
         raise PrecisionError(
             "MonteCarloConfig.path_count must equal PrecisionConfiguration.maximum_paths"
         )
-    batches = []
+    accumulated: MonteCarloBatchResult | None = None
     checkpoints = []
     used = 0
     workspace = (
@@ -408,7 +411,7 @@ def run_monte_carlo_to_precision(
         else nullcontext(None)
     )
     with executor_context as parallel_executor:
-        while used < precision_configuration.maximum_paths:
+        while True:
             if stop_requested is not None and stop_requested():
                 raise MonteCarloCancelled
             if used < precision_configuration.minimum_paths:
@@ -433,11 +436,14 @@ def run_monte_carlo_to_precision(
             )
             if stop_requested is not None and stop_requested():
                 raise MonteCarloCancelled
-            batches.append(batch)
             used = next_total
             accumulated_config = replace(simulation_configuration, path_count=used)
-            accumulated = combine_monte_carlo_batches(
-                snapshot, accumulated_config, model, tuple(reversed(batches)),
+            accumulated = (
+                combine_monte_carlo_batches(snapshot, accumulated_config, model, (batch,))
+                if accumulated is None
+                else _extend_monte_carlo_prefix(
+                    snapshot, accumulated_config, model, accumulated, batch
+                )
             )
             _, checkpoint, _ = _summaries(accumulated, precision_configuration)
             checkpoints.append(checkpoint)
@@ -455,9 +461,10 @@ def run_monte_carlo_to_precision(
                     stopping_reason=StoppingReason.PRECISION_REACHED,
                     checkpoints=tuple(checkpoints),
                 )
-        return analyze_monte_carlo_precision(
-            accumulated,
-            precision_configuration,
-            stopping_reason=StoppingReason.MAXIMUM_PATHS_REACHED,
-            checkpoints=tuple(checkpoints),
-        )
+            if used == precision_configuration.maximum_paths:
+                return analyze_monte_carlo_precision(
+                    accumulated,
+                    precision_configuration,
+                    stopping_reason=StoppingReason.MAXIMUM_PATHS_REACHED,
+                    checkpoints=tuple(checkpoints),
+                )
