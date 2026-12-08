@@ -10,6 +10,7 @@ const paths = {
   matchups: "/league/matchups",
   baselineEvidence: "/league/baseline-evidence",
   history: "/history/seasons",
+  records: "/history/records",
   simulation: "/tools/simulation",
 } as const;
 

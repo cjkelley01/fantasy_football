@@ -29,7 +29,7 @@ Mandatory tactical fields, constellations, spatial maps and the immersive room m
 
 ## User journey and navigation
 
-Follow [USER_GUIDE first use](USER_GUIDE.md#install-and-launch-safely), then deliberately select the intended canonical snapshot. The shell unifies snapshot selection, connection, observed active-run count, refresh, theme and source/build context. Home shows the selected manager's briefing and a compact league outlook. The fixed sidebar and mobile menu provide direct access to Home, My Team, League Overview, Playoff Race, League Matchups, Season Archive, and Transactions. League Overview provides observed standings and recent results, with links to matchups and the archive. Playoff Race contains the Command Center and its Retained forecast evidence inspector. Transactions brings projected discovery, retained action searches and manual evaluation together. Open run operations in the header provides monitoring and run history. The mobile menu closes
+Follow [USER_GUIDE first use](USER_GUIDE.md#install-and-launch-safely), then deliberately select the intended canonical snapshot. The shell unifies snapshot selection, connection, observed active-run count, refresh, theme and source/build context. Home shows the selected manager's briefing and a compact league outlook. The fixed sidebar and mobile menu provide direct access to Home, My Team, League Overview, Playoff Race, League Matchups, Season Archive, Records & Leaderboards, and Transactions. League Overview provides observed standings and recent results, with links to matchups and the archive. Playoff Race contains the Command Center and its Retained forecast evidence inspector. Transactions brings projected discovery, retained action searches and manual evaluation together. Open run operations in the header provides monitoring and run history. The mobile menu closes
 on navigation and moves focus to the destination. Browser Back restores a
 contextual entry control when it is still available.
 
@@ -41,6 +41,10 @@ contextual entry control when it is still available.
 | Follow or reopen work | Reopen transaction decisions in Prior analyses. Monitor and cancel runs through run operations. |
 
 Opening a viewer or selecting a player does not start Monte Carlo or a search. Refresh is read-only and intentional, with startup retrieval explicitly enabled by local configuration. The normal panel uses the ESPN current period without a week override; advanced details retain technical identities. Startup selects the latest configured-league snapshot and presents its actual name and retrieval time. Successful publication appends/selects an immutable snapshot. Closing preserves background observation and work; reopening can rediscover the process-local refresh. Credentials stay server-side. [application contracts](TECHNICAL_REFERENCE.md#commit-and-cancellation-boundaries) owns commit/error semantics; after a late failure, publication metadata can still identify a committed snapshot.
+
+### Private beta acceptance journey
+
+The [minimum private beta journey](MASTER_PLAN.md#minimum-private-beta-and-broader-2027-objectives) uses the existing manager, matchup, transaction, playoff and history destinations. Verify manager consistency, URL/reload behavior, keyboard navigation, actual and stale evidence, and links to the exact retained result. Preserve the fuller [navigation walkthroughs](CGL_NAVIGATION_PROPOSAL.md#manager-walkthroughs) for the pending migration review.
 
 ## Identity and request isolation
 
@@ -317,6 +321,15 @@ Completed runs navigate by explicit preferred run ID and matching snapshot: base
 When the header has a manager selected for the archive's league, the selected season shows that manager's archived team, final rank and regular-season record for a unique mapping. Missing or ambiguous team mappings are shown above the full standings.
 
 The local Season Archive reads completed CGL history from the backend independently of analytical snapshot selection. It shows final standings, champion, championship series and byes, regular-season results, and archive revision. The selected year defaults to the latest completed entry. Missing configuration, empty history and a request failure have distinct messages. The season picker updates the URL. A direct link such as `/history/seasons/2025` opens that year, and an unavailable year shows an explicit message. Browser Back and Forward restore the workspace and archive year independently of the analytical snapshot.
+
+## Records & Leaderboards
+
+Open **History → Records & Leaderboards** for completed-season team records.
+The first view ranks regular-season wins and points for. It shows the first
+five competition ranks, including all ties at the boundary. Equal source
+values share a rank, and the next rank skips the occupied places. The season
+filter reranks within the selected year. Season links open the corresponding
+archived standings. The page identifies the covered years and archive revision.
 
 ## Accessibility and responsive behavior
 

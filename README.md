@@ -18,7 +18,7 @@ to simulations. See the [roster execution contract](docs/TECHNICAL_REFERENCE.md#
 
 Deterministic analysis shows one projected season under ESPN projections and the configured league rules. Sampled decision analysis uses **expected championship probability**, evaluated for every manager, as its default objective. Paired season analysis measures downstream qualification, seeding, waiver competition and placement consequences; the published aggregate outputs are a documented subset of the broader [required output contract](docs/VALIDATION.md#release-acceptance-remains-pending). Secondary objectives remain future scope. War Room converts ESPN means into uncertain league seasons; it does not initially aim to outperform those player-mean forecasts. ESPN is the sole initial projection source. Another source requires demonstrated incremental value and independent approval as a versioned official model, not an automatic missing-data fallback.
 
-Navigation gives direct access to Home, My Team, League Overview, Playoff Race, League Matchups, Season Archive, and Transactions.
+Navigation gives direct access to Home, My Team, League Overview, Playoff Race, League Matchups, Season Archive, Records & Leaderboards, and Transactions.
 
 | Availability | What you can use |
 |---|---|
@@ -45,6 +45,8 @@ The service binds to loopback on a trusted local machine. Host/Origin checks are
 - [Interface](docs/INTERFACE.md): product design, workspace interactions, visual hierarchy, responsive behavior and accessibility standards, with implemented behavior and remaining acceptance distinguished.
 - [Contributing](CONTRIBUTING.md): branch/fork collaboration, developer setup, verification and independent PR review. [AGENTS](AGENTS.md) defines standing engineering and evidence rules.
 - [Backlog](docs/BACKLOG.md): outstanding work, priorities, status and links to evidence/approval gates; a proposal is not implementation authorization.
+
+The [CGL War Room Master Plan](docs/MASTER_PLAN.md) describes the 2027 product direction and private beta milestone.
 
 ## Understand the system
 

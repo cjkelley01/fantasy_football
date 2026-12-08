@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api } from "./lib/api";
+import { useState } from "react";
+import { useCglHistory } from "./useCglHistory";
 import type { CglHistory } from "./types/api";
 
 const points = new Intl.NumberFormat(undefined, { maximumFractionDigits: 15 });
@@ -12,18 +12,9 @@ export function SeasonArchive({ initialYear, focusBracket = false, onYearChange,
   onYearChange?: (year: number) => void;
   manager?: { leagueId: number; id: string; name: string };
 }) {
-  const [history, setHistory] = useState<CglHistory | null>();
+  const { history, error } = useCglHistory();
   const [year, setYear] = useState(initialYear);
   const [focusInitialBracket, setFocusInitialBracket] = useState(focusBracket);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void api.cglHistory(controller.signal).then(
-      value => { if (!controller.signal.aborted) setHistory(value); },
-      () => { if (!controller.signal.aborted) setError(true); },
-    );
-    return () => controller.abort();
-  }, []);
 
   const requestedYear = onYearChange ? initialYear : year;
   const season = requestedYear === undefined ? history?.seasons.at(-1)

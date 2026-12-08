@@ -144,6 +144,10 @@ Use the header's **Manager perspective** and the archive's **Season** selector t
 
 Open **Season Archive** directly under **History** in navigation.
 
+Open **Records & Leaderboards** under **History** to see regular-season
+wins and points records for completed seasons. Choose a season to rerank
+its teams and select a season link to open its archived standings.
+
 The server validates the pair on startup and serves the completed-season projection to **Season Archive**. A bad or incomplete configuration fails startup with a diagnostic. An app started without any of these variables remains usable and reports that history is unconfigured. To adopt a newer valid archive, restart with its matching source record. The app keeps serving its validated in-memory history while running.
 
 ## Choose a manager perspective

@@ -207,10 +207,40 @@ test("groups existing workspaces and keeps the archive reachable without snapsho
   render(<App />);
   await screen.findByRole("heading", { name: "No league data yet" });
   const nav = within(screen.getByRole("navigation",{name:"Primary navigation"}));
-  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","League Overview","Playoff Race","League Matchups","Season Archive","Transactions"]);
+  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","League Overview","Playoff Race","League Matchups","Season Archive","Records & Leaderboards","Transactions"]);
   expect(screen.queryByRole("navigation",{name:"Supporting views"})).not.toBeInTheDocument();
   await userEvent.setup().click(nav.getByRole("button",{name:"Season Archive"}));
   expect(await screen.findByText("CGL history is not configured.")).toBeInTheDocument();
+});
+
+test("ranks completed season records with ties and links to the filtered year", async () => {
+  const team = (team_id: number, wins: number, points_for: number) => ({
+    team_id, team_name:`Team ${team_id}`, final_rank:team_id, manager_ids:[],
+    regular_season:{wins, losses:14-wins, ties:0, points_for, points_against:120},
+  });
+  mockApi({ snapshots:[], runs:[], history:{
+    league_id:42, source:{revision:"a".repeat(40),sha256:"b".repeat(64)},
+    seasons:[
+      { season:2024, champion_team_id:1, teams:[team(1,9,100),team(2,9,110),team(3,8,130)], matchups:[] },
+      { season:2025, champion_team_id:4, teams:[team(4,10,125),team(5,7,115),team(6,7,95),team(7,1,250)], matchups:[] },
+    ],
+  }});
+  const user = userEvent.setup();
+  render(<App/>);
+  await user.click(screen.getByRole("button",{name:"Records & Leaderboards"}));
+  expect(window.location.pathname).toBe("/history/records");
+  const wins = await screen.findByRole("table",{name:"Most regular-season wins"});
+  expect(within(wins).getAllByRole("row").slice(1).map(row=>within(row).getAllByRole("cell")[0].textContent))
+    .toEqual(["1","2","2","4","5","5"]);
+  const scores = screen.getByRole("table",{name:"Most regular-season points"});
+  expect(within(scores).getAllByRole("rowheader")[0]).toHaveTextContent("Team 7");
+  await user.selectOptions(screen.getByRole("combobox",{name:"Season"}),"2024");
+  expect(within(wins).queryByRole("rowheader",{name:"Team 4"})).not.toBeInTheDocument();
+  expect(within(wins).getAllByRole("row").slice(1).map(row=>within(row).getAllByRole("cell")[0].textContent))
+    .toEqual(["1","1","3"]);
+  await user.click(within(wins).getByRole("button",{name:"View 2024 standings for Team 1"}));
+  expect(await screen.findByRole("heading",{name:"2024 final standings"})).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/history/seasons/2024");
 });
 
 test("loads the source-backed overview without fabricating analytics", async()=>{ mockApi(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await userEvent.setup().click(screen.getByRole("button",{name:"League Overview"})); expect(await screen.findByRole("heading",{name:"League Overview"})).toBeInTheDocument(); expect(screen.queryByRole("region",{name:"Playoff Race"})).not.toBeInTheDocument(); expect(screen.getByRole("heading",{name:"Current league standings"})).toBeInTheDocument(); expect(screen.queryByText("Championship probability")).not.toBeInTheDocument(); expect(screen.getByText("1 active")).toBeInTheDocument(); });
