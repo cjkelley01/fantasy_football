@@ -22,6 +22,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   openResult: (run: BackgroundRunRecord) => void;
 }) {
   const [tradeTeams, setTradeTeams] = useState<ReadonlyMap<string, readonly number[]>>(()=>new Map());
+  const [onlyManagerAcquisitions, setOnlyManagerAcquisitions] = useState(false);
   const rememberTrade = ({run,result}: BackgroundManualScenarioResultSummary) =>
     setTradeTeams(current=>new Map(current).set(run.run_id,result.affected_team_ids));
   const [offer, setOffer] = useState<DiscoveryDraft>();
@@ -49,9 +50,15 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   },[view,loadRuns]);
   const manager = snapshot.teams.find(team => team.team_id === managerTeamId);
   const retrieved = new Date(snapshot.retrieval_finished_at_utc);
+  const isManagerAcquisition = (run: BackgroundRunRecord) => Boolean(
+    manager && run.action_search_context?.includes_acquisitions &&
+    run.action_search_context.requesting_team_id === manager.team_id,
+  );
   const prior = runs.filter(run=>run.snapshot_id===snapshot.snapshot_id &&
     (run.run_type==="manual_scenario" || run.run_type==="action_search") && run.status==="completed")
-    .sort((a,b)=>(b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc));
+    .sort((a,b)=>Number(isManagerAcquisition(b))-Number(isManagerAcquisition(a)) ||
+      (b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc));
+  const visiblePrior = manager && onlyManagerAcquisitions ? prior.filter(isManagerAcquisition) : prior;
   const retained = runListStatus==="loaded" ? prior.find(run=>run.run_id===preferredRunId && run.result_available) : undefined;
   return <article className="transactions-workspace">
     <header className="transactions-mast">
@@ -90,17 +97,30 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
     </div>
     {view==="prior" && <section aria-labelledby="prior-title" className="transaction-prior">
       <h2 id="prior-title">Prior analyses</h2>
+      {manager && runListStatus==="loaded" && <label>
+        <input type="checkbox" checked={onlyManagerAcquisitions}
+          onChange={event=>setOnlyManagerAcquisitions(event.target.checked)}/>
+        {" "}Only acquisition searches for {manager.display_name}
+      </label>}
       {runListStatus==="loading" ? <p role="status">Loading prior analyses.</p> :
         runListStatus==="unavailable" ? <p role="status">Prior analyses are unavailable. Use Retry run list to check again.</p> :
-        prior.length===0 ? <p>No completed transaction analyses in the available history for this snapshot.</p> :
-        <ul>{prior.map(run=>{
-          const title=run.run_type==="manual_scenario"?"Trade comparison":"Opportunity search";
+        visiblePrior.length===0 ? <p>{manager && onlyManagerAcquisitions
+          ? "No completed acquisition searches for this manager in the available history for this snapshot."
+          : "No completed transaction analyses in the available history for this snapshot."}</p> :
+        <ul>{visiblePrior.map(run=>{
+          const context=run.action_search_context;
+          const title=run.run_type==="manual_scenario"?"Trade comparison":
+            context?.includes_acquisitions?"Acquisition search":"Opportunity search";
+          const requester=context && (snapshot.teams.find(team=>team.team_id===context.requesting_team_id)?.display_name
+            ?? `Team ${context.requesting_team_id}`);
           const teams = tradeTeams.get(run.run_id)?.flatMap(id=>{
             const team = snapshot.teams.find(item=>item.team_id===id);
             return team ? [team.display_name] : [];
           });
           return <li key={run.run_id}>
-            <div><strong>{title}</strong><p>{new Date(run.finished_at_utc??run.created_at_utc).toLocaleString()} / {run.run_id.slice(0,8)}</p>
+            <div><strong>{title}</strong><p>{run.finished_at_utc?"Finished":"Created"} {snapshotTime.format(new Date(run.finished_at_utc??run.created_at_utc))} / {run.run_id.slice(0,8)}</p>
+              {requester && <p>Requesting team: {requester}</p>}
+              {context?.includes_acquisitions && <p>Saved snapshot evidence. Open for search coverage and uncertainty.</p>}
               {Boolean(teams?.length) && <p>Affected teams: {teams!.join(", ")}</p>}</div>
             {run.result_available ? <button type="button" className="workspace-action"
               onClick={()=>openResult(run)}>Open {title.toLowerCase()}</button> : <span>Result unavailable</span>}

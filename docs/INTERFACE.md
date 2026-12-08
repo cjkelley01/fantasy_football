@@ -255,6 +255,8 @@ result contract does not establish a reproducible editable timeline.
 
 Discover defaults to the newest usable completed search for the snapshot. Prior analyses lists completed trade comparisons and searches scoped to the active snapshot, from the available run-list page, with explicit availability states. Reopening evidence does not resubmit work.
 
+Prior Analyses prioritizes completed acquisition searches for the selected manager's team and can filter to those searches. The list shows the recorded requesting team and run timing. Opening a result restores its exact run in Discover, including coverage, precision and ranking limits. The result describes the waiver pool recorded with that snapshot.
+
 Discovery uses **25-row server pages**, with global backend filtering/sorting before pagination. UI filters expose ordering, transaction authorization, acquisition condition and evaluated status. Sorts expose requester impact high/low, most paths and candidate ID. Backend allowlists own supported query semantics; the browser does not download/re-rank a partial universe as exhaustive. Summary exposes coverage/evaluation/precision/ranking, stop reason, retained paths and unique completed states independently.
 
 For a standalone acquisition, the selected path identifies the team, player to add and any player to drop. When matching completed-state evidence is available, it shows that team's before/after playoff and championship probabilities, changes in percentage points and paired intervals. Conditional waiver results describe season impact if the claim succeeds. Unevaluated paths show the move without a numeric impact.

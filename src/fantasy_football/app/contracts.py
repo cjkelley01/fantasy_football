@@ -742,6 +742,11 @@ class BaselineAdmission(BackgroundRunSubmission):
     reused: bool
 
 
+class RetainedActionSearchContext(ContractModel):
+    requesting_team_id: int
+    includes_acquisitions: bool
+
+
 class BackgroundRunRecord(ContractModel):
     api_schema_version: Literal["1.0"] = API_SCHEMA_VERSION
     run_id: str
@@ -758,6 +763,7 @@ class BackgroundRunRecord(ContractModel):
     error_code: str | None
     error_message: str | None
     result_available: bool
+    action_search_context: RetainedActionSearchContext | None = None
 
 
 class BackgroundProgress(ContractModel):

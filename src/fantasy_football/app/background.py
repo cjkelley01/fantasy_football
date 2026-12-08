@@ -21,6 +21,7 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from fantasy_football.app.contracts import (
+    ActionSearchRequest,
     BackgroundProgress,
     BackgroundResultSummary,
     BackgroundRunRecord,
@@ -34,6 +35,7 @@ from fantasy_football.app.contracts import (
     CandidateQueryPage,
     CandidateSummary,
     CompletedStateDetail,
+    RetainedActionSearchContext,
     TeamScenarioResult,
 )
 from fantasy_football.app.service import ApplicationService, ApplicationServiceError, _sha256
@@ -285,6 +287,22 @@ class BackgroundRunStore:
 
     @staticmethod
     def _record(row: sqlite3.Row) -> BackgroundRunRecord:
+        search_context = None
+        if (row["run_type"] == "action_search" and row["status"] == "completed"
+                and _digest(row["request_json"]) == row["request_sha256"]):
+            try:
+                request = ActionSearchRequest.model_validate_json(row["request_json"])
+            except ValidationError:
+                request = None
+            if request is not None and request.snapshot.snapshot_id == row["snapshot_id"]:
+                candidate_search = request.candidate_search
+                search_context = RetainedActionSearchContext(
+                    requesting_team_id=candidate_search.requesting_team_id,
+                    includes_acquisitions=(
+                        "acquisition" in candidate_search.action_families
+                        and any("acquisition" in order for order in candidate_search.action_orderings)
+                    ),
+                )
         return BackgroundRunRecord(
             run_id=row["run_id"], run_type=row["run_type"], status=row["status"],
             request_sha256=row["request_sha256"], snapshot_id=row["snapshot_id"],
@@ -293,6 +311,7 @@ class BackgroundRunStore:
             finished_at_utc=_parse(row["finished_at"]), expires_at_utc=_parse(row["expires_at"]),
             stop_reason=row["stop_reason"], error_code=row["error_code"],
             error_message=row["error_message"], result_available=row["result_json"] is not None,
+            action_search_context=search_context,
         )
 
     def get(self, run_id: str) -> BackgroundRunRecord:
