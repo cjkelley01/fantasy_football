@@ -1,4 +1,4 @@
-import {act,render,screen,waitFor} from "@testing-library/react";
+import {act,render,screen,waitFor,within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import {OpportunityExplorer} from "./OpportunityExplorer";
@@ -15,6 +15,40 @@ const state:CompletedStateDetail={api_schema_version:"1.0",run_id:run.run_id,com
 function json(body:unknown){return Promise.resolve(new Response(JSON.stringify(body),{headers:{"Content-Type":"application/json"}}))}
 function mock(){return vi.spyOn(globalThis,"fetch").mockImplementation(input=>{const url=String(input);if(url.endsWith("/result"))return json(summary);if(url.includes("/candidates/candidate-positive"))return json(detail);if(url.includes("/states/state-shared"))return json(state);if(url.includes("/candidates?"))return json(page);throw new Error(url)})}
 afterEach(()=>vi.restoreAllMocks());
+test.each([
+  {condition:"conditional_waiver", evaluated:true, drop:101},
+  {condition:"immediate_free_agent", evaluated:false, drop:null},
+] as const)("shows the action and supported impact for $condition", async ({condition,evaluated,drop})=>{
+  const candidate={...candidates[2],acquisition_condition:condition,evaluated_paths:evaluated?1000:0};
+  const action={...detail.actions[1],team_id:2,dropped_player_id:drop,conditional:condition==="conditional_waiver"};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
+    const url=String(input);
+    if(url.endsWith("/result"))return json(summary);
+    if(url.includes("/candidates?"))return json({...page,candidates:[candidate]});
+    if(url.endsWith(`/candidates/${candidate.candidate_id}`))return json({...detail,candidate,actions:[action]});
+    if(url.endsWith("/states/state-other"))return json({...state,completed_state_sha256:"state-other",
+      candidate_ids:[candidate.candidate_id],evaluated_paths:candidate.evaluated_paths,
+      all_team_impacts:evaluated?state.all_team_impacts:[]});
+    throw new Error(url);
+  });
+  render(<OpportunityExplorer snapshot={snapshot} runs={[run]}/>);
+  const evidence=within(await screen.findByRole("region",{name:"Add/drop evidence"}));
+  expect(evidence.getByText("Add Player 303")).toBeVisible();
+  if(evaluated){
+    expect(evidence.getByRole("heading",{name:"Waiver claim for Sunday Union"})).toBeVisible();
+    expect(evidence.getByText("Drop Sanitized Player")).toBeVisible();
+    expect(evidence.getByText(/assumes the claim succeeds/)).toBeVisible();
+    const table=within(await evidence.findByRole("table",{name:"Modeled season impact for Sunday Union"}));
+    expect(table.getByRole("row",{name:/Championship.*25\.00%.*28\.25%.*\+3\.25.*\+2\.25 to \+4\.25/})).toBeVisible();
+    expect(table.getByRole("row",{name:/Playoffs.*40\.00%.*41\.00%.*\+1\.00/})).toBeVisible();
+  }else{
+    expect(evidence.getByRole("heading",{name:"Free-agent move for Sunday Union"})).toBeVisible();
+    expect(evidence.getByText("No drop in this path")).toBeVisible();
+    expect(evidence.getByText("Season impact was not evaluated for this path.")).toBeVisible();
+    expect(evidence.queryByRole("table")).not.toBeInTheDocument();
+  }
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
 test("shows the actionable partial-week capability error without loading a ranking",()=>{
   const fetch=vi.spyOn(globalThis,"fetch");
   const blocked={...run,status:"failed" as const,result_available:false,error_code:"partial_week_action_search_unsupported",error_message:"Use Trade Lab for a specific trade with verified timing."};
