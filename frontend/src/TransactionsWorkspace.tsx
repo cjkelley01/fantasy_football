@@ -6,6 +6,8 @@ import {OpportunityExplorer} from "./OpportunityExplorer";
 import {TradeLab, type DiscoveryDraft} from "./TradeLab";
 import type {BackgroundRunRecord, BackgroundManualScenarioResultSummary, SnapshotSummary} from "./types/api";
 
+const snapshotTime = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+
 export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runListStatus, preferredRunId, reopenVersion, navigate, advancedInitially, loadRuns, openResult}: {
   snapshot: SnapshotSummary;
   view: "discover" | "evaluate" | "prior";
@@ -46,6 +48,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
     return ()=>controller.abort();
   },[view,loadRuns]);
   const manager = snapshot.teams.find(team => team.team_id === managerTeamId);
+  const retrieved = new Date(snapshot.retrieval_finished_at_utc);
   const prior = runs.filter(run=>run.snapshot_id===snapshot.snapshot_id &&
     (run.run_type==="manual_scenario" || run.run_type==="action_search") && run.status==="completed")
     .sort((a,b)=>(b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc));
@@ -56,6 +59,10 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
         {manager && <p className="eyebrow">{manager.display_name}</p>}
         <h1>Transactions</h1>
         <p>Find an exchange, inspect its impact, or build your own.</p>
+        <p>Analysis horizon for this snapshot: weeks {snapshot.first_simulation_week}–{snapshot.final_simulation_week}.</p>
+        {Number.isFinite(retrieved.getTime()) && <p>
+          Snapshot retrieved <time dateTime={retrieved.toISOString()}>{snapshotTime.format(retrieved)}</time>
+        </p>}
       </div>
       <p className="transaction-readonly">Hypothetical analysis. War Room never submits a move to ESPN.</p>
     </header>
