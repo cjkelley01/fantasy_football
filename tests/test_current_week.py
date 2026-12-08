@@ -132,6 +132,70 @@ def _publish(tmp_path, bundle):
     return loaded.snapshot, tuple(r.response for r in loaded.raw_sources)
 
 
+@pytest.mark.parametrize(
+    "case",
+    ["accepted", "confirmed_actual", "missing", "missing_capture", "missing_row",
+     "duplicate_row", "nonzero", "boolean", "starter", "wrong_team", "unlocked"],
+)
+def test_locked_bench_zero_requires_two_matching_scoring_rosters(tmp_path, case):
+    bundle = _bundle()
+    for page in bundle.current_player_pages:
+        for entry in page.response.payload["players"]:
+            if entry["id"] == 3:
+                stats = entry["player"]["stats"]
+                if case == "confirmed_actual":
+                    for row in stats:
+                        if row["statSourceId"] == 0:
+                            row["appliedTotal"] = 4.0
+                else:
+                    entry["player"]["stats"] = [row for row in stats if row["statSourceId"] != 0]
+    for index, response in enumerate((bundle.league_initial, bundle.league_reconciliation)):
+        if case != "starter":
+            for team in response.payload["teams"]:
+                for entry in team["roster"]["entries"]:
+                    if entry["playerId"] == 3:
+                        entry["lineupSlotId"] = 20
+        for match in response.payload["schedule"]:
+            for side in ("home", "away"):
+                entries = match[side].get("rosterForCurrentScoringPeriod", {}).get("entries", [])
+                for entry in tuple(entries):
+                    if entry["playerId"] != 3:
+                        continue
+                    if index == 1 and case == "missing_row":
+                        entries.remove(entry)
+                        continue
+                    if index == 1 and case == "duplicate_row":
+                        entries.append(deepcopy(entry))
+                    if case != "starter":
+                        entry["lineupSlotId"] = 20
+                    pool = entry["playerPoolEntry"]
+                    if not (index == 1 and case == "missing"):
+                        pool["appliedStatTotal"] = 1.0 if index == 1 and case == "nonzero" else 0.0
+                    if index == 1 and case == "boolean":
+                        pool["appliedStatTotal"] = False
+                    if index == 1 and case == "wrong_team":
+                        pool["player"]["proTeamId"] = 99
+                    if index == 1 and case == "unlocked":
+                        pool["lineupLocked"] = False
+    snapshot, responses = _publish(tmp_path, bundle)
+    if case == "missing_capture":
+        responses = tuple(r for r in responses if r.source_id != "league-reconciliation")
+    if case in {"accepted", "confirmed_actual"}:
+        evidence = build_current_week_input(snapshot, responses)
+        assert build_current_week_input(snapshot, tuple(reversed(responses))) == evidence
+        player = next(item for item in evidence.evidence.players if item.player_id == 3)
+        assert player.score_state is PlayerScoreState.COMPLETED_FIXED
+        if case == "accepted":
+            assert player.fixed_actual_points == 0.0
+            assert player.source_id == "league-initial"
+        else:
+            assert player.fixed_actual_points == 4.0
+            assert player.source_id != "league-initial"
+    else:
+        with pytest.raises(CurrentWeekEvidenceError, match="completed player's actual score or lineup lock"):
+            build_current_week_input(snapshot, responses)
+
+
 @pytest.mark.parametrize("unsettled", [False, True])
 def test_recent_results_only_exposes_reconciled_prior_scores(tmp_path, unsettled):
     bundle = _bundle()
