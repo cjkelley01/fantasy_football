@@ -1,5 +1,7 @@
 # CGL War Room: Master Product Plan
 
+> The [Master Plan](MASTER_PLAN.md) owns current strategy and sequencing. This November outline remains a migration reference for detailed capability scope, public replacement, and outstanding acceptance requirements while their transfer is verified. Its historical phases and proposed forecast comparisons do not change current local War Room forecast authority or authorize public replacement.
+
 > Repository transcription of the November 20, 2026 product outline. The [backlog](BACKLOG.md#cgl-record-book-integration) owns work status and use of this outline. The owning domain references retain technical authority.
 
 > **Forecast decision to reconcile.** The earlier WR-027 decision uses War Room as the only forecast engine for the combined local app. This outline proposes comparison with the public Record Book forecast before consolidation or public replacement (sections 6.4, 11.3 and 18). Phase 0 records that decision explicitly. The initial local foundation assumes War Room forecast ownership and preserves the existing public Record Book.
@@ -18,7 +20,7 @@ Initial operating model: Local, trusted CGL application with no user accounts
 
 ## 1. Purpose of this document
 
-This document defines the long-range product direction for bringing the CGL Record Book and Fantasy Football War Room together into one coherent fantasy-football manager platform. It is the planning authority for the target experience, migration approach, capability boundaries, phasing, and major decisions that must guide later backlog work.
+This document defines the long-range product direction for bringing the CGL Record Book and Fantasy Football War Room together into one coherent fantasy-football manager platform. It records the original planning baseline for the target experience, migration approach, capability boundaries, phasing, and major decisions that must guide later backlog work.
 
 This is not yet an implementation backlog. It deliberately separates:
 

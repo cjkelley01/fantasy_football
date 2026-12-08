@@ -21,6 +21,10 @@ Use the descriptive backlog title and its stable anchor in the branch/PR descrip
 
 Coordinate overlapping files or interfaces in the backlog entry and PR discussion. Agree sequencing, keep changes small and bring relevant upstream changes into the branch before merge. Do not combine work packages merely because they touch nearby code. Each contributor, including coding agents, follows the same review and evidence rules.
 
+Work in packages that fit part-time sessions. Use 5 to 10 minutes for task selection or minor discussion, 10 to 15 for routine planning, and 20 to 30 for substantive design as soft reassessment points. Reassess an unplanned investigation after roughly 15 minutes. Continue when correctness or necessary verification warrants it. Lead progress updates with findings, decisions and blockers. Escalate only decisions that materially change the approved package.
+
+At a stopping point, record the current branch or revision, what is ready, what was verified, unresolved issues and the exact next step in the existing PR or work item. Keep the repository authoritative and avoid a parallel status register.
+
 ## Branches and safe synchronization
 
 The Git examples are instructions, not repository settings. Begin with `git status --short` and `git remote -v`; preserve any local work deliberately. Check which repository each remote names. Do not discard changes, reset main, force-push or rewrite another contributor's published commits. If a fast-forward fails, inspect divergence and coordinate instead of forcing it. “Already up to date” does not prove local main has no extra commits: inspect ahead/behind state and review the complete PR diff against authoritative main.
@@ -261,6 +265,7 @@ When implementing an enhancement, update its authoritative domain reference and 
 
 | Document | Maintain when |
 |---|---|
+| [Master Plan](docs/MASTER_PLAN.md) | Strategic scope, product principles, sequencing and approved planning decisions. Link technical contracts and actionable backlog work. |
 | [README](README.md) | Product/capabilities, release status and navigation. Keep operating procedures and detailed interactions in their owners; implementation success is not release acceptance. |
 | [INTERFACE](docs/INTERFACE.md) | Workspace interactions, visual/accessibility standards and request isolation change. Distinguish design standards from implemented behavior. |
 | [backlog](docs/BACKLOG.md) | Work is proposed/claimed/blocked/reviewed/completed. Follow its existing ordinary-PR workflow; retain descriptive titles and stable anchors and actual decision references. |
