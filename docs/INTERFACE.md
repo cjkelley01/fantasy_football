@@ -230,7 +230,9 @@ League-wide and metric precision warnings remain prominent after completion. Nul
 
 ## League Matchups
 
-The League Matchups scoreboard groups the active snapshot's schedule and verified prior regular-season scores by matchup period. It defaults to the current period when known. Select a week or multiweek period to view its pairings or reconciled scores. Scores are tied to the selected snapshot and use captured ESPN winner labels. Unverified periods show known pairings and an explicit score-availability message. Archived postseason results remain in Season Archive.
+From My Matchups, **Explore roster moves** opens Transactions Discover with the same manager and saved snapshot. Transactions shows the snapshot's analysis horizon and retrieval time. The matchup period stays a scoreboard selection. Opening Transactions does not submit an analysis, and each tool retains its existing availability and timing rules.
+
+The League Matchups scoreboard groups the active snapshot's schedule and verified prior regular-season scores by matchup period. It defaults to the current period when known. Select a week or multiweek period to view its pairings or reconciled scores. Scores are tied to the selected snapshot and use captured ESPN winner labels. Unverified periods show known pairings and an explicit score-availability message. Archived postseason results remain in Season Archive. Home opens **My matchups**, scoped to the validated manager perspective and current matchup period. The selected period uses the same verified scores and schedule as the league view. The full scoreboard is available from either scope. The personal route can be reopened and asks for a manager selection if none is resolved.
 
 ## Opportunity Explorer
 
@@ -242,7 +244,9 @@ this configuration within Transactions.
 Quick projections and broader searches show their own scope and coverage.
 
 Discover presents bounded projected exchanges first, with retained action
-searches in a disclosure. An evaluated exchange can open in Evaluate when its
+searches in a disclosure. Open an evaluated exchange to inspect the existing
+unchanged and hypothetical season outcomes directly in Discover. This review
+does not submit another analysis or change the current draft. An evaluated exchange can open in Evaluate when its
 single ordered trade, explicit ownership changes and effective timeline agree
 with the active snapshot. Live trades retain the exact resolved week. A
 structural candidate opens as a starting-roster edit only in the absence of

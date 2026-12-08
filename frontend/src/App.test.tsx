@@ -153,12 +153,71 @@ test("remembers a manager perspective without changing the active snapshot", asy
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
   await user.click(screen.getByRole("button", { name: "Home" }));
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
-  await user.click(screen.getByRole("button", { name: "View league matchups" }));
+  await user.click(screen.getByRole("button", { name: "View my matchups" }));
   expect(screen.getByRole("heading", { name: "League Matchups" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/league/matchups/my-team");
+  const matches = screen.getByRole("region", { name: "My team matchups" });
+  expect(within(matches).getByText("Red Zone Club")).toBeVisible();
+  expect(within(matches).queryByText("Sunday Union")).not.toBeInTheDocument();
+  await user.click(within(matches).getByRole("button", { name: "View all league matchups" }));
+  expect(screen.getByRole("table", { name: "Scheduled pairings" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Explore roster moves" })).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe("/league/matchups");
+  window.history.back();
+  expect(await screen.findByRole("region", { name: "My team matchups" })).toBeVisible();
   expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id);
   app.unmount();
   render(<App />);
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
+  localStorage.removeItem(key);
+});
+
+test("a reopened personal matchup view filters verified scores as the manager changes", async () => {
+  window.history.replaceState(null, "", "/league/matchups/my-team");
+  const key = `war-room-manager:${snapshot.league_id}:${snapshot.season}`;
+  localStorage.removeItem(key);
+  mockApi({
+    detail: { ...snapshot, live_scoring: { current_scoring_period: 8 } },
+    managers: { snapshot_id: snapshot.snapshot_id, unresolved_owner_count: 0, default_team_id: 1,
+      choices: [
+        { manager_id: "manager-a", display_name: "Avery", team_id: 1, is_primary: true },
+        { manager_id: "manager-b", display_name: "Blair", team_id: 2, is_primary: true },
+      ] },
+    leagueResults: [{
+      snapshot_id: snapshot.snapshot_id, source_id: "fixture", matchup_period_id: 7, scoring_weeks: [7],
+      results: [
+        { matchup_id: 17, home_team_id: 1, away_team_id: 3, home_score: 0, away_score: 20.25, winner: "AWAY" },
+        { matchup_id: 18, home_team_id: 2, away_team_id: 4, home_score: 30, away_score: 10, winner: "HOME" },
+      ],
+    }],
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  const picker = await screen.findByRole("combobox", { name: "Matchup period" });
+  await user.selectOptions(picker, await screen.findByRole("option", { name: "Week 7" }));
+  const region = screen.getByRole("region", {name: "My team matchups"});
+  expect(await within(region).findByText("North Harbor · 0")).toBeVisible();
+  expect(within(region).queryByText("Sunday Union · 30")).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByRole("combobox", {name: "Manager perspective"}), JSON.stringify(["manager-b", 2]));
+  expect(within(region).getByText("Sunday Union · 30")).toBeVisible();
+  expect(within(region).queryByText("North Harbor · 0")).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe("/league/matchups/my-team");
+  const beforeNavigation = vi.mocked(fetch).mock.calls.length;
+  await user.click(within(region).getByRole("button", { name: "Explore roster moves" }));
+  expect(await screen.findByRole("heading", { name: "Transactions" })).toBeVisible();
+  expect(window.location.pathname).toBe("/transactions");
+  expect(within(screen.getByRole("article").querySelector("header")!).getByText("Sunday Union")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Manager perspective" })).toHaveValue(JSON.stringify(["manager-b", 2]));
+  expect(screen.getByText(`Analysis horizon for this snapshot: weeks ${snapshot.first_simulation_week}–${snapshot.final_simulation_week}.`)).toBeVisible();
+  expect(screen.getByText(/Snapshot retrieved/).querySelector("time")).toHaveAttribute(
+    "datetime", new Date(snapshot.retrieval_finished_at_utc).toISOString(),
+  );
+  expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id);
+  expect(vi.mocked(fetch).mock.calls.slice(beforeNavigation).some(([url, init]) =>
+    String(url).includes("/runs/") && init?.method === "POST",
+  )).toBe(false);
+  window.history.back();
+  expect(await screen.findByRole("region", { name: "My team matchups" })).toBeVisible();
   localStorage.removeItem(key);
 });
 
