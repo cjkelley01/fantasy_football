@@ -309,7 +309,13 @@ def test_terminal_history_deletion_preserves_source_and_user_owned_files(
 
 
 def test_frontend_isolation_replay_and_accessibility_claims_keep_their_limits() -> None:
-    text = _section(_read("docs/TECHNICAL_REFERENCE.md"), T9)
+    reference = _read("docs/TECHNICAL_REFERENCE.md")
+    assert (
+        "Paired fields named `*_probability_points`, including "
+        "`target_paired_half_width_probability_points`, retain "
+        "**fraction pass-through without service-side scaling**"
+    ) in reference
+    text = _section(reference, T9)
     for meaning in (
         "TypeScript assertions are not runtime authentication",
         "latest-request/revision tokens",
@@ -325,7 +331,8 @@ def test_frontend_isolation_replay_and_accessibility_claims_keep_their_limits() 
         "war-room-theme",
         "war-room-snapshot",
         "Null estimates/intervals display unavailable",
-        "no extra conversion",
+        "the frontend converts legacy paired fractions to signed percentage points once for presentation",
+        "Action-search targets entered in percentage points are divided by 100 before submission",
         "not calibration/model-error bands",
         "Refresh dialog focus containment is not equivalently verified",
         "Interface and Action UX",
