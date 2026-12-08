@@ -389,6 +389,7 @@ def run_monte_carlo_to_precision(
     *,
     parallel_execution: ParallelExecutionConfiguration | None = None,
     stop_requested: Callable[[], bool] | None = None,
+    isolate_single_worker: bool = False,
 ) -> MonteCarloPrecisionResult:
     """Run deterministic path checkpoints until a league-wide stop."""
 
@@ -407,6 +408,7 @@ def run_monte_carlo_to_precision(
         ParallelMonteCarloExecutor(
             snapshot, simulation_configuration, model, parallel_execution,
             stop_requested=stop_requested,
+            isolate_single_worker=isolate_single_worker,
         )
         if parallel_execution is not None
         else nullcontext(None)

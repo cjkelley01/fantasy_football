@@ -123,7 +123,8 @@ def test_parallel_incomplete_capability_matches_sequential_fail_closed_behavior(
         )
 
 
-def test_parallel_precision_checkpoints_match_sequential() -> None:
+@pytest.mark.parametrize("workers", [1, 2])
+def test_parallel_precision_checkpoints_match_sequential(workers) -> None:
     snapshot = _snapshot()
     simulation = _config(0, 4)
     precision = PrecisionConfiguration(0.95, 0.01, 2, 4, 1)
@@ -135,7 +136,8 @@ def test_parallel_precision_checkpoints_match_sequential() -> None:
         simulation,
         PrescribedModel(),
         precision,
-        parallel_execution=_execution(2, 1),
+        parallel_execution=_execution(workers, 1),
+        isolate_single_worker=True,
     )
     assert parallel == sequential
 

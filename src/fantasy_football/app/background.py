@@ -839,7 +839,9 @@ class BackgroundRunCoordinator:
                         precision.maximum_paths - precision.minimum_paths),
                 )
                 cancellation = {"stop_requested": event.is_set} if automatic else {}
-                if workers > 1 and largest_checkpoint_batch > paths_per_task:
+                if largest_checkpoint_batch <= paths_per_task:
+                    workers = min(workers, 1)
+                if workers:
                     result = self.service.run_baseline(
                         request,
                         parallel_execution=ParallelExecutionConfiguration(

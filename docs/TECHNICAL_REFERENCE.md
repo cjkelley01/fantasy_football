@@ -626,14 +626,15 @@ These are injected **application policy defaults**, verified against `Synchronou
 
 Action search must explicitly supply finite `wall_clock_seconds` and `evaluation_state_limit` in either transport; omitted values reject rather than acquire an implicit budget. Synchronous resource checks run **before snapshot load** and engine execution; background admission loads/validates the selected snapshot **before type-specific resource checks**. Background baseline/manual admission validates simulation/precision path agreement and their independent ceilings; search's per-state ceiling is a different policy. The synchronous candidate ceiling applies only when candidate_limit is supplied; it is not automatic pruning. Background action admission checks both worker_count <= maximum_engine_workers_per_run and worker_count * maximum_active_runs <= maximum_total_engine_workers, even if fewer runs happen to be active at that instant.
 
-Background baseline execution uses the existing spawn executor when a planned
-precision batch exceeds ten paths and at least two workers are available. The
-count is capped at two, the per-run ceiling, and the integer global worker
-budget divided by configured active runs. Background dispatch uses at most
-one outstanding task per worker; a small batch or insufficient budget runs
-serially. Synchronous baselines remain serial. Workers return ordered path
-evidence for parent-side aggregation under the same seed, precision and
-retention contracts.
+Background baseline execution uses the existing spawn executor. The worker
+count is capped by the per-run ceiling and the integer global worker budget
+divided by configured active runs. A batch plan above ten paths can use two
+workers. A one-worker allowance or smaller batch plan uses one child running
+paths sequentially. With no child allowance, and for synchronous baselines,
+paths run in-process. Dispatch bounds outstanding tasks by the number of
+workers. The parent reconciles ordered path evidence and owns precision
+decisions, lease, cancellation and result publication. The worker lifecycle
+option does not enter analytical or checkpoint identities.
 
 During one application baseline execution, the parent may reuse the validated
 simulation configuration digest for path slices of the same immutable

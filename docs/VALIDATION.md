@@ -360,7 +360,7 @@ did not reduce health p95. The diagnostic was not adopted. The serial fallback
 still runs CPU-heavy paths in the HTTP process. The active gate continues to
 cover that fallback.
 
-#### Serial process isolation decision pending
+#### Serial process isolation
 
 The remaining blocker is CPU contention between in-process path computation
 and HTTP handling. The smallest process-isolation candidate is to reuse the
@@ -380,11 +380,25 @@ and child failures must follow the existing truthful run-state and recovery
 contracts, including preservation of previously retained results. No implicit
 retry or checkpoint resume is part of this proposal.
 
-Approval and disposable Windows verification are pending. Require exact
-in-process/one-child/two-child path and result parity, the 100 ms loaded
-health/progress gate, CPU and aggregate RSS evidence, and cancellation,
-shutdown, lease and restart checks. A one-child probe would establish
-whether remaining parent-side work also needs attention.
+The bounded implementation reuses that executor. The 40-path Windows probe
+measured the following, with identical full precision results, ordered paths
+and engine fingerprints across all three modes.
+
+| Execution | Parent CPU (s) | Wall (s) | Health p95 (ms) | Progress p95 (ms) | Samples per endpoint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In-process reference | 8.27 | 8.12 | 217.01 | 324.89 | 28 |
+| One child | 4.59 | 8.64 | 44.87 | 31.36 | 99 |
+| Two children | 4.56 | 8.08 | 45.82 | 31.24 | 90 |
+
+A separate 25-path reference/one-child parity and lifecycle probe observed
+496/606 MiB sampled peak aggregate RSS. Automatic cancellation became
+terminal in 1.67 s with the child already exited. Manual shutdown took 2.84 s,
+reported pending while the child was alive and retained the lease until
+quiescence. Restart preserved the completed result, exposed no cancelled
+result and passed both SQLite integrity checks. Startup-only phase samples
+still included health and progress p95 above 100 ms during parent preparation.
+An explicit budget with no child allowance retains the in-process behavior
+and its documented latency limitation.
 
 ### Operational evidence map
 

@@ -752,6 +752,7 @@ class ApplicationService:
                 loaded.snapshot, simulation, model, precision,
                 parallel_execution=parallel_execution,
                 stop_requested=stop_requested,
+                isolate_single_worker=parallel_execution is not None,
             )
         return BaselineAnalysisResult(
             provenance=self._provenance(

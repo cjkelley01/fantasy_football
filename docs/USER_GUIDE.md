@@ -131,7 +131,9 @@ capacity limits apply to the teams changed by a simulated move. Inspect **Live
 scoring boundary** for any remaining evidence limitations.
 
 Background baselines can use up to two engine workers within the existing local
-budget. Short checkpoints can run serially. Cancellation is confirmed after
+budget. When one worker is allocated, it runs paths sequentially in a child
+process. A configuration with no child allowance still runs paths in-process.
+Cancellation is confirmed after
 analytical work has stopped. If shutdown remains pending, use the normal launcher
 recovery procedure and leave the run-store lease in place.
 

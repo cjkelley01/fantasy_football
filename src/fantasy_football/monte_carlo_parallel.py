@@ -144,6 +144,7 @@ class ParallelMonteCarloExecutor:
         execution: ParallelExecutionConfiguration,
         *,
         stop_requested: Callable[[], bool] | None = None,
+        isolate_single_worker: bool = False,
     ) -> None:
         if not isinstance(execution, ParallelExecutionConfiguration):
             raise ParallelExecutionError(
@@ -165,6 +166,7 @@ class ParallelMonteCarloExecutor:
         self._active = False
         self._lineup_workspace = None
         self._stop_requested = stop_requested
+        self._isolate_single_worker = isolate_single_worker
         self._stop_event = None
 
     def __enter__(self) -> ParallelMonteCarloExecutor:
@@ -175,7 +177,7 @@ class ParallelMonteCarloExecutor:
             self._config.path_indices, self._execution.paths_per_task
         )
         workers = min(self._execution.worker_count, len(path_chunks))
-        if workers > 1:
+        if workers > 1 or self._isolate_single_worker:
             context = multiprocessing.get_context(self._execution.start_method)
             self._stop_event = context.Event() if self._stop_requested is not None else None
             self._pool = ProcessPoolExecutor(
@@ -228,7 +230,7 @@ class ParallelMonteCarloExecutor:
         path_chunks = _chunks(config.path_indices, self._execution.paths_per_task)
         workers_used = min(self._execution.worker_count, len(path_chunks))
         started = time.perf_counter()
-        if workers_used == 1:
+        if workers_used == 1 and not self._isolate_single_worker:
             if self._lineup_workspace is None:
                 from fantasy_football.lineup_optimizer import (
                     prepare_lineup_optimization,
