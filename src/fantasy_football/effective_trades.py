@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from fantasy_football.canonical.model import SlotKind
 from fantasy_football.evolving_state import validate_evolving_state
+from fantasy_football.observed_overflow import revoke_overflow_permissions
 from fantasy_football.lineup_optimizer import optimize_roster_slots
 from fantasy_football.live_scoring import NFLGameStatus
 from fantasy_football.partial_week import (
@@ -256,7 +257,8 @@ def validate_trade_timeline(
             if trade.scoring_week == snapshot.first_simulation_week
             else None,
         )
-        validate_evolving_state(replace(state, roster_entries=entries), snapshot)
+        state = _trade_state(state, entries, trade)
+        validate_evolving_state(state, snapshot)
     final = {entry.player_id: entry.team_id for entry in entries}
     expected = {
         (pid, owner, final[pid])
@@ -378,8 +380,13 @@ def traded_roster(snapshot, entries, trade, *, evidence=None):
         fixed = (locked | reserved).intersection(roster)
         for pid in sorted(fixed - reserved):
             slot = next(
-                slot for slot in slots if slot[0] == existing[pid].lineup_slot_id
+                (slot for slot in slots if slot[0] == existing[pid].lineup_slot_id),
+                None,
             )
+            if slot is None:
+                raise EffectiveTradeError(
+                    f"Team {team} cannot fit the complete trade around its locked lineup and configured roster slots."
+                )
             slots.remove(slot)
         movable = set(roster) - fixed
         if evidence is not None:
@@ -417,13 +424,18 @@ def traded_roster(snapshot, entries, trade, *, evidence=None):
     )
 
 
+def _trade_state(state, entries, trade):
+    touched = {team for move in trade.transfers for team in (move.from_team_id, move.to_team_id)}
+    return revoke_overflow_permissions(replace(state, roster_entries=entries), touched)
+
+
 def apply_effective_trade(snapshot, state, trade, *, evidence=None):
     if trade.scoring_week != state.scoring_week:
         raise EffectiveTradeError(
             "Trade effective week differs from the evolving state."
         )
     entries = traded_roster(snapshot, state.roster_entries, trade, evidence=evidence)
-    updated = replace(state, roster_entries=entries)
+    updated = _trade_state(state, entries, trade)
     validate_evolving_state(updated, snapshot)
     return updated
 

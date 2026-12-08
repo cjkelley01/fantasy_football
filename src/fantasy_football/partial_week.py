@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from fantasy_football.observed_overflow import (
+    observed_bench_overflow_teams, retains_observed_roster,
+)
 from fantasy_football.canonical.model import (
     LeagueSnapshot,
     MatchupEntryStatus,
@@ -519,7 +522,10 @@ def validate_partial_week_evidence(
             "observed lineup assignments must cover every canonical roster entry exactly once"
         )
     for (team_id, slot_id), count in observed_counts.items():
-        if count > capacities[slot_id]:
+        if count > capacities[slot_id] and not (
+            roles[slot_id] is LineupRole.BENCH
+            and team_id in observed_bench_overflow_teams(snapshot)
+        ):
             _fail(
                 f"observed lineup team {team_id}: slot {slot_id} occupancy {count} "
                 f"exceeds capacity {capacities[slot_id]}"
@@ -655,7 +661,10 @@ def validate_proposed_lineup(
     if set(by_player) != set(observed):
         _fail("proposed lineup omits an observed roster player")
     for (team_id, slot_id), count in occupancy.items():
-        if count > capacities[slot_id]:
+        if count > capacities[slot_id] and not (
+            team_id in observed_bench_overflow_teams(snapshot)
+            and retains_observed_roster(snapshot, proposed, team_id)
+        ):
             _fail(
                 f"proposed lineup team {team_id}: slot {slot_id} occupancy {count} exceeds capacity {capacities[slot_id]}"
             )

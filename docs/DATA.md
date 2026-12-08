@@ -161,10 +161,12 @@ when a team's total excess bench occupancy is at most its vacant starter
 capacity. Eligibility, ownership, configured positive capacities, starter and
 reserve occupancy, and position limits remain enforced.
 
-This is snapshot preservation. Current-week permission and simulated roster
-validators still enforce their slot limits. An unsupported partial-week companion
-becomes a current-week execution limitation on the saved snapshot so refresh
-can succeed and factual views remain available.
+The source-bound current-week companion can preserve every observed lineup
+assignment, including a verified overfull bench, after all existing provenance,
+lock, starter-score and standings checks pass. It cannot infer a lineup repair.
+Unsupported companions remain snapshot capability limitations. See [modeled
+state legality](METHODOLOGY.md#legal-state-and-explicit-model-conventions) for
+the narrowly scoped carry permission and its retirement at a transaction.
 
 
 Current canonical schema **4**; supported document reads **2, 3, 4**; new publication requires **4**. SQLite snapshot schema **1** and partial companion artifact **1** are independently versioned. Schema v1 is rejected. [canonical/model.py](../src/fantasy_football/canonical/model.py) uses frozen slotted dataclasses/tuples, stable flat identities and joins. LeagueSnapshot holds rules, teams, players, PlayerWeek, RosterEntry, MatchupPeriod/FantasyMatchup, NFLTeam/NFLGame, sources/interpretations/gaps and nullable LiveScoringState. LeagueRules groups scoring/slots/position limits, acquisition/trade/standings/championship/consolation and protection.

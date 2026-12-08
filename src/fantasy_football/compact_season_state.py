@@ -25,6 +25,8 @@ from fantasy_football.evolving_state import (
     _validate_drop_permission,
 )
 from fantasy_football.prepared_season import PreparedSeason
+from fantasy_football.observed_overflow import has_overflow_permission
+from fantasy_football import evolving_state as reference_transactions
 
 
 @dataclass(slots=True)
@@ -196,6 +198,12 @@ class CompactSeasonState:
         The caller must provide a valid state. This method checks ownership and
         canonical drop protection before mutation; failures leave state intact.
         """
+        if has_overflow_permission(self.source, team_id):
+            self.apply_reference_transition(reference_transactions.drop_player(
+                self.to_reference(), self.prepared.snapshot,
+                team_id=team_id, player_id=player_id, phase=phase,
+            ))
+            return
         prepared = self.prepared
         try:
             team = prepared.team_index(team_id)
@@ -261,6 +269,12 @@ class CompactSeasonState:
 
         Requires a validated starting state. All rejection checks precede mutation.
         """
+        if has_overflow_permission(self.source, team_id):
+            self.apply_reference_transition(reference_transactions.add_player(
+                self.to_reference(), self.prepared.snapshot, team_id=team_id,
+                player_id=player_id, lineup_slot_id=lineup_slot_id, phase=phase,
+            ))
+            return
         prepared = self.prepared
         snapshot = prepared.snapshot
 
@@ -470,6 +484,12 @@ class CompactSeasonState:
         reserve_slot_id: int,
     ) -> None:
         """Native ordinary-to-reserve correction; reject before mutation."""
+        if has_overflow_permission(self.source, team_id):
+            self.apply_reference_transition(reference_transactions.place_on_ir(
+                self.to_reference(), self.prepared.snapshot, team_id=team_id,
+                player_id=player_id, reserve_slot_id=reserve_slot_id,
+            ))
+            return
         prepared = self.prepared
         try:
             team = prepared.team_index(team_id)
@@ -556,6 +576,13 @@ class CompactSeasonState:
         drop_player_id: int | None = None,
     ) -> None:
         """Native reserve activation; all checks occur on an isolated branch."""
+        if has_overflow_permission(self.source, team_id):
+            self.apply_reference_transition(reference_transactions.activate_from_ir(
+                self.to_reference(), self.prepared.snapshot, team_id=team_id,
+                player_id=player_id, ordinary_slot_id=ordinary_slot_id,
+                drop_player_id=drop_player_id,
+            ))
+            return
         prepared = self.prepared
 
         def fail(message: str) -> None:

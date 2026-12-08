@@ -125,8 +125,10 @@ If the app reports that the configured store is unavailable, restore access to t
 4. Confirm which snapshot is active. A successful publication selects its new snapshot; you can also deliberately choose a retained snapshot in **Active snapshot**. Check league, season, publication/retrieval context and simulation horizon in **League context → Source & build**. Older data can remain selectable; it must not be mistaken for current advice.
 
 A refresh can preserve an ESPN roster with excess bench assignments and enough
-vacant starter slots. Inspect **Live scoring boundary** for current-week
-execution limitations. Refresh again when ESPN shows a supported lineup.
+vacant starter slots. Observed-week simulation can carry those exact assignments
+when the snapshot supplies the required lock and scoring evidence. Normal
+capacity limits apply to the teams changed by a simulated move. Inspect **Live
+scoring boundary** for any remaining evidence limitations.
 
 ### Identify the simulation boundary actually used
 

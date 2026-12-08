@@ -12,6 +12,10 @@ from datetime import datetime
 from enum import StrEnum
 from functools import wraps
 
+from fantasy_football.observed_overflow import (
+    has_overflow_permission, observed_bench_overflow_teams, overflow_assumptions,
+    retains_observed_roster, revoke_overflow_permissions,
+)
 from fantasy_football.canonical.model import (
     InterpretationStatus,
     LeagueSnapshot,
@@ -29,6 +33,7 @@ class TransactionErrorCode(StrEnum):
     UNKNOWN_REFERENCE = "unknown_reference"
     OWNERSHIP = "ownership"
     SLOT_CAPACITY = "slot_capacity"
+    OBSERVED_OVERFLOW_REPAIR_REQUIRED = "observed_overflow_repair_required"
     POSITION_LIMIT = "position_limit"
     SLOT_ELIGIBILITY = "slot_eligibility"
     UNDROPPABLE_PROTECTED = "undroppable_protected"
@@ -120,6 +125,14 @@ class TransactionAction(StrEnum):
     PRIORITY_MOVE = "priority_move"
     AVAILABILITY_RELEASE = "availability_release"
     CYCLE_ADVANCE = "cycle_advance"
+
+
+_ROSTER_ACTIONS = frozenset((
+    TransactionAction.ADD,
+    TransactionAction.DROP,
+    TransactionAction.IR_PLACE,
+    TransactionAction.IR_ACTIVATE,
+))
 
 
 @dataclass(frozen=True, slots=True)
@@ -451,7 +464,16 @@ def validate_evolving_state(state: EvolvingLeagueState, snapshot: LeagueSnapshot
         position_key = (entry.team_id, players[entry.player_id].default_position_id)
         position_counts[position_key] = position_counts.get(position_key, 0) + 1
     for (team_id, slot_id), count in occupancy.items():
-        if count > slots[slot_id].capacity:
+        if count > slots[slot_id].capacity and not (
+            slots[slot_id].kind is SlotKind.BENCH
+            and has_overflow_permission(state, team_id)
+            and team_id in observed_bench_overflow_teams(snapshot)
+            and retains_observed_roster(snapshot, state.roster_entries, team_id)
+            and not any(
+                event.team_id == team_id and event.action in _ROSTER_ACTIONS
+                for event in state.ledger
+            )
+        ):
             _fail(
                 f"team {team_id} slot {slot_id} occupancy {count} exceeds capacity {slots[slot_id].capacity}",
                 TransactionErrorCode.SLOT_CAPACITY,
@@ -532,6 +554,7 @@ def initialize_evolving_state(
     season_acquisition_counts: dict[int, int] | None = None,
     matchup_acquisition_counts: dict[int, int] | None = None,
     ir_eligibility_evidence: tuple[IREligibilityEvidence, ...] = (),
+    _allow_observed_bench_overflow: bool = False,
 ) -> EvolvingLeagueState:
     validate_snapshot(snapshot)
     if snapshot.schema_version < TRANSACTION_SCHEMA_MIN_VERSION:
@@ -581,7 +604,8 @@ def initialize_evolving_state(
         ir_policy,
         tuple(sorted(ir_eligibility_evidence, key=lambda item: (item.player_id, item.scoring_week))),
         (),
-        ("snapshot_frozen_undroppable_v1", "weekly_transaction_window_v1"),
+        ("snapshot_frozen_undroppable_v1", "weekly_transaction_window_v1")
+        + (overflow_assumptions(snapshot) if _allow_observed_bench_overflow else ()),
     )
     validate_evolving_state(state, snapshot)
     return state
@@ -615,6 +639,8 @@ def _append(
         state.current_waiver_priority if priority_after is None else priority_after,
         evidence_source_id, evidence_basis, assumption_ids,
     )
+    if team_id is not None and action in _ROSTER_ACTIONS:
+        state = revoke_overflow_permissions(state, (team_id,))
     return replace(state, ledger=state.ledger + (record,))
 
 
@@ -908,6 +934,11 @@ def add_player(
                 f"exceeds limit {position_limit}",
                 TransactionErrorCode.POSITION_LIMIT,
             )
+    if has_overflow_permission(state, team_id):
+        _fail(
+            f"team {team_id} must restore observed bench capacity before an acquisition",
+            TransactionErrorCode.OBSERVED_OVERFLOW_REPAIR_REQUIRED,
+        )
     entry = RosterEntry(player_id, team_id, lineup_slot_id, team_id)
     rostered = PlayerAvailability(player_id, AcquisitionAvailability.ROSTERED, None, None, None, available.source_id)
     season_counts = dict(state.season_acquisition_counts)

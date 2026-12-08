@@ -493,6 +493,19 @@ M5 describes **operational roster evolution inside each simulated season**. M8's
 
 For week $w$, modeled state $E_w$ retains snapshot linkage, one authoritative ownership/occupancy relation, acquisition availability, independent season/period counters, cycle and period identities, current and frozen opening waiver queues, IR evidence/policy and ordered transaction history. Every transition returns a new validated value. Canonical source ownership remains immutable; changed modeled ownership must not be rejected merely because old source status still describes the original owner.
 
+A season run with source-bound observed-week evidence can carry a canonical
+bench overflow only while that team's full player/slot assignment matches the
+published snapshot. The initial evolving state records the team-scoped
+permission. Scoring, week advance, standings and priority changes do not
+consume it. The first completed roster change for that team requires all
+ordinary capacity limits and removes its permission. Other teams' legal
+transactions preserve unchanged observed teams. Entry into the exception,
+reacquisition of a dropped player into an overfull bench, and invented repairs
+remain unsupported. Current-week locks still govern any effective trade or
+proposed lineup. Strict hypothetical roster validation is the default.
+Compact transitions involving an exempt team use the same reference legality
+check before applying a successful result.
+
 Dynamic configured starter/bench/reserve and position capacities, eligible slots and unique ownership constrain add, drop, compound replace, supported IR placement and explicit activation. An illegal compound effect exposes no partial mutation or acquisition increment. A reserve occupant cannot start or activate implicitly. Undroppable source evidence governs affected drops; current designations are frozen along the modeled path as an approved replaceable assumption, not a prediction of future ESPN list changes. Missing/unknown protection evidence blocks an affected automatic drop.
 
 Unowned availability distinguishes immediate free agent, waivers, hold and unresolved; rostered players are not pool supply. A drop creates an irreversible same-cycle hold. Advancing cycles does not silently release it. Release needs a validated player/boundary/semantic-clearance authorization, digest and source; known clearance time additionally needs a decision timestamp at or after it. Valid release can produce free-agent or waiver status. A directly constructed assertion or unrelated source ID is insufficient. [Evidence trust](DATA.md#transaction-eligibility-authority) currently mints only `verified_by_tests` fixture determinations; reserved `verified_source` cannot be manufactured by relabeling a fixture.

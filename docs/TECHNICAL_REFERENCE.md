@@ -1163,6 +1163,15 @@ Use semantic headings/native controls, keyboard access, visible focus/skip navig
 
 `current_week.build_current_week_input` verifies captured payload hashes against the published snapshot, independent current-scoring-period roster slots and raw player-pool locks, completed actuals, configured full period membership, historical W/L/T/PF/PA prefix and multiweek carry. It uses `pointsByScoringPeriod[current]` and `rosterForCurrentScoringPeriod.appliedStatTotal`, not cumulative `totalPoints`, to corroborate starter actuals. Current score amounts must sum exactly using decimal rational values. Historical W/L/T and PF/PA must match the same settled prefix, using exact decimal totals or exact binary totals accumulated in source schedule order as verified on the Friday capture; no tolerance or JSON rewriting is used. The existing score composer still uses unchanged float `fsum`. Inconsistent copies, unsupported current fantasy byes, unresolved starter evidence and active games fail closed. Only a locked completed bench player with unavailable source-0 actual can use the dual scoring-roster zero described in the [data source contract](DATA.md#current-period-execution-reconciliation). The resulting player evidence references the initial league capture, and the scoring roster still reconciles independently to the unchanged starter sum.
 
+A source-bound observed-week simulation represents a permitted bench overflow
+with a team-scoped assumption in the evolving state. A roster-changing
+transition retires the assumption and validates ordinary capacity for its
+participants. The lineup optimizer may read exact observed assignments under
+the scoped simulation permission without putting them in its strict-roster
+cache. Compact transactions on an exempt team defer to the reference
+transition before committing any mutation. See [modeled state
+legality](METHODOLOGY.md#legal-state-and-explicit-model-conventions).
+
 Browser refresh preserves the ESPN current period without asserting an ordinary V1 safe boundary. Snapshot preservation and execution permission remain separate. The diagnostic/CLI strict explicit-week behavior is unchanged. Refresh failures distinguish configuration, authentication, transport, translation, canonical validation, storage and inspection using safe codes/messages without logging private exception text. Publication remains immutable. Before ESPN retrieval, refresh checks the existing configured database and schema. Missing or inaccessible stores return a storage diagnostic. Restore the configured file or restart with its correct path, then retry.
 
 `WAR_ROOM_AUTO_REFRESH=true` explicitly enables startup retrieval; default false displays the newest cached snapshot for the configured league/season. Startup submissions require that persistent authorization and reuse process-local active/recent attempts for five minutes; manual retries remain explicit. This is not a durable cross-process scheduler. Saved historical snapshots remain available in league context. No private configured database is opened by credential-free verification.

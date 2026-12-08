@@ -20,6 +20,9 @@ from fantasy_football.canonical.validation import (
 )
 
 
+from fantasy_football.observed_overflow import retains_observed_roster, scoring_overflow_teams
+
+
 class LineupOptimizationError(ValueError):
     """Raised when an optimizer input or alternate roster state is invalid."""
 
@@ -144,6 +147,10 @@ class LineupOptimizationWorkspace:
         self._validated_roster_input(entries)
 
     def _validated_roster_input(self, entries):
+        # Temporary observed permissions must never populate the strict cache.
+        if scoring_overflow_teams(self.snapshot):
+            validate_roster_state(self.snapshot, entries)
+            return None
         # Keep a strong reference. Only exact tuples of immutable records with
         # plain integer IDs are admitted, so identity proves unchanged input.
         last = self._last_validated_roster
@@ -390,7 +397,11 @@ def validate_roster_state(snapshot: LeagueSnapshot, entries: tuple[RosterEntry, 
 
     for (team_id, slot_id), count in occupancy.items():
         capacity = slots[slot_id].capacity
-        if count > capacity:
+        if count > capacity and not (
+            slots[slot_id].kind is SlotKind.BENCH
+            and team_id in scoring_overflow_teams(snapshot)
+            and retains_observed_roster(snapshot, entries, team_id)
+        ):
             raise LineupOptimizationError(
                 f"FantasyTeam {team_id}: slot {slot_id} occupancy {count} exceeds configured capacity {capacity}"
             )
