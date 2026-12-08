@@ -37,6 +37,10 @@ Default retry policy allows at most two retries after the initial request for co
 
 **Verified live** means the field/relationship was observed in the identified authorized retrieval, not universally guaranteed. **Verified by tests** establishes parser/normalization behavior on synthetic/sanitized fixtures. **Unverified** needs evidence; **Unsupported** is unavailable/unsafe in the investigated source or consumer. Approved policy is not an ESPN evidence class. Rule interpretation statuses (`understood`, `unverified`, `unsupported`, `missing`) and research evidence enums serve different purposes; do not equate understood fixture configuration with live proof.
 
+### CGL archive and manager identity
+
+The CGL historical adapter and identity evidence are tracked in the [CGL identity and data authority proposal](CGL_DATA_IDENTITY_PROPOSAL.md). Current ESPN observations, completed historical records and versioned forecast artifacts retain separate source authority. Cross-season views join through verified league, season, team and manager keys, preserve additional owner memberships when known, and show unresolved mappings explicitly. Keep ESPN member IDs and the crosswalk private. The [archive acceptance gate](CGL_DATA_IDENTITY_PROPOSAL.md#phase-1-adapter-acceptance) preserves publication hashes, historical joins and incomplete-season checks pending full transfer and review.
+
 ### Research source trust
 
 Historical retrieval supplies what ESPN returns now, not proof of what a manager could know before a game. [research evidence's exact capture gate](DATA.md#research-source-trust) requires an externally provisioned manifest identity, retained exact payload bytes, capture strictly before the observation period, and identical player/season/week/projection/position/NFL-team rows. A source ID or caller-created hash alone cannot authenticate a row. Actuals need separate post-period source context. Authenticated row binding does not establish participation, a complete universe, unchanged historical scoring or scientific representativeness.

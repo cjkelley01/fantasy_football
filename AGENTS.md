@@ -31,6 +31,14 @@ Product navigation is in [README](README.md); workspace/presentation contracts a
 6. Inspect existing modules before adding new ones. Reuse established configuration, authentication, logging, error handling, and validation; extract shared infrastructure only after multiple tasks demonstrate a real need.
 7. Avoid premature frameworks, unnecessary abstractions, and architectural changes unrelated to the assigned work package.
 
+### Development efficiency and scope discipline
+
+For substantive work, agree a concise objective, scope, exclusions, acceptance criteria, verification and stopping condition. Make routine reversible choices within the approved scope. Obtain approval for material scope, methodology, architecture, security, cost or release changes. Escalate material correctness, data integrity, security and dependency blockers. Record unrelated opportunities briefly in the existing backlog or PR discussion.
+
+Default to one primary implementation package and, when useful, one bounded research or investigation package. Finish active work before opening another package unless a material blocker or dependency changes the sequence. Prefer small complete slices and proportional documentation. Reopen accepted decisions when new evidence or a demonstrated problem warrants review.
+
+The [Master Plan](docs/MASTER_PLAN.md) owns strategic direction. Backlog placement and planning priority do not authorize work or waive technical, scientific, security or release obligations.
+
 ## Correctness rules
 
 1. Fail fast on invalid, missing, ambiguous, or structurally inconsistent inputs. Errors must identify the violated invariant and relevant snapshot, transaction, team, player, configuration, or work step.
