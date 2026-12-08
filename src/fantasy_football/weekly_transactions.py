@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import wraps
 
+from fantasy_football.observed_overflow import has_overflow_permission, overflow_scoring_scope
 from fantasy_football.automatic_rosters import AutomaticRosterPolicy
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
 from fantasy_football.canonical.validation import validate_snapshot, validated_snapshot
@@ -1019,9 +1020,13 @@ def _validated_weekly_snapshot(function):
     """Validate one immutable snapshot for the duration of a weekly search."""
 
     @wraps(function)
-    def wrapped(snapshot, *args, **kwargs):
-        with validated_snapshot(snapshot):
-            return function(snapshot, *args, **kwargs)
+    def wrapped(snapshot, state, *args, **kwargs):
+        overflow_teams = tuple(
+            team for team in state.current_waiver_priority
+            if has_overflow_permission(state, team)
+        )
+        with validated_snapshot(snapshot), overflow_scoring_scope(snapshot, overflow_teams):
+            return function(snapshot, state, *args, **kwargs)
 
     return wrapped
 

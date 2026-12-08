@@ -8,6 +8,10 @@ import math
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 
+from fantasy_football.observed_overflow import (
+    observed_scoring_scope, retains_observed_roster, revoke_overflow_permissions,
+    scoring_overflow_teams,
+)
 from fantasy_football.canonical.model import (
     InterpretationStatus,
     LeagueSnapshot,
@@ -925,6 +929,7 @@ def _partial_week_lineups(
     return tuple(lineups), tuple(frozen), tuple(scores)
 
 
+@observed_scoring_scope
 def simulate_deterministic_season(
     snapshot: LeagueSnapshot,
     scenario: DeterministicScoreScenario,
@@ -1039,6 +1044,7 @@ def simulate_deterministic_season(
             season_acquisition_counts=season_acquisition_counts,
             matchup_acquisition_counts=matchup_acquisition_counts,
             ir_eligibility_evidence=ir_eligibility_evidence,
+            _allow_observed_bench_overflow=partial_week is not None,
         )
     else:
         if (
@@ -1097,6 +1103,10 @@ def simulate_deterministic_season(
                     for item in evolving.roster_entries
                 ),
             )
+            evolving = revoke_overflow_permissions(evolving, (
+                team for team in scoring_overflow_teams(snapshot)
+                if not retains_observed_roster(snapshot, evolving.roster_entries, team)
+            ))
             validate_evolving_state(evolving, snapshot)
     postseason: PostseasonState | None = None
     weeks: list[SeasonWeekTransition] = []

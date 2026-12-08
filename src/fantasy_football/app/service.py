@@ -777,10 +777,11 @@ class ApplicationService:
         self, request: ManualScenarioRequest
     ) -> ManualScenarioResult:
         loaded = self._load(request.snapshot)
-        state = initialize_evolving_state(
-            loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
-            ir_policy=IRPolicy(request.simulation.ir_policy),
-        )
+        if not request.scenario.effective_trades:
+            state = initialize_evolving_state(
+                loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
+                ir_policy=IRPolicy(request.simulation.ir_policy),
+            )
         simulation_input = request.simulation
         trades = ()
         if request.scenario.effective_trades:
@@ -829,6 +830,11 @@ class ApplicationService:
                     raise EffectiveTradeError(
                         "A timed trade requires a verified current-week snapshot."
                     )
+                state = initialize_evolving_state(
+                    loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
+                    ir_policy=IRPolicy(request.simulation.ir_policy),
+                    _allow_observed_bench_overflow=True,
+                )
                 prepare_manual_transaction(
                     loaded.snapshot, state, scenario, trades=trades,
                     observed_evidence=simulation.partial_week.evidence,

@@ -67,11 +67,11 @@ Treat the preview scoring-mode guard, locked bench-zero evidence, observed bench
 The December 8 ESPN refresh encountered eight bench assignments against seven
 configured slots with a vacant TE slot. Preserve the observed roster without
 moving anyone and keep factual views available. Review refresh and immutable
-reload with the affected saved snapshot and invalid capacity fixtures. A
-separate decision is required before carrying overfull bench groups into
-simulation, including vacancy, lock, trade, waiver and reacquisition behavior.
-Keep modeled slot limits and unsupported-analysis reporting in force meanwhile.
-See [canonical validation](DATA.md#canonical-validation-and-serialization).
+reload with the affected saved snapshot and invalid capacity fixtures. The
+approved team-scoped carry preserves untouched observed assignments. Review
+current-week locks, carry, unrelated acquisitions, corrective drops, trades,
+reacquisition, ownership, and path/worker parity before acceptance.
+See [modeled state legality](METHODOLOGY.md#legal-state-and-explicit-model-conventions).
 
 ## CGL integration follow-up
 
