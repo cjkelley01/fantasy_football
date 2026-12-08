@@ -185,6 +185,10 @@ export interface BackgroundRunRecord {
   readonly error_code: string | null;
   readonly error_message: string | null;
   readonly result_available: boolean;
+  readonly action_search_context?: {
+    readonly requesting_team_id: number;
+    readonly includes_acquisitions: boolean;
+  } | null;
 }
 
 export interface ConfidenceInterval {

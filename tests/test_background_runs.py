@@ -6,7 +6,7 @@ import sys
 import time
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
@@ -542,6 +542,10 @@ def test_background_action_retains_queryable_candidates_and_shared_states(backgr
     submission = coordinator.submit("action_search", request)
     terminal = _wait(store, submission.run_id)
     assert terminal.status == "completed"
+    assert terminal.action_search_context.model_dump() == {
+        "requesting_team_id": request.candidate_search.requesting_team_id,
+        "includes_acquisitions": False,
+    }
     assert store.result(submission.run_id).result["search_run_sha256"] == (
         service.run_action_search(request).search_run_sha256
     )
@@ -569,6 +573,23 @@ def test_background_action_retains_queryable_candidates_and_shared_states(backgr
         direction="asc", evaluated=None, team_id=1,
     )
     assert involved.total == page.total
+
+
+def test_retained_acquisition_context_is_bound_to_the_recorded_snapshot(background) -> None:
+    snapshot, service, store, _ = background
+    request = _action_request(snapshot)
+    request = request.model_copy(update={"candidate_search": request.candidate_search.model_copy(
+        update={"action_families": ("acquisition",), "action_orderings": ("standalone_acquisition",)}
+    )})
+    for run_id, snapshot_id in (("bound-search", snapshot.snapshot_id), ("other-search", "elsewhere")):
+        store.create(run_id, "action_search", request.model_dump_json(), snapshot_id,
+                     service.build, datetime.now(timezone.utc) + timedelta(minutes=5))
+        assert store.transition_running(run_id)
+        assert store.finish(run_id, "completed", result_json="{}")
+    context = store.get("bound-search").action_search_context
+    assert context is not None and context.includes_acquisitions
+    assert context.requesting_team_id == 1
+    assert store.get("other-search").action_search_context is None
 
 
 def test_background_manual_scenario_matches_direct_service(background) -> None:

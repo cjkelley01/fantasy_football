@@ -63,6 +63,41 @@ afterEach(()=>{
   window.history.replaceState(null,"","/");
 });
 
+test("identifies and reopens a completed acquisition search for the selected manager and snapshot", async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const saved={...activeRun,run_id:"manager-acquisition",run_type:"action_search",status:"completed",
+    result_available:true,finished_at_utc:"2026-10-20T12:00:00Z",
+    action_search_context:{requesting_team_id:2,includes_acquisitions:true}};
+  const other={...saved,run_id:"other-manager",action_search_context:{...saved.action_search_context,requesting_team_id:1}};
+  const old={...saved,run_id:"different-snapshot",snapshot_id:refreshed.snapshot_id};
+  fetch.mockImplementation((input,init)=>{
+    const path=String(input);
+    if(path.endsWith("/managers"))return reply({snapshot_id:live.snapshot_id,default_team_id:2,
+      choices:[{manager_id:"manager",display_name:"Manager",team_id:2,is_primary:true}]});
+    if(path.endsWith("/result"))return reply({api_schema_version:"1.0",run:saved,result:{
+      api_schema_version:"1.0",provenance:{snapshot_id:live.snapshot_id,canonical_sha256:live.canonical_sha256},
+      stop_reason:"candidate_limit",coverage:{retained_candidates:0,unique_completed_states:0,
+        candidate_coverage_complete:false,evaluation_coverage_complete:false,statistical_precision_complete:false,ranking_resolved:false},
+    }});
+    if(path.includes("/candidates?"))return reply({run_id:saved.run_id,candidates:[],total:0});
+    if(path.includes("/runs"))return reply([other,old,saved]);
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/transactions/prior-analyses");
+  const user=userEvent.setup();
+  render(<App/>);
+  await user.click(await screen.findByRole("checkbox",{name:"Only acquisition searches for Sunday Union"}));
+  expect(screen.getByText("Requesting team: Sunday Union")).toBeVisible();
+  expect(screen.queryByText("Requesting team: North Harbor")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"Open acquisition search"}));
+  expect(await screen.findByText(/Retained acquisition search for Sunday Union/)).toBeVisible();
+  expect(screen.getByText(/saved snapshot's waiver pool/)).toBeVisible();
+  expect(screen.getByText("Ranking unresolved",{exact:true})).toBeVisible();
+  expect(screen.getByRole("combobox",{name:"Completed action search"})).toHaveValue(saved.run_id);
+  expect(localStorage.getItem("war-room-snapshot")).toBe(live.snapshot_id);
+  expect(fetch.mock.calls.some(([url,init])=>String(url).includes("/runs/") && init?.method==="POST")).toBe(false);
+});
+
 test("legacy Discover route hands off the exact timed exchange, preserves the draft on Back and evaluates it",async()=>{
   const fetch=mockServer();
   window.history.replaceState(null,"","/players-moves/opportunities");
