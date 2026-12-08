@@ -308,7 +308,7 @@ health/progress p95 of 204.49/200.39 ms in serial (28 requests each) and
 configuration fingerprint timing measured 183.03/42.07 ms (96 each).
 Retained-run idle p95 stayed at or below 2.26/3.58 ms (40 each).
 
-Across the two new parallel traces, six of the 12 health samples at or
+Across the two new parallel traces, seven of the 15 health samples at or
 above 90 ms intersected the pre-spawn configuration/identity checks. In the
 fingerprint trace, four configuration digest calculations consumed 1.15 s
 wall time and about 1.14 s of parent thread CPU before the first spawn.
