@@ -47,7 +47,41 @@ test("distinguishes unsupported evidence and allows retry after a failed calcula
   const {result}=renderHook(useProjectedSeason,{initialProps:snapshot});
   await waitFor(()=>expect(result.current.state.status).toBe("unsupported"));
   act(()=>result.current.retry());
+  expect(result.current.state.status).toBe("preparing");
   await waitFor(()=>expect(result.current.state.status).toBe("failed"));
   act(()=>result.current.retry());
+  expect(result.current.state.status).toBe("preparing");
   await waitFor(()=>expect(result.current.state.status).toBe("available"));
+});
+
+test("observed-lineup retry starts fresh after timeout and isolates a snapshot switch", async () => {
+  vi.useFakeTimers();
+  try {
+    let resolveExpired!: (value: ProjectedBaselineResult) => void;
+    let resolveRetry!: (value: ProjectedBaselineResult) => void;
+    const fetch = vi.spyOn(api, "projectedBaseline")
+      .mockReturnValueOnce(new Promise(resolve => { resolveExpired = resolve; }))
+      .mockReturnValueOnce(new Promise(resolve => { resolveRetry = resolve; }))
+      .mockImplementation(async input => projection(input));
+    const other = {...snapshot, snapshot_id:"new-snapshot"};
+    const {result, rerender} = renderHook(input => useProjectedSeason(input, true), {initialProps:snapshot});
+    await act(async () => {});
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(fetch.mock.calls[0][1]?.aborted).toBe(true);
+    expect(result.current.state).toEqual({status:"failed", message:"The projected season request timed out."});
+
+    await act(async () => result.current.retry());
+    expect(result.current.state.status).toBe("preparing");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][1]?.aborted).toBe(false);
+    expect(fetch.mock.calls[1][2]).toBe(true);
+
+    rerender(other);
+    await act(async () => {});
+    expect(fetch.mock.calls[1][1]?.aborted).toBe(true);
+    await act(async () => { resolveExpired(projection(snapshot)); resolveRetry(projection(snapshot)); });
+    expect(result.current.state).toEqual({status:"available",result:projection(other)});
+  } finally {
+    vi.useRealTimers();
+  }
 });

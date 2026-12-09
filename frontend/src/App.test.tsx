@@ -34,6 +34,30 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
+test.each([true, false])("Playoff Race uses a separate on-demand observed projection (supported: %s)", async supported => {
+  window.history.replaceState(null, "", "/league/playoff-race");
+  mockApi();
+  const fetch = vi.mocked(globalThis.fetch);
+  const fallback = fetch.getMockImplementation()!;
+  const path = "/api/v1/analyses/observed-lineup-projection";
+  fetch.mockImplementation((input, init) => String(input) === path
+    ? supported ? response(outlook(snapshot)) : response({
+      error: {code:"current_week_evidence_unresolved", message:"Verified lineup evidence unavailable."},
+    }, 422)
+    : fallback(input, init));
+  render(<App/>);
+  const button = await screen.findByRole("button",{name:"Project from saved lineup"});
+  expect(fetch.mock.calls.some(([url])=>String(url)===path)).toBe(false);
+  await userEvent.click(button);
+  const panel = within(screen.getByRole("region",{name:"Observed-lineup season projection"}));
+  expect(panel.getByText(/official shared forecast has separate eligibility/)).toBeVisible();
+  if (supported) expect(await panel.findByText(/Champion in this projected season/)).toBeVisible();
+  else {
+    expect(await panel.findByText(/Verified lineup evidence unavailable/)).toBeVisible();
+    expect(panel.queryByText(/Champion in this projected season/)).not.toBeInTheDocument();
+  }
+});
+
 test.each([true, false])("My Team compares saved and legal projected starters when permitted: %s", async supported => {
   window.history.replaceState(null, "", "/my-team/overview");
   localStorage.removeItem(`war-room-manager:${snapshot.league_id}:${snapshot.season}`);

@@ -228,6 +228,8 @@ Open **Retained forecast evidence** from Playoff Race or open an applicable base
 
 League-wide and metric precision warnings remain prominent after completion. Nulls follow shared rules. With no usable baseline, explain active/unsuccessful/no-result states and retain factual standings without invented analytics. Validation rejects unknown teams and mismatched provenance. Rapid run/snapshot changes cannot blend retained numbers.
 
+**Project from saved lineup** runs a separate deterministic season projection in Playoff Race. It uses the verified observed first-week assignments and the existing scoring evidence, shows the snapshot retrieval time, and withholds the projection if the engine cannot complete it. It does not publish or replace the official shared forecast.
+
 ## League Matchups
 
 From My Matchups, **Explore roster moves** opens Transactions Discover with the same manager and saved snapshot. Transactions shows the snapshot's analysis horizon and retrieval time. The matchup period stays a scoreboard selection. Opening Transactions does not submit an analysis, and each tool retains its existing availability and timing rules.
