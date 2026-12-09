@@ -50,6 +50,31 @@ def _team_entries(state, team_id):
     return frozenset(entry for entry in state.roster_entries if entry.team_id == team_id)
 
 
+def test_action_search_reports_observed_overflow_without_publishing(observed, tmp_path):
+    from fantasy_football.app.background import BackgroundRunCoordinator, BackgroundRunStore
+    from fantasy_football.app.service import ApplicationDependencies, ApplicationService, ApplicationServiceError
+    from tests.test_app_service import FixtureStore, _action_request
+    from tests.test_background_runs import _wait
+
+    snapshot, _ = observed
+    service = ApplicationService(ApplicationDependencies(FixtureStore(snapshot)))
+    request = _action_request(snapshot)
+    with pytest.raises(ApplicationServiceError, match="preserves an ESPN-observed bench overflow") as error:
+        service.run_action_search(request)
+    assert error.value.code == "action_search_observed_overflow_unsupported"
+    store = BackgroundRunStore(tmp_path / "runs.sqlite3")
+    coordinator = BackgroundRunCoordinator(service, store)
+    try:
+        run = coordinator.submit("action_search", request)
+        terminal = _wait(store, run.run_id)
+        assert terminal.status == "failed"
+        assert terminal.error_code == error.value.code
+        assert terminal.error_message == str(error.value)
+        assert not terminal.result_available
+    finally:
+        assert coordinator.close()
+
+
 @pytest.mark.parametrize("native_policy", [False, True])
 def test_unrelated_essential_add_and_week_boundary_preserve_observed_team(observed, native_policy):
     snapshot, state = observed

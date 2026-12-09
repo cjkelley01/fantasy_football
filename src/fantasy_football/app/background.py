@@ -901,6 +901,7 @@ class BackgroundRunCoordinator:
                     and exc.code in {
                         "partial_week_trade_timing_unresolved",
                         "partial_week_action_search_unsupported",
+                        "action_search_observed_overflow_unsupported",
                     }
                 ):
                     error_code = exc.code
