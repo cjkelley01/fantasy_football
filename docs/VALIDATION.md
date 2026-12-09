@@ -56,6 +56,18 @@ The invariant comes from its current owner; the reference establishes only its d
 
 ## Numerical correctness and reproducibility
 
+The WR-023 exact-rational test oracle converts each stored float with
+`Fraction.from_float` before summing complete assignments. Ordinary and tied
+fixtures agree with production, including stable tie ordering. The extreme
+fixture verifies the known different lineup selection. A separate full
+transaction fixture shows that after adding the same large starter score to
+both candidate rosters, converting their distinct rational horizon values to
+float can also collapse the difference. Production then selects by the tie key
+instead of preferring the higher-value acquisition. Changing lineup arithmetic
+alone cannot establish exact transaction ordering when the resulting-roster
+ranking compares the rounded reporting total. The fixtures record the impact
+without changing production arithmetic, serialized results or checkpoint identity.
+
 The [numerical standards](../CONTRIBUTING.md#numerical-verification-standards) require path-level/reference equality before aggregate comparison. Match snapshot, model/ordered parameters, policies, seed and exact path indices. Fixed-path equivalence differs from adaptive stopping: a different look schedule may execute a different prefix. Checkpoint execution-policy compatibility can be stricter than mathematical draw equivalence.
 
 | Area / accepted invariant | Current owner | Implementation and reference evidence | Established scope / remaining gate |
