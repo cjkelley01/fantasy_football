@@ -461,3 +461,20 @@ cannot use this exception. The cause of the missing source-0 row is
 **Verified live:** in the 20 November 2026 capture, all 47 completed-game pool entries were locked, all 557 scheduled-game entries were unlocked, and all 14 current scoring rosters (233 assignments) and historical standings prefixes reconciled. A missing nonstarter score/projection remains unavailable; explicit NFL bye evidence is required for nonparticipating zero contribution. **Verified by tests:** conflicting roster, lock, score, period and cutoff claims reject. **Unsupported:** in-progress remaining-performance inference and automatically inferred current fantasy-bye roster authority. No participation or completion is inferred from a stat row, kickoff time, absent score or today's date. Raw sources remain immutable and private; these counts do not authenticate other leagues or retrievals.
 
 Trade Lab uses the approved modeled individual-game rule with corroborated current player-pool and roster flags. A verified bye has no game lock by itself. A game-related lock can defer the entire exchange to the next supported week. A true trade flag, absent or contradictory copies, and unresolved separate restrictions fail closed. These rules establish modeled eligibility only. ESPN's complete flag semantics and actual approval behavior remain unverified. See [timed trade admission](TECHNICAL_REFERENCE.md#effective-dated-trade-lab-execution).
+
+### Paired CGL live and settlement captures
+
+| Evidence requirement | Disposition |
+| --- | --- |
+| Pregame status, ordinary lineup locks, numeric actuals and full-game projections | Sufficient for the observed fixtures. The saved Week 13 pregame and active observations joined all 19 active rostered players to their previously changeable assignments. All 19 were verified locked and had separate actual and full-game projection values when active. The player-pool and roster copies passed the existing source-bound reconciliation. |
+| Game finality versus fantasy settlement | Partially established. In saved Week 12, NFL statuses were all completed while seven ESPN matchups remained undecided and standings reconciled through Week 11. The later saved capture records winners for all seven and reconciles through Week 12. The transition is bracketed, but the exact rollover window and the ordering of scoreboard, matchup and standings updates still need a closer live observation. |
+| Later revisions to player, team or standings totals | Missing paired correction evidence. Preserve a correction if observed. Completion of the ordinary settlement verification does not depend on a correction occurring. |
+| Remaining-performance and universal permission inference | Separate obligations. Historical projection datasets and existing captures do not authenticate intragame remaining projections, all ESPN restrictions or universal settlement timing. Existing regression fixtures establish fail-closed parser behavior. |
+
+The unattended collector uses the existing ESPN GET and pagination helpers.
+It saves initial and final league views, target-week player pages, NFL schedule
+and target-week scoreboard with UTC timestamps, request metadata and payload
+digests. The selected week remains fixed even when the league response rolls
+to a new scoring period. The compressed JSON contains raw parsed response
+payloads and stays in ignored local storage. It does not publish a snapshot,
+submit a run or infer a capability from capture timing.

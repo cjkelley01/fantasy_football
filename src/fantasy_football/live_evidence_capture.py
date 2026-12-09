@@ -1,0 +1,108 @@
+"""Collect one scoring week's ESPN evidence without publishing a snapshot."""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import os
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from fantasy_football.config import load_settings
+from fantasy_football.espn_adapter import (
+    LEAGUE_VIEWS,
+    PRO_SCHEDULE_VIEW,
+    League,
+    _raw_json_bytes,
+    _retrieve_nfl_scoreboard,
+    _retrieve_player_pages,
+    capture_response,
+    request_with_retries,
+)
+
+
+def collect_week(settings, week: int) -> dict:
+    started = datetime.now(timezone.utc)
+    credentials = settings.credentials
+    request = League(
+        league_id=settings.league_id, year=settings.season, fetch_league=False,
+        espn_s2=credentials.espn_s2 if credentials else None,
+        swid=credentials.swid if credentials else None,
+    ).espn_request
+
+    def collect(get, source_id, request_type, endpoint, view):
+        return capture_response(
+            request_with_retries(get, context=request_type, max_retries=1),
+            source_id=source_id, request_type=request_type, endpoint=endpoint,
+            view=view, parameters=(),
+        )
+
+    views = ",".join(LEAGUE_VIEWS)
+    initial = collect(request.get_league, "league-initial", "league_initial", request.LEAGUE_ENDPOINT, views)
+    periods = initial.payload["settings"]["scheduleSettings"]["matchupPeriods"]
+    matches = [period for period, weeks in periods.items() if week in weeks]
+    if len(matches) != 1:
+        raise ValueError("Target scoring week does not identify one configured fantasy matchup period.")
+    pages = _retrieve_player_pages(request, week=week, role="evidence", page_size=250, max_retries=1)
+    schedule = collect(request.get_pro_schedule, "nfl-schedule", "nfl_schedule", request.ENDPOINT, PRO_SCHEDULE_VIEW)
+    scoreboard = _retrieve_nfl_scoreboard(
+        season=settings.season, week=week, max_retries=1, source_id="nfl-scoreboard",
+    )
+    final = collect(request.get_league, "league-reconciliation", "league_reconciliation", request.LEAGUE_ENDPOINT, views)
+    sources = [initial, *(page.response for page in pages), schedule, scoreboard, final]
+    return {
+        "schema": "war_room_live_evidence_v1",
+        "league_id": settings.league_id,
+        "season": settings.season,
+        "target_scoring_week": week,
+        "target_matchup_period": matches[0],
+        "current_scoring_week_at_start": initial.payload.get("scoringPeriodId"),
+        "current_scoring_week_at_finish": final.payload.get("scoringPeriodId"),
+        "retrieval_started_at_utc": started.isoformat(),
+        "retrieval_finished_at_utc": datetime.now(timezone.utc).isoformat(),
+        "sources": [
+            dict(asdict(source), retrieved_at_utc=source.retrieved_at_utc.isoformat())
+            for source in sources
+        ],
+    }
+
+
+def write_capture(evidence: dict, output_root: Path) -> Path:
+    private_root = (Path.cwd() / "outputs").resolve()
+    output_root = output_root.resolve()
+    if output_root == private_root or not output_root.is_relative_to(private_root):
+        raise ValueError("Capture directory must be a child of the ignored outputs directory.")
+    output_root.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=output_root, prefix=".capture-", suffix=".partial", delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(gzip.compress(_raw_json_bytes(evidence)))
+        except BaseException:
+            file.close()
+            temporary.unlink(missing_ok=True)
+            raise
+    destination = output_root / (temporary.name.removeprefix(".") + ".json.gz")
+    os.replace(temporary, destination)
+    return destination
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--week", type=int, required=True)
+    parser.add_argument("--output", type=Path, default=Path("outputs/live-evidence"))
+    parser.add_argument("--env-file", type=Path, default=Path(".env"))
+    args = parser.parse_args(argv)
+    if args.week < 1:
+        parser.error("scoring week must be positive")
+    try:
+        write_capture(collect_week(load_settings(env_file=args.env_file), args.week), args.output)
+    except Exception as exc:
+        parser.exit(1, f"Evidence capture failed ({type(exc).__name__}).\n")
+    print("Private ESPN evidence capture saved.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
