@@ -1,5 +1,6 @@
 import gzip
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,7 +21,7 @@ def test_capture_is_private_and_complete(tmp_path, monkeypatch):
         capture.write_capture(evidence, Path("public"))
 
 
-def test_capture_pins_player_pages_and_scoreboard_to_target_week_across_rollover(monkeypatch):
+def test_capture_pins_player_pages_and_scoreboard_to_target_week_across_rollover(monkeypatch, tmp_path, capsys):
     calls = []
     payloads = iter({"scoringPeriodId": week, "settings": {"scheduleSettings": {
         "matchupPeriods": {"14": [14], "15": [15]},
@@ -28,17 +29,17 @@ def test_capture_pins_player_pages_and_scoreboard_to_target_week_across_rollover
     request = SimpleNamespace(LEAGUE_ENDPOINT="fixture/league", ENDPOINT="fixture/nfl",
                               get_league=lambda: next(payloads), get_pro_schedule=lambda: {})
 
-    def source(name):
-        return capture_response({"score": 0}, source_id=name, request_type=name,
+    def source(name, role):
+        return capture_response({"score": 0}, source_id=name, request_type=role,
                                 endpoint="fixture", view=name, parameters=())
 
     def player_pages(_request, *, week, **kwargs):
         calls.append(("players", week))
-        return (PlayerPage(week, 0, 250, source("player-page")),)
+        return (PlayerPage(week, 0, 250, source("player-page", "player_pool_evidence")),)
 
     def scoreboard(*, week, **kwargs):
         calls.append(("scoreboard", week))
-        return source("scoreboard")
+        return source("scoreboard", "nfl_scoreboard")
 
     monkeypatch.setattr(capture, "League", lambda **kwargs: SimpleNamespace(espn_request=request))
     monkeypatch.setattr(capture, "_retrieve_player_pages", player_pages)
@@ -50,4 +51,20 @@ def test_capture_pins_player_pages_and_scoreboard_to_target_week_across_rollover
     assert evidence["current_scoring_week_at_finish"] == 15
     assert len(evidence["sources"]) == 5
     assert evidence["sources"][1]["payload"] == {"score": 0}
-    assert evidence["sources"][1]["payload_sha256"] == source("player-page").payload_sha256
+    assert evidence["sources"][1]["payload_sha256"] == source("player-page", "player_pool_evidence").payload_sha256
+
+    monkeypatch.chdir(tmp_path)
+    directory = Path("outputs/live-evidence")
+    capture.write_capture(evidence, directory)
+    trigger = datetime.fromisoformat(evidence["retrieval_started_at_utc"]) - timedelta(seconds=1)
+    now = trigger + timedelta(minutes=6)
+    future = now + timedelta(hours=1)
+    assert capture.check_captures(directory, 14, [trigger, future], now) == 0
+    assert "complete" in capsys.readouterr().out
+    assert capture.check_captures(directory, 14, [trigger - timedelta(hours=1)], now) == 1
+    assert "missing or failed" in capsys.readouterr().out
+
+    evidence["sources"][1]["payload"]["score"] = 1
+    capture.write_capture(evidence, directory)
+    assert capture.check_captures(directory, 14, [trigger], datetime.now(timezone.utc)) == 1
+    assert "unreadable or incomplete" in capsys.readouterr().out

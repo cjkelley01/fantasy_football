@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
+import json
 import os
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -88,14 +90,66 @@ def write_capture(evidence: dict, output_root: Path) -> Path:
     return destination
 
 
+def check_captures(output_root: Path, week: int, expected: list[datetime], now: datetime) -> int:
+    """Report each scheduled window and reject unreadable or incomplete files."""
+    starts = set()
+    invalid = 0
+    required = {"league_initial", "league_reconciliation", "player_pool_evidence", "nfl_schedule", "nfl_scoreboard"}
+    for file in output_root.glob("capture-*.partial.json.gz"):
+        try:
+            with gzip.open(file, "rt", encoding="utf-8") as stream:
+                record = json.load(stream)
+            if record["schema"] != "war_room_live_evidence_v1":
+                raise ValueError
+            if record["target_scoring_week"] != week:
+                continue
+            started = datetime.fromisoformat(record["retrieval_started_at_utc"])
+            finished = datetime.fromisoformat(record["retrieval_finished_at_utc"])
+            sources = record["sources"]
+            if (
+                started.tzinfo is None or finished.tzinfo is None or started > finished
+                or not required <= {source["request_type"] for source in sources}
+                or len({source["source_id"] for source in sources}) != len(sources)
+            ):
+                raise ValueError
+            for source in sources:
+                observed = datetime.fromisoformat(source["retrieved_at_utc"])
+                digest = hashlib.sha256(_raw_json_bytes(source["payload"])).hexdigest()
+                if not started <= observed <= finished or digest != source["payload_sha256"]:
+                    raise ValueError
+            starts.add(started)
+        except (OSError, EOFError, ValueError, TypeError, KeyError):
+            invalid += 1
+
+    missed = 0
+    window = timedelta(minutes=5)
+    for trigger in sorted(expected):
+        if any(trigger <= started < trigger + window for started in starts):
+            status = "complete"
+        elif now < trigger + window:
+            status = "pending"
+        else:
+            status = "missing or failed"
+            missed += 1
+        print(f"{trigger.isoformat()}: {status}")
+    if invalid:
+        print(f"{invalid} unreadable or incomplete capture file(s).")
+    return int(bool(missed or invalid))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--week", type=int, required=True)
     parser.add_argument("--output", type=Path, default=Path("outputs/live-evidence"))
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
+    parser.add_argument("--check", type=datetime.fromisoformat, nargs="+", metavar="TRIGGER")
     args = parser.parse_args(argv)
     if args.week < 1:
         parser.error("scoring week must be positive")
+    if args.check:
+        if any(trigger.tzinfo is None for trigger in args.check):
+            parser.error("trigger times must include UTC offsets")
+        return check_captures(args.output, args.week, args.check, datetime.now(timezone.utc))
     try:
         write_capture(collect_week(load_settings(env_file=args.env_file), args.week), args.output)
     except Exception as exc:
