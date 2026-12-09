@@ -7,7 +7,7 @@ import json
 import math
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.metadata import PackageNotFoundError, version
 from itertools import islice
 from time import monotonic
@@ -1133,6 +1133,52 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             ),
         )
 
+    @staticmethod
+    def _verify_overflow_acquisition_boundary(loaded, request: ActionSearchRequest) -> None:
+        from fantasy_football.current_week import (
+            CurrentWeekEvidenceError,
+            build_current_week_input,
+        )
+        from fantasy_football.partial_week import LockState
+
+        snapshot = loaded.snapshot
+        candidate = request.candidate_search
+        reason = None
+        if (
+            set(candidate.action_families) != {"acquisition"}
+            or set(candidate.action_orderings) != {"standalone_acquisition"}
+        ):
+            reason = "Only standalone acquisitions are supported for this snapshot."
+        elif (
+            snapshot.live_scoring is None
+            or snapshot.live_scoring.current_scoring_period != snapshot.first_simulation_week
+            or snapshot.live_scoring.partial_week_simulation_required
+            or request.simulation.use_observed_current_week_lineup
+            or not has_safe_v1_boundary(
+                snapshot.live_scoring,
+                authoritative_current_matchup_period_scoring_weeks=(
+                    authoritative_current_matchup_period_scoring_weeks(snapshot)
+                ),
+            )
+        ):
+            reason = "The search requires a verified, unlocked pregame boundary."
+        else:
+            try:
+                current = build_current_week_input(
+                    snapshot, tuple(source.response for source in loaded.raw_sources)
+                )
+                if any(row.lock_state is not LockState.VERIFIED_CHANGEABLE
+                       for row in current.evidence.lineups):
+                    reason = "At least one observed roster assignment has a locked or unverified player."
+            except CurrentWeekEvidenceError as error:
+                reason = str(error)
+        if reason is not None:
+            raise ApplicationServiceError(
+                "action_search_observed_overflow_unsupported", "unsupported_configuration",
+                f"This snapshot preserves an ESPN-observed bench overflow. {reason}",
+                snapshot_id=request.snapshot.snapshot_id,
+            )
+
     def run_action_search(
         self,
         request: ActionSearchRequest,
@@ -1145,20 +1191,22 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         if enforce_synchronous_policy:
             self._validate_synchronous_search_resources(request)
         loaded = self._load(request.snapshot)
-        from fantasy_football.observed_overflow import observed_bench_overflow_teams
+        from fantasy_football.observed_overflow import (
+            VERIFIED_PREGAME_OVERFLOW,
+            observed_bench_overflow_teams,
+            overflow_scoring_scope,
+        )
 
         overflow_teams = observed_bench_overflow_teams(loaded.snapshot)
         if overflow_teams:
-            raise ApplicationServiceError(
-                "action_search_observed_overflow_unsupported", "unsupported_configuration",
-                "Action search requires ordinary bench capacity. This snapshot preserves an ESPN-observed "
-                "bench overflow. Refresh after ESPN shows a legal roster.",
-                snapshot_id=request.snapshot.snapshot_id,
-            )
+            self._verify_overflow_acquisition_boundary(loaded, request)
         state = initialize_evolving_state(
             loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
             ir_policy=IRPolicy(request.simulation.ir_policy),
+            _allow_observed_bench_overflow=bool(overflow_teams),
         )
+        if overflow_teams:
+            state = replace(state, assumption_ids=state.assumption_ids + (VERIFIED_PREGAME_OVERFLOW,))
         candidate = request.candidate_search
         candidate_config = UnifiedActionSearchConfiguration(
             requesting_team_id=candidate.requesting_team_id,
@@ -1206,14 +1254,18 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             ),
             preflight=SearchPreflightConfiguration(enabled=False),
         )
-        simulation = self._simulation(request.simulation, loaded=loaded)
+        simulation = self._simulation(
+            request.simulation, loaded=loaded, initial_state=state if overflow_teams else None,
+        )
         try:
-            result = execute_search_orchestration(
-                loaded.snapshot, state, search_config, simulation,
-                self._model(request.outcome_model),
-                progress_observer=progress_observer,
-                stop_requested=stop_requested,
-            )
+            # Parent-side lineup explanations also read the verified initial rows.
+            with overflow_scoring_scope(loaded.snapshot, overflow_teams):
+                result = execute_search_orchestration(
+                    loaded.snapshot, state, search_config, simulation,
+                    self._model(request.outcome_model),
+                    progress_observer=progress_observer,
+                    stop_requested=stop_requested,
+                )
         except PartialWeekInitialRosterError as exc:
             raise ApplicationServiceError(
                 "partial_week_action_search_unsupported",

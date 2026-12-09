@@ -75,6 +75,106 @@ def test_action_search_reports_observed_overflow_without_publishing(observed, tm
         assert coordinator.close()
 
 
+@pytest.mark.parametrize("source_state", ["unverified", "locked", "unlocked"])
+def test_standalone_acquisition_with_observed_overflow(
+    observed, tmp_path, monkeypatch, source_state,
+):
+    import json
+    from types import SimpleNamespace
+
+    from fantasy_football import current_week
+    from fantasy_football.app.background import (
+        BackgroundRunCoordinator,
+        BackgroundRunStore,
+    )
+    from fantasy_football.app.contracts import UnifiedCandidateConfiguration
+    from fantasy_football.app.service import ApplicationDependencies, ApplicationService
+    from fantasy_football.canonical.model import (
+        InterpretationStatus,
+        JsonArray,
+        JsonObject,
+        RuleInterpretation,
+    )
+    from fantasy_football.espn_adapter import capture_response
+    from fantasy_football.live_scoring import NFLGameStatus, resolve_live_scoring_state
+    from fantasy_football.partial_week import LockState
+    from fantasy_football.snapshot_store import StoredRawResponse
+    from tests.test_app_service import FixtureStore, _action_request
+    from tests.test_background_runs import _wait
+
+    snapshot, _ = observed
+    source_id = snapshot.sources[0].source_id
+    games = tuple(replace(game, status=NFLGameStatus.SCHEDULED, status_source_id=source_id)
+                  for game in snapshot.nfl_games)
+    live = resolve_live_scoring_state(
+        current_scoring_period=15, scoring_weeks=(15, 16, 17), games=games,
+        matchup_period_scoring_weeks=((15,), (16,), (17,)), source_ids=(source_id,),
+    )
+    periods = JsonObject(tuple((str(week), JsonArray((week,))) for week in (15, 16, 17)))
+    membership = RuleInterpretation(
+        "matchup_period_configuration", "settings.scheduleSettings.matchupPeriods",
+        periods, periods, InterpretationStatus.UNDERSTOOD, source_id,
+    )
+    snapshot = replace(
+        snapshot, nfl_games=games, live_scoring=live,
+        rules=replace(
+            snapshot.rules, interpretations=snapshot.rules.interpretations + (membership,),
+            consolation=replace(snapshot.rules.consolation, enabled=True),
+        ),
+    )
+
+    def source_evidence(*_):
+        if source_state == "unverified":
+            raise current_week.CurrentWeekEvidenceError("The observed roster capture disagrees.")
+        lock = LockState.VERIFIED_CHANGEABLE if source_state == "unlocked" else LockState.VERIFIED_LOCKED
+        return SimpleNamespace(evidence=SimpleNamespace(lineups=(SimpleNamespace(lock_state=lock),)))
+
+    monkeypatch.setattr(current_week, "build_current_week_input", source_evidence)
+    snapshot, ownership = _owned_policy(snapshot)
+    fixtures = FixtureStore(snapshot)
+    source = snapshot.sources[-1]
+    (_, raw), = ownership.ownership_sources
+    response = capture_response(
+        json.loads(raw), source_id=source.source_id, request_type="player_page",
+        endpoint=source.endpoint, view=source.view, parameters=source.parameters,
+        retrieved_at_utc=source.retrieved_at_utc,
+    )
+    fixtures.loaded = replace(fixtures.loaded, raw_sources=(StoredRawResponse(response, len(raw), "gzip"),))
+    service = ApplicationService(ApplicationDependencies(fixtures))
+    request = _action_request(snapshot).model_copy(update={
+        "candidate_search": UnifiedCandidateConfiguration(
+            requesting_team_id=1, action_families=("acquisition",),
+            action_orderings=("standalone_acquisition",), acquisition_player_ids=(-300,),
+            eligible_drop_player_ids=(), waiver_boundary="modeled_weekly_v1",
+        ),
+    })
+    store = BackgroundRunStore(tmp_path / "runs.sqlite3")
+    coordinator = BackgroundRunCoordinator(service, store)
+    try:
+        submitted = coordinator.submit("action_search", request)
+        terminal = _wait(store, submitted.run_id)
+        if source_state != "unlocked":
+            assert terminal.status == "failed"
+            assert terminal.error_code == "action_search_observed_overflow_unsupported"
+            expected = "capture disagrees" if source_state == "unverified" else "locked or unverified player"
+            assert expected in terminal.error_message
+            assert not terminal.result_available
+            return
+        assert terminal.status == "completed", terminal.error_message
+        retained = store.result(submitted.run_id).result
+        assert retained["provenance"]["snapshot_id"] == snapshot.snapshot_id
+        assert retained["provenance"]["canonical_sha256"] == fixtures.loaded.metadata.canonical_sha256
+        candidate, = retained["candidates"]
+        assert candidate["evaluated_paths"] == 1
+        detail = store.candidate_detail(submitted.run_id, candidate["candidate_id"])
+        assert detail.actions[0].acquired_player_id == -300
+        assert "source_verified_initial_bench_overflow_v1" in detail.required_assumptions
+        impact = store.state_detail(submitted.run_id, candidate["completed_state_sha256"])
+        assert impact.evaluated_paths == 1
+    finally:
+        assert coordinator.close()
+
+
 @pytest.mark.parametrize("native_policy", [False, True])
 def test_unrelated_essential_add_and_week_boundary_preserve_observed_team(observed, native_policy):
     snapshot, state = observed
