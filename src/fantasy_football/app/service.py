@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -53,6 +54,8 @@ from fantasy_football.app.contracts import (
     TeamScenarioResult,
     TeamSummary,
     WeeklyLineupResult,
+    WeeklyLineupDecision,
+    WeeklyStarter,
 )
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
 from fantasy_football.canonical.validation import (
@@ -319,6 +322,99 @@ class ApplicationService:
                 team_count=None,
             )
             for item in items
+        )
+
+    def weekly_lineup(self, selector: SnapshotSelector, team_id: int) -> WeeklyLineupDecision:
+        from fantasy_football.current_week import CurrentWeekEvidenceError, build_current_week_input
+        from fantasy_football.lineup_optimizer import optimize_roster_slots
+        from fantasy_football.partial_week import (
+            LockState, PartialWeekError, PlayerScoreState, ProposedLineupAssignment,
+            validate_proposed_lineup,
+        )
+
+        loaded = self._load(selector)
+        snapshot = loaded.snapshot
+        week = snapshot.first_simulation_week
+        if not any(team.team_id == team_id for team in snapshot.teams):
+            raise ApplicationServiceError(
+                "team_not_found", "not_found", "The selected team is absent from this snapshot.",
+                snapshot_id=selector.snapshot_id, team_id=team_id,
+            )
+
+        def unavailable(message):
+            return ApplicationServiceError(
+                "weekly_lineup_unavailable", "unsupported_configuration", message,
+                snapshot_id=selector.snapshot_id, team_id=team_id, scoring_week=week,
+            )
+
+        live = snapshot.live_scoring
+        if (
+            live is None or live.current_scoring_period != week or live.partial_week_simulation_required
+            or not has_safe_v1_boundary(
+                live,
+                authoritative_current_matchup_period_scoring_weeks=(
+                    authoritative_current_matchup_period_scoring_weeks(snapshot)
+                ),
+            )
+        ):
+            raise unavailable("Lineup guidance requires a verified pregame start for the saved scoring week.")
+        try:
+            partial = build_current_week_input(snapshot, tuple(item.response for item in loaded.raw_sources))
+        except CurrentWeekEvidenceError as exc:
+            raise unavailable(str(exc)) from exc
+
+        evidence = partial.evidence
+        roster = tuple(row for row in evidence.lineups if row.team_id == team_id)
+        if not roster or any(row.lock_state is not LockState.VERIFIED_CHANGEABLE for row in roster):
+            raise unavailable("The saved team roster has locked or unverified lineup permissions.")
+        rules = sorted(snapshot.rules.lineup_slots, key=lambda rule: rule.slot_id)
+        kinds = {rule.slot_id: rule.kind for rule in rules}
+        ordinary = {row.player_id: row for row in roster if kinds[row.lineup_slot_id] is not SlotKind.RESERVE}
+        players = {row.player_id: row for row in evidence.players}
+        if any(players[pid].score_state not in {PlayerScoreState.UNSTARTED, PlayerScoreState.NONPARTICIPATING}
+               for pid in ordinary):
+            raise unavailable("A rostered player has missing or unsupported pregame projection evidence.")
+        projections = {
+            pid: players[pid].full_game_projection for pid in ordinary
+            if players[pid].score_state is PlayerScoreState.UNSTARTED
+        }
+        starters = tuple((rule.slot_id, ordinal) for rule in rules if rule.kind is SlotKind.STARTER
+                         for ordinal in range(rule.capacity))
+        bench = tuple((rule.slot_id, ordinal) for rule in rules if rule.kind is SlotKind.BENCH
+                      for ordinal in range(rule.capacity))
+        placement = optimize_roster_slots(
+            starters, bench, {pid: row.eligible_lineup_slot_ids for pid, row in ordinary.items()}, projections,
+        )
+        if placement is None or placement.keys() != ordinary.keys():
+            raise unavailable("A complete legal roster assignment could not be verified.")
+        proposed = tuple(
+            ProposedLineupAssignment(row.player_id, row.team_id, placement[row.player_id])
+            if row.team_id == team_id and row.player_id in placement else row
+            for row in partial.lineup
+        )
+        try:
+            validate_proposed_lineup(snapshot, evidence, proposed)
+        except PartialWeekError as exc:
+            raise unavailable(str(exc)) from exc
+
+        def starter_rows(assignments):
+            return tuple(
+                WeeklyStarter(player_id=row.player_id, lineup_slot_id=row.lineup_slot_id,
+                              projected_points=projections.get(row.player_id, 0.0))
+                for row in sorted(assignments, key=lambda item: (item.lineup_slot_id, item.player_id))
+                if row.team_id == team_id and kinds[row.lineup_slot_id] is SlotKind.STARTER
+            )
+
+        saved = starter_rows(partial.lineup)
+        optimized = starter_rows(proposed)
+        if len(optimized) != len(starters):
+            raise unavailable("The optimizer could not fill every starting slot with a supported player.")
+        return WeeklyLineupDecision(
+            snapshot_id=loaded.metadata.snapshot_id, canonical_sha256=loaded.metadata.canonical_sha256,
+            team_id=team_id, scoring_week=week, retrieval_finished_at_utc=snapshot.retrieval_finished_at_utc,
+            saved_starters=saved, projected_starters=optimized,
+            saved_projected_points=math.fsum(row.projected_points for row in saved),
+            optimized_projected_points=math.fsum(row.projected_points for row in optimized),
         )
 
     def inspect_snapshot(self, selector: SnapshotSelector) -> SnapshotSummary:

@@ -69,6 +69,24 @@ class RosterAssignment(ContractModel):
     lineup_slot_id: int
 
 
+class WeeklyStarter(ContractModel):
+    player_id: int
+    lineup_slot_id: int
+    projected_points: float
+
+
+class WeeklyLineupDecision(ContractModel):
+    snapshot_id: str
+    canonical_sha256: str
+    team_id: int
+    scoring_week: int
+    retrieval_finished_at_utc: datetime
+    saved_starters: tuple[WeeklyStarter, ...]
+    projected_starters: tuple[WeeklyStarter, ...]
+    saved_projected_points: float
+    optimized_projected_points: float
+
+
 class MatchupPeriodSummary(ContractModel):
     matchup_period_id: int
     scoring_weeks: tuple[int, ...]

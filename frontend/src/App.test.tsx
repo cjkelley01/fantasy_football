@@ -34,6 +34,42 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
+test.each([true, false])("My Team compares saved and legal projected starters when permitted: %s", async supported => {
+  window.history.replaceState(null, "", "/my-team/overview");
+  localStorage.removeItem(`war-room-manager:${snapshot.league_id}:${snapshot.season}`);
+  mockApi({managers: {snapshot_id: snapshot.snapshot_id, default_team_id: 1, unresolved_owner_count: 0,
+    choices: [{manager_id: "manager", display_name: "Manager", team_id: 1, is_primary: true}]}});
+  const fetch = vi.mocked(globalThis.fetch);
+  const fallback = fetch.getMockImplementation()!;
+  const path = `/api/v1/snapshots/${snapshot.snapshot_id}/teams/1/weekly-lineup`;
+  fetch.mockImplementation((input, init) => {
+    if (String(input) !== path) return fallback(input, init);
+    if (!supported) return response({error: {message: "Lineup lock evidence is unavailable."}}, 422);
+    return response({
+      snapshot_id: snapshot.snapshot_id, canonical_sha256: snapshot.canonical_sha256,
+      team_id: 1, scoring_week: snapshot.first_simulation_week,
+      retrieval_finished_at_utc: snapshot.retrieval_finished_at_utc,
+      saved_starters: [{player_id: 101, lineup_slot_id: 2, projected_points: 10}],
+      projected_starters: [{player_id: 202, lineup_slot_id: 2, projected_points: 14}],
+      saved_projected_points: 10, optimized_projected_points: 14,
+    });
+  });
+  const user = userEvent.setup();
+  render(<App/>);
+  await user.click(await screen.findByRole("button", {name: "Compare weekly lineup"}));
+  const lineup = within(screen.getByRole("region", {name: "Weekly lineup decision"}));
+  expect(lineup.getByText(/Snapshot retrieved/)).toBeVisible();
+  if (supported) {
+    expect(await lineup.findByText("Projected starts: Player 202.")).toBeVisible();
+    expect(lineup.getByText("Projected sits: Sanitized Player.")).toBeVisible();
+    expect(lineup.getByRole("table", {name: /Legal projected lineup.*14.00/})).toBeVisible();
+  } else {
+    expect(await lineup.findByText(/Lineup guidance unavailable.*Lineup lock evidence/)).toBeVisible();
+    expect(lineup.queryByRole("table")).not.toBeInTheDocument();
+  }
+  expect(fetch.mock.calls.find(([url]) => String(url) === path)?.[1]?.method).not.toBe("POST");
+});
+
 test("opens a bookmarked archive year and restores it with browser Back", async () => {
   const team = { team_id: 1, team_name: "Archived Harbor", final_rank: 1,
     regular_season: { wins: 1, losses: 0, ties: 0, points_for: 12, points_against: 0 } };

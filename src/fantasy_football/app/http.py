@@ -54,6 +54,7 @@ from fantasy_football.app.contracts import (
     SnapshotRefreshSubmission,
     SnapshotSelector,
     SnapshotSummary,
+    WeeklyLineupDecision,
 )
 from fantasy_football.app.current_results import league_results, recent_league_results
 from fantasy_football.app.refresh import SnapshotRefreshCoordinator
@@ -306,6 +307,12 @@ def create_app(
         return current.inspect_snapshot(
             SnapshotSelector(snapshot_id=snapshot_id, league_id=league_id, season=season)
         )
+
+    @app.get("/api/v1/snapshots/{snapshot_id}/teams/{team_id}/weekly-lineup", response_model=WeeklyLineupDecision)
+    def weekly_lineup(snapshot_id: str, team_id: int, response: Response,
+                      current: ApplicationService = Depends(dependency)) -> WeeklyLineupDecision:
+        response.headers["Cache-Control"] = "no-store"
+        return current.weekly_lineup(SnapshotSelector(snapshot_id=snapshot_id), team_id)
 
     @app.get("/api/v1/snapshots/{snapshot_id}/league-results", response_model=tuple[RecentLeagueResults, ...] | None)
     def snapshot_league_results(snapshot_id: str, response: Response):

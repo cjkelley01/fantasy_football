@@ -328,6 +328,8 @@ Completed runs navigate by explicit preferred run ID and matching snapshot: base
 
 **My Team → Team Overview** reads manager options for the active snapshot. It remembers a confirmed manager/team choice locally for each league and season and revalidates that choice when the snapshot changes. A manager selection changes the displayed roster and observed team record. The analytical snapshot and run state stay separate. Shared owners with a confirmed manager key are independently selectable. Without an explicit or remembered choice, the league-wide context has no default manager.
 
+**Compare weekly lineup** shows the saved starters and the legal projected lineup for the selected team and current saved scoring week. It identifies changes to the starter set, projected totals and snapshot retrieval time. The decision is available only for verified pregame evidence with changeable roster assignments and a complete legal solution. The view reports an unavailable reason for locked, unresolved or unsupported cases. It does not submit an ESPN lineup change.
+
 ## Season Archive
 
 When the header has a manager selected for the archive's league, the selected season shows that manager's archived team, final rank and regular-season record for a unique mapping. Missing or ambiguous team mappings are shown above the full standings.
