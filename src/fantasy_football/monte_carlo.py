@@ -224,6 +224,7 @@ SIMULATION_SEMANTICS = (
     ("fingerprint_contract", "m2.6-simulation-config-v1"),
     ("deterministic_coordinator", "m2.5-accepted-30435fa"),
     ("outcome_key_contract", "fantasy-football-player-week-draw-v1"),
+    ("finite_score_objective", "binary64-exact-order-v1"),
     ("aggregation_contract", "m2.6-path-reconciliation-v2"),
 )
 

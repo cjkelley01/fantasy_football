@@ -215,7 +215,7 @@ Full state includes all teams' ownership/slots, shared availability/holds, curre
 
 | Identity | Included / intentionally separate |
 |---|---|
-| `simulation_configuration_fingerprint()` | `m2.6-simulation-config-v1`: snapshot identity/content, full public model_id/ordered parameters, IR/weekly/postseason policies, consolation configuration, require_complete and SIMULATION_SEMANTICS. Supplied initial evolving state is added; absent state adds no key. Seed/path range are excluded here. Dataclasses recursively preserve fields, enums use values, tuples remain ordered arrays; nonfinite floats reject. |
+| `simulation_configuration_fingerprint()` | `m2.6-simulation-config-v1`: snapshot identity/content, full public model_id/ordered parameters, IR/weekly/postseason policies, consolation configuration, require_complete and SIMULATION_SEMANTICS, including binary64-exact-order-v1. Older simulation checkpoints fail the configuration identity check. Supplied initial evolving state is added; absent state adds no key. Seed/path range are excluded here. Dataclasses recursively preserve fields, enums use values, tuples remain ordered arrays; nonfinite floats reject. |
 | Partial configuration entry | Only when supplied: `lw2.3a-unstarted-partial-week-v1` or, with verified in-progress evidence, `in-progress-unconditional-final-v1`, complete serialized companion, lineup sorted by player ID and prior postseason scores sorted by week/team, after permission validation. Absent partial input adds no key and does not change ordinary V1 fingerprints. This is a binding summary, not T4 integration implementation. |
 | `monte_carlo_run_identity()` | `m2.6-run-identity-v1`, simulation configuration digest and master_seed in compact sorted-key UTF-8 JSON. Exact first path/count stay separate so compatible contiguous partitions can combine; seed alone is not a complete run identity. |
 | `evaluation_fingerprint()` | `m5.3-shared-paired-evaluation-v1`: baseline/completed state pair, each simulation configuration and seed-bearing run identity, explicit seed/first index/path count and precision-configuration digest. **Unlike the run ID, evaluation identity binds exact range and precision.** It permits within-execution reuse for an exact state/configuration pair, not just a roster or path label. |
@@ -261,7 +261,7 @@ The manual CLI (`python -m fantasy_football.scenario_evaluator`) requires strict
 
 The coordinator validates canonical inputs, transaction-format/waiver-reset rules and postseason participation provenance before execution. Without partial input it also enforces the available canonical live safe-boundary evidence and rejects a partial first period. Older readable snapshot schemas do not manufacture live authority. [DATA](DATA.md#live-and-temporal-evidence) owns the independent full-period boundary, including earlier weeks outside the simulation horizon.
 
-Each later week advances the evolving cycle, retains holds unless separately authorized for release, and performs any configured waiver reset only from a resolved standings order. `execute_weekly_essential_transactions()` receives the shared state/pool and actor eligibility, returning `WeeklyTransactionResult` with new state, acquisitions, decisions, queue/ledger diagnostics and completeness information. Restricting actors does not remove other teams from ownership, demand or valuation. `IRPolicy`, `WeeklyTransactionPolicy` and postseason participation are explicit model policies, not inferred live permissions; source authority is defined in [DATA](DATA.md#transaction-eligibility-authority). Exact Finite-Score Objective Ordering; Incomplete-Valuation Transaction Selection remain unresolved in the [mechanics obligations](VALIDATION.md#exactness-and-unresolved-mechanics).
+Each later week advances the evolving cycle, retains holds unless separately authorized for release, and performs any configured waiver reset only from a resolved standings order. `execute_weekly_essential_transactions()` receives the shared state/pool and actor eligibility, returning `WeeklyTransactionResult` with new state, acquisitions, decisions, queue/ledger diagnostics and completeness information. Restricting actors does not remove other teams from ownership, demand or valuation. `IRPolicy`, `WeeklyTransactionPolicy` and postseason participation are explicit model policies, not inferred live permissions; source authority is defined in [DATA](DATA.md#transaction-eligibility-authority). Exact finite-score ordering and incomplete-valuation disposition are tracked in the [mechanics obligations](VALIDATION.md#exactness-and-unresolved-mechanics).
 
 `optimize_starting_lineup()` freezes an `OptimizedLineup` from configured slots/eligibility and that week's canonical projections, optionally using validated evolving roster entries. It returns assignments and explicit vacancies; it does not select retrospectively from realized scores. Its snapshot-bound workspace is an execution optimization, not a cross-snapshot authority/cache. `resolve_regular_season_week()` independently validates frozen lineups/rosters and consumes finite realized starter values. It updates modeled standings from source standings through `WeeklyTransition`; a stable presentation order is not a resolved competitive tiebreak. Ordinary multiweek regular resolution lacks aggregate reconciliation, whereas the partial path explicitly rejects it: do not claim universal rejection by ordinary V1. [Season weekly contracts](METHODOLOGY.md#frozen-scoring-and-standings) retain that limitation.
 
@@ -353,15 +353,12 @@ are unchanged. Prepared integer-coordinate JSON prefixes and finite-float
 tuples. This digest path accepts only the workspace's last immutable generated
 scenario by object identity; other scenarios use the general JSON encoder. Each
 workspace retains at most one such scenario and one prefix per canonical draw.
-The unlimited-lineup kernel preserves the reference Decimal objective and tie order;
-the readable general solver remains its oracle and handles limited-player cases.
-Fixed-width digits encode ascending player-ID ranks with vacancies ordered last,
-so integer assignment comparisons reproduce the reference lexicographic tie key.
-Only the winning assignment is decoded; legal DP edges, candidate order, Decimal
-rounding/traps/flags and every remaining week's valuation remain unchanged.
-Equal ordered projection/eligibility profiles may reuse a week-free candidate
-lineup, with Decimal context/traps/flags preserved; team/week artifacts remain
-separate. These profile/candidate tables are bounded by the workspace's existing
+Both lineup kernels compare exact stored binary64 objectives in integer units of
+2^-1074. The unlimited kernel encodes ascending player-ID ranks as fixed-width
+digits with vacancies last, preserving the general solver's lexicographic ties.
+Only the winning assignment is decoded. Equal ordered projection/eligibility
+profiles may reuse a week-free candidate lineup, with separate team/week
+artifacts. These profile/candidate tables are bounded by the workspace's existing
 20,000-entry limit; full-horizon projected-value results have a 2,048-entry bound.
 Every remaining week still contributes, including weeks with equal projections.
 
@@ -466,7 +463,7 @@ Result shape stays unchanged. Configuration provenance appends `partial_week:v1:
 | Canonical, roster/state, lineup and realized values | Existing canonical validation errors, TransactionStateError, LineupOptimizationError and WeeklyEngineError retain their input context; not every error is wrapped in SeasonSimulationError. Snapshot/schema/week/IR-policy mismatch, duplicate ownership, illegal slots and missing required scores fail at the relevant consumer. |
 | Partial preservation/composition | PartialWeekError for identified version/identity/basis/membership/observed slot/lock/cutoff/score/value invariants; reader caveats above remain. Recomputing an envelope checksum cannot make mismatched evidence executable. |
 | Coordinator | SeasonSimulationError for identified scenario/partial routing, initialization-policy conflicts, historical carry or unsupported start invariants; postseason initialization failures are wrapped with cause. Unsupported transaction format retains WeeklyTransactionError. |
-| Capability incompleteness | Explicit unresolved reasons/status for supported incomplete execution/ranking/placement paths, never a guessed full result. Existing Exact Finite-Score Objective Ordering; Incomplete-Valuation Transaction Selection gaps are not resolved by documenting these gates. |
+| Capability incompleteness | Explicit unresolved reasons/status for supported incomplete execution/ranking/placement paths, never a guessed full result. The incomplete-valuation boundary still applies to eligible alternatives. |
 | Public application | [Validation, nulls and compatibility](#validation-nulls-and-compatibility) allows source-bound current-week execution. Clients cannot upload companions or override their evidence. Engine exceptions are not new HTTP error/DTO contracts. |
 
 [Focused T4 checks](../tests/test_deterministic_interface_documentation.py) bind the envelope/example to serializers/composition, exercise checksum-valid semantic forgeries, identity/time/lock/cutoff/score-routing failures and replay/carry. Independent [lineup](../tests/test_lineup_optimizer.py), [weekly](../tests/test_weekly_engine.py), [state](../tests/test_evolving_state.py), [transactions](../tests/test_weekly_transactions.py), [postseason](../tests/test_postseason.py), [season](../tests/test_season_simulator.py), [partial evidence](../tests/test_partial_week.py), [partial season](../tests/test_partial_season.py) and [partial Monte Carlo](../tests/test_partial_monte_carlo.py) tests retain their oracles/adversaries. This is **Verified by tests**, not live ESPN or scientific validation.
@@ -871,6 +868,11 @@ Families are trade, trade_chain and acquisition. Orderings are standalone_trade,
 | `completed_state_fingerprint()` | `m5.3-completed-simulation-state-v1`: normalized snapshot and full evolving state, excluding path labels/descriptions; ownership/slots, availability/holds, current/initial priorities, week/cycle, counters, IR evidence, assumptions and acquisition ledger matter |
 | `evaluation_fingerprint()` | `m5.3-shared-paired-evaluation-v1`: snapshot and baseline/completed-state pair plus public model/ordered parameters, seed/path range, simulation policies and precision/settings; worker count is not mathematical identity |
 | Candidate-state registry | `build_candidate_state_registry()` / `validate_candidate_state_registry()` verify payload hashes, snapshot/schema, baseline and screening provenance; many path IDs can share one exact state evaluation without erasing lineage |
+
+The trade-screening configuration digest includes valuation policy
+`m2.3c-unified-vr-exact-order-v2`. Enabled unified screening binds the same
+policy in its search configuration and derived action path identities. Older
+retained results keep their original identities and float diagnostics.
 | Orchestration run_sha256 | `m5.8-search-orchestration-v1` binds snapshot/baseline, candidate-search identity, evaluation mode, supplied sampling, numerical run identity and ordered candidate IDs; **not every resource/export setting, exposure, timing or export byte** |
 
 Same final player ownership is insufficient; do not round values to manufacture equivalent states. Reuse is within the validated execution, not a global/cross-refresh cache. Fixed/progressive paths use matched baseline draws and existing all-team evaluation. Configured screening/caps can remove candidate coverage; state coverage, precision and ranking remain independent. Progressive Inference Coverage's repeated precision limitation persists; no new convergence claim follows from shared evaluation identity.
@@ -944,9 +946,8 @@ workspace for projection-only lineup explanations. Only explanation calls
 re-enter that prepared validation scope. The deterministic
 `prepare_projected_lineup_analysis()` interface reuses exact team/week results
 after validating the complete modeled roster. Reuse requires the same team
-roster slice, scoring week and Decimal context, including incoming flags and
-traps. A hit replays the recorded outgoing flags. Misses use the fresh solver
-path, and raised traps are never cached. The snapshot supplies projections,
+roster slice and scoring week. Ambient Decimal settings have no effect.
+The snapshot supplies projections,
 eligibility and slot rules. Search bounds retained results to 2,048 entries and
 discards them when evaluation ends. Transaction valuation and season draws
 have separate inputs and execution. The deterministic interface could support

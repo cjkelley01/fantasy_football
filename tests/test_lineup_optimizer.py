@@ -471,6 +471,7 @@ def test_seeded_random_cases_match_independent_exhaustive_reference() -> None:
     (10.0, 1.0, 2.0, 3),
     (10.0, 2.0, 2.0, 2),
     (1e30, 1.0, 2.0, 3),
+    (1e300, 5e-324, 1e-323, 3),
 ])
 def test_rational_oracle_preserves_extreme_order_and_stable_ties(common, second, third, winner):
     snapshot = _lineup_snapshot(starters=((1, 1), (2, 1)), player_specs=(
@@ -478,12 +479,19 @@ def test_rational_oracle_preserves_extreme_order_and_stable_ties(common, second,
     ))
     slots, expected = _reference(snapshot, 15)
     assert expected == (1, winner)
-    observed = _assignment_map(optimize_starting_lineup(snapshot, 1, 15))
-    actual = tuple(observed.get(slot) for slot in slots)
-    if common == 1e30:
-        assert actual == (1, 2), "WR-023 impact changed; review the disposition of the known mismatch"
-    else:
-        assert actual == expected
+    from decimal import Inexact, localcontext
+
+    with localcontext() as context:
+        context.prec = 1
+        context.traps[Inexact] = True
+        result = optimize_starting_lineup(snapshot, 1, 15)
+        limited = optimize_candidate_lineup(
+            snapshot, 15, (1, 2, 3), limited_player_ids=frozenset({2, 3}),
+            maximum_limited_players=1, use_exact_limited_dominance=False,
+        )
+    observed = _assignment_map(result)
+    assert tuple(observed.get(slot) for slot in slots) == expected
+    assert tuple(item.player_id for item in limited.assignments) == expected
 
 
 def test_limited_player_dominance_matches_unpruned_exact_solver() -> None:

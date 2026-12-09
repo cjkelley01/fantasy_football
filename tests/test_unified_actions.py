@@ -86,6 +86,30 @@ def _mixed_config(**changes):
     return UnifiedActionSearchConfiguration(**values)
 
 
+def test_unified_configuration_versions_enabled_screening_only(monkeypatch) -> None:
+    from fantasy_football import unified_actions
+    from fantasy_football.trade_screening import TradeScreeningConfiguration
+
+    snapshot = _scenario_snapshot_with_bench()
+    state = _state(snapshot)
+    enabled = _trade_config(screening=TradeScreeningConfiguration(
+        True, minimum_requester_delta=0.0,
+    ))
+    disabled = _trade_config(screening=TradeScreeningConfiguration())
+
+    def identities():
+        return tuple(
+            unified_actions._validate_configuration(snapshot, state, config)[0]
+            for config in (enabled, disabled, _trade_config())
+        )
+
+    current = identities()
+    monkeypatch.setattr(unified_actions, "VALUATION_POLICY_ID", "m2.3c-unified-vr-v1")
+    previous_policy = identities()
+    assert current[0] != previous_policy[0]
+    assert current[1:] == previous_policy[1:]
+
+
 def test_standalone_trade_matches_m51_final_states() -> None:
     snapshot = _scenario_snapshot_with_bench()
     state = _state(snapshot)

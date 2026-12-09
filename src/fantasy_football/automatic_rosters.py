@@ -27,6 +27,7 @@ from fantasy_football.evolving_state import (
     validate_evolving_state,
     validate_player_drop_permission,
 )
+from fantasy_football.exact_scores import score_units
 from fantasy_football.lineup_optimizer import (
     LineupOptimizationError,
     LineupOptimizationWorkspace,
@@ -182,6 +183,16 @@ def projected_value(
     team_id: int,
     workspace: LineupOptimizationWorkspace,
 ) -> float:
+    """Return the reported full-horizon projected value."""
+    return _projected_value_for_ordering(snapshot, state, team_id, workspace)[0]
+
+
+def _projected_value_for_ordering(
+    snapshot: LeagueSnapshot,
+    state: EvolvingLeagueState,
+    team_id: int,
+    workspace: LineupOptimizationWorkspace,
+) -> tuple[float, int]:
     """Full remaining horizon, with the shared exact legal-lineup solver."""
     if workspace.snapshot is not snapshot:
         raise LineupOptimizationError(
@@ -210,11 +221,13 @@ def _owned_projected_value(snapshot, owned, first_week, workspace):
     if cached is not None:
         workspace.projected_values.move_to_end(key)
         return cached
-    value = math.fsum(
-        optimize_candidate_lineup(
-            snapshot, week, owned, workspace=workspace
-        ).total_projected_points
+    lineups = tuple(
+        optimize_candidate_lineup(snapshot, week, owned, workspace=workspace)
         for week in range(first_week, snapshot.final_simulation_week + 1)
+    )
+    value = (
+        math.fsum(lineup.total_projected_points for lineup in lineups),
+        sum(score_units(item.effective_projection) for lineup in lineups for item in lineup.assignments),
     )
     workspace.projected_values[key] = value
     while len(workspace.projected_values) > 2048:
@@ -416,7 +429,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     if row.action is TransactionAction.DROP
                 )
                 return (
-                    -projected_value(snapshot, candidate, team, workspace),
+                    -_projected_value_for_ordering(snapshot, candidate, team, workspace)[1],
                     tuple((ownership[pid], pid) for pid in dropped),
                     tuple(
                         (entry.player_id, entry.lineup_slot_id)
@@ -620,7 +633,7 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
         if choices:
             scored = []
             for (candidate, after), dropped in choices:
-                value = _owned_projected_value(
+                value, exact_value = _owned_projected_value(
                     snapshot,
                     _compact_ordinary_ids(candidate, team_id),
                     state.scoring_week,
@@ -628,19 +641,20 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
                 )
                 evaluations += 1
                 key = (
-                    -value,
+                    -exact_value,
                     ownership[dropped] if dropped is not None else -1,
                     dropped if dropped is not None else -1,
                 )
-                scored.append((key, candidate, after, value))
-            key, candidate, after, value = min(scored, key=lambda item: item[0])
+                scored.append((key, candidate, after, value, exact_value))
+            key, candidate, after, value, exact_value = min(scored, key=lambda item: item[0])
             plan = _Plan(
                 candidate.to_reference(),
                 pid,
                 before.vacancy_count,
                 len(after.vacant_slots),
                 value,
-                key,
+                exact_value,
+                (-value, *key[1:]),
             )
             diagnostic = _PlanDiagnostics(
                 len(available),

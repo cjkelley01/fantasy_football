@@ -753,7 +753,7 @@ def test_strict_ir_missing_or_unresolved_evidence_matches_reference(
     assert str(indexed.value) == str(reference.value)
 
 
-def test_integrated_batch_workers_checkpoints_and_changed_policy_rejection(tmp_path):
+def test_integrated_batch_workers_checkpoints_and_changed_policy_rejection(tmp_path, monkeypatch):
     from fantasy_football.monte_carlo_execution import (
         ExecutionProfileName,
         SimulationExecutionProfile,
@@ -823,6 +823,26 @@ def test_integrated_batch_workers_checkpoints_and_changed_policy_rejection(tmp_p
             snapshot, incompatible, model, profile, checkpoint_store=store, resume=True
         )
     assert store.path.read_bytes() == before
+
+    from fantasy_football import monte_carlo
+
+    previous_semantics = tuple(
+        item for item in monte_carlo.SIMULATION_SEMANTICS
+        if item[0] != "finite_score_objective"
+    )
+    with monkeypatch.context() as legacy:
+        legacy.setattr(monte_carlo, "SIMULATION_SEMANTICS", previous_semantics)
+        previous_store = _store(tmp_path / "previous")
+        execute_monte_carlo_profile(
+            snapshot, config, model, profile, checkpoint_store=previous_store,
+            cancellation_requested=lambda: True,
+        )
+    previous_bytes = previous_store.path.read_bytes()
+    with pytest.raises(ValueError, match="simulation_config_sha256 does not match"):
+        execute_monte_carlo_profile(
+            snapshot, config, model, profile, checkpoint_store=previous_store, resume=True,
+        )
+    assert previous_store.path.read_bytes() == previous_bytes
 
 
 def test_fallback_ranking_requires_explicit_policy_and_preserves_source_precedence():

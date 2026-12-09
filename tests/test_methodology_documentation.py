@@ -404,11 +404,9 @@ def test_wr023_documented_counterexample_retains_distinct_arithmetic_truth() -> 
     with localcontext() as context:
         context.prec = 28
         observed = optimize_starting_lineup(snapshot, 1, 15)
-    # This intentionally checks the documented current defect, not its approval.
     # Fraction is independent of ambient Decimal additions and display rounding.
-    assert tuple(item.player_id for item in observed.assignments) == (1, 2)
+    assert tuple(item.player_id for item in observed.assignments) == (1, 3)
     assert Fraction.from_float(1e30) + 2 > Fraction.from_float(1e30) + 1
-    assert "selects **(1,2)**" in _guide()
     assert "favors **(1,3)**" in _guide()
 
 
@@ -422,15 +420,14 @@ def _validate_mechanics(text: str) -> None:
         "maximize vacancies filled; maximize opposing projected improvement; minimize the target's best residual attainable lineup; then stable vacancy/player identity",
         "marginal opportunities, not persistent acquisitions",
         "reverse frozen opening priority",
-        "Exact Finite-Score Objective Ordering remains unresolved",
+        "Exact finite-score ordering",
         "Incomplete-Valuation Transaction Selection",
-        "selects **(1,2)**",
         "favors **(1,3)**",
         "Production records `unresolved_valuation`",
         "`determination_complete=False`",
         "complete alternatives cannot certify a maximum",
         "no aggregate multiweek regular-period reconciliation or equivalent universal preflight rejection",
-        "remaining correctness defects",
+        "retains its independent review obligation",
         "METHODOLOGY.md#independent-correctness-and-remaining-obligations",
         "VALIDATION.md#exactness-and-unresolved-mechanics",
     ):

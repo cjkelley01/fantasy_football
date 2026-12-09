@@ -23,6 +23,7 @@ from fantasy_football.evolving_state import (
     validate_evolving_state,
     validate_player_drop_permission,
 )
+from fantasy_football.exact_scores import score_units
 from fantasy_football.monte_carlo import MonteCarloConfig, run_monte_carlo_batch
 from fantasy_football.monte_carlo_parallel import (
     ParallelExecutionConfiguration,
@@ -30,7 +31,7 @@ from fantasy_football.monte_carlo_parallel import (
 )
 from fantasy_football.monte_carlo_precision import PrecisionConfiguration
 from fantasy_football.player_outcomes import PlayerOutcomeModel
-from fantasy_football.roster_value import value_roster
+from fantasy_football.roster_value import value_roster_for_ordering
 from fantasy_football.scenario_evaluator import (
     CompletedManualScenario,
     ExplicitRosterChange,
@@ -65,7 +66,7 @@ from fantasy_football.trade_evaluation import (
     completed_state_fingerprint,
     reuse_search_snapshot,
 )
-from fantasy_football.trade_screening import TradeScreeningConfiguration
+from fantasy_football.trade_screening import VALUATION_POLICY_ID, TradeScreeningConfiguration
 from fantasy_football.weekly_transactions import WaiverBoundaryPolicy
 
 
@@ -360,6 +361,8 @@ def _validate_configuration(
         "screening": None if configuration.screening is None else asdict(configuration.screening),
         "maximum_completed_paths": configuration.maximum_completed_paths,
     }
+    if configuration.screening is not None and configuration.screening.enabled:
+        normalized["screening_valuation_policy_id"] = VALUATION_POLICY_ID
     return _hash(normalized), baseline
 
 
@@ -776,13 +779,13 @@ def _candidate(
     applied = screening is not None and screening.enabled
     passed = True
     if applied:
-        baseline_value = value_roster(snapshot, baseline, actions[0].team_id)
-        completed_value = value_roster(snapshot, completed.state, actions[0].team_id)
+        baseline_value, baseline_exact = value_roster_for_ordering(snapshot, baseline, actions[0].team_id)
+        completed_value, completed_exact = value_roster_for_ordering(snapshot, completed.state, actions[0].team_id)
         if not baseline_value.is_complete or not completed_value.is_complete:
             _fail("combined-action requester screening requires complete V(R)")
         threshold = screening.minimum_requester_delta
         if threshold is not None:
-            passed = completed_value.total_value - baseline_value.total_value >= threshold
+            passed = completed_exact - baseline_exact >= score_units(threshold)
     assumptions = set(completed.assumptions)
     caveats = {"no_espn_transaction_submitted"}
     if conditional:

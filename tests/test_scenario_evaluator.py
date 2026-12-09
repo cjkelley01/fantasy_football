@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import shutil
 from dataclasses import replace
 from datetime import datetime, timezone
 from decimal import Inexact, Rounded, getcontext, localcontext
-import hashlib
-import json
 from pathlib import Path
-import shutil
 from uuid import uuid4
 
 import pytest
@@ -22,14 +22,21 @@ from fantasy_football.canonical.model import (
     SlotKind,
 )
 from fantasy_football.canonical.validation import CanonicalValidationError
+from fantasy_football.espn_adapter import (
+    AdapterResult,
+    CapturedResponse,
+    translate_bundle,
+)
 from fantasy_football.evolving_state import (
     IRPolicy,
     add_player,
     drop_player,
     initialize_evolving_state,
 )
-from fantasy_football.lineup_optimizer import LineupOptimizationError, prepare_lineup_optimization
-from fantasy_football.espn_adapter import AdapterResult, CapturedResponse, translate_bundle
+from fantasy_football.lineup_optimizer import (
+    LineupOptimizationError,
+    prepare_lineup_optimization,
+)
 from fantasy_football.monte_carlo import MonteCarloConfig
 from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
 from fantasy_football.monte_carlo_precision import PrecisionConfiguration
@@ -40,18 +47,18 @@ from fantasy_football.scenario_evaluator import (
     ScenarioEvaluationError,
     complete_manual_scenario,
     evaluate_manual_scenario,
+    main,
     manual_scenario_comparison_to_json,
     manual_scenario_from_json,
-    main,
 )
 from fantasy_football.snapshot_store import SnapshotStore
 from fantasy_football.weekly_transactions import (
     WaiverBoundaryPolicy,
     WeeklyTransactionPolicy,
 )
+from tests.adapter_fixtures import source_bundle
 from tests.test_monte_carlo import PrescribedModel
 from tests.test_season_simulator import _snapshot
-from tests.adapter_fixtures import source_bundle
 
 
 def test_prepared_lineup_explanations_preserve_flex_ties_weeks_and_candidate_effects(
@@ -129,23 +136,14 @@ def test_prepared_lineup_explanations_preserve_flex_ties_weeks_and_candidate_eff
     with localcontext() as context:
         context.prec = 1
         context.clear_flags()
-        rounded = scenario_evaluator._lineup_explanations(snapshot, baseline, qb)
-        reference_flags = dict(context.flags)
-        context.clear_flags()
-        assert explain(snapshot, baseline, qb) == rounded
-        assert dict(context.flags) == reference_flags
-        context.clear_flags()
+        context.traps[Inexact] = True
+        context.flags[Rounded] = True
+        original_flags = dict(context.flags)
+        assert scenario_evaluator._lineup_explanations(snapshot, baseline, qb) == reference[0]
         solve_count = len(assignments)
-        assert explain(snapshot, baseline, qb) == rounded
+        assert explain(snapshot, baseline, qb) == reference[0]
         assert len(assignments) == solve_count
-        assert dict(context.flags) == reference_flags
-        for run in (scenario_evaluator._lineup_explanations, explain):
-            context.clear_flags()
-            context.flags[Rounded] = True
-            context.traps[Inexact] = True
-            with pytest.raises(Inexact):
-                run(snapshot, baseline, qb)
-            assert context.flags[Inexact] and context.flags[Rounded]
+        assert dict(context.flags) == original_flags
 
     different = replace(snapshot, league_name="Changed snapshot")
     with pytest.raises(ScenarioEvaluationError, match="different snapshot"):

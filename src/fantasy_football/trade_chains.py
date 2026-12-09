@@ -21,7 +21,7 @@ from fantasy_football.evolving_state import (
     state_to_json,
     validate_evolving_state,
 )
-from fantasy_football.roster_value import value_roster
+from fantasy_football.roster_value import value_roster_for_ordering
 from fantasy_football.scenario_evaluator import (
     CompletedManualScenario,
     ExplicitRosterChange,
@@ -377,19 +377,19 @@ def _completion(
             continue
         try:
             candidate_state = _state_with_roster(baseline, snapshot, roster, released_player_ids=dropped | explicit_releases, completion_pool=True)
-            values = tuple(value_roster(snapshot, candidate_state, team) for team in overfull)
+            values = tuple(value_roster_for_ordering(snapshot, candidate_state, team) for team in overfull)
         except ValueError:
             continue
-        if any(not value.is_complete for value in values):
+        if any(not value.is_complete for value, _ in values):
             continue
-        key = (tuple(value.total_value for value in values), tuple(tuple(-player for player in group) for group in selections))
+        key = (tuple(exact for _, exact in values), tuple(tuple(-player for player in group) for group in selections))
         if best is None or key > best[0]:
             best = (key, candidate_owners, dropped, roster, values)
     if best is None:
         _fail("no complete legal capacity-drop result exists")
     _, ownership, dropped, roster, drop_values = best
     forced = tuple(
-        ScenarioRosterAction("automatic_capacity_drop", team, player, None, None, next(value.total_value for value in drop_values if value.team_id == team))
+        ScenarioRosterAction("automatic_capacity_drop", team, player, None, None, next(value.total_value for value, _ in drop_values if value.team_id == team))
         for team in overfull for player in sorted(dropped) if pre_drop_owners.get(player) == team
     )
 
@@ -431,12 +431,12 @@ def _completion(
                     continue
                 try:
                     proposed_state = _state_with_roster(baseline, snapshot, proposed_roster, released_player_ids=dropped | explicit_releases, completion_pool=True)
-                    value = value_roster(snapshot, proposed_state, team_id)
+                    value, exact = value_roster_for_ordering(snapshot, proposed_state, team_id)
                 except ValueError:
                     continue
                 if not value.is_complete:
                     continue
-                key = (value.total_value, -player_id)
+                key = (exact, -player_id)
                 if choice is None or key > choice[0]:
                     choice = (key, player_id, proposed_roster, value.total_value)
             if choice is None:

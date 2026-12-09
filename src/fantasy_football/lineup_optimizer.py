@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 from collections import Counter, OrderedDict
 from dataclasses import dataclass
-from decimal import Decimal, getcontext
 from enum import StrEnum
 
 from fantasy_football.canonical.model import (
@@ -18,9 +17,11 @@ from fantasy_football.canonical.validation import (
     supports_immutable_snapshot_reuse,
     validate_snapshot,
 )
-
-
-from fantasy_football.observed_overflow import retains_observed_roster, scoring_overflow_teams
+from fantasy_football.exact_scores import score_units
+from fantasy_football.observed_overflow import (
+    retains_observed_roster,
+    scoring_overflow_teams,
+)
 
 
 class LineupOptimizationError(ValueError):
@@ -226,22 +227,10 @@ def prepare_lineup_optimization(
     )
 
 
-def _decimal_context_key(context):
-    return (
-        context.prec,
-        context.rounding,
-        context.Emin,
-        context.Emax,
-        context.clamp,
-        tuple(context.traps.items()),
-        tuple(context.flags.items()),
-    )
-
-
 def prepare_projected_lineup_analysis(
     snapshot: LeagueSnapshot, workspace: LineupOptimizationWorkspace
 ):
-    """Prepare bounded, exact team/week solves with fresh-call Decimal effects."""
+    """Prepare bounded, exact team/week solves."""
     _workspace(snapshot, workspace)
     if not supports_immutable_snapshot_reuse(snapshot):
         raise LineupOptimizationError(
@@ -251,7 +240,6 @@ def prepare_projected_lineup_analysis(
     results = OrderedDict()
 
     def solve(team_id: int, week: int, roster: tuple[RosterEntry, ...]) -> OptimizedLineup:
-        context = getcontext()
         key = None
         if (
             type(team_id) is int
@@ -260,23 +248,16 @@ def prepare_projected_lineup_analysis(
         ):
             key = (
                 team_id, week, workspace.team_roster(roster, team_id),
-                _decimal_context_key(context),
             )
             cached = workspace._get(results, key)
             if cached is not None:
-                result, flags = cached
-                context.flags.update(dict(flags))
-                return result
+                return cached
 
-        # This cache models a fresh solve, including its flag and trap effects.
-        workspace.starting_cache.clear()
-        workspace.candidate_cache.clear()
-        workspace.projection_profiles.clear()
         result = optimize_starting_lineup(
             snapshot, team_id, week, roster_entries=roster, workspace=workspace
         )
         if key is not None:
-            workspace._put(results, key, (result, tuple(context.flags.items())))
+            workspace._put(results, key, result)
         return result
 
     return solve
@@ -299,13 +280,13 @@ def _workspace(
 class _Candidate:
     player_id: int
     projection: float
-    exact_projection: Decimal
+    exact_projection: int
     eligible_slot_indices: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class _State:
-    exact_total: Decimal
+    exact_total: int
     assignment: tuple[int | None, ...]
 
     @property
@@ -445,12 +426,12 @@ def _vacancy_reason(
 
 
 def _native_unlimited_assignment(candidates, slot_count):
-    """Exact Decimal DP with integer-encoded lexicographic assignments.
+    """Exact integer DP with integer-encoded lexicographic assignments.
 
     Each slot is a fixed-width digit: ascending player-ID rank, then None.
     Integer order therefore equals the reference tie key, including vacancies.
-    This avoids constructing assignment tuples on every legal DP edge. Decimal
-    additions retain candidate order, rounding, traps and flags unchanged.
+    This avoids constructing assignment tuples on every legal DP edge. Integer
+    additions retain every stored score bit.
     """
     player_ids = tuple(sorted(candidate.player_id for candidate in candidates))
     ranks = {player: rank for rank, player in enumerate(player_ids)}
@@ -458,7 +439,7 @@ def _native_unlimited_assignment(candidates, slot_count):
     width = max(1, empty.bit_length())
     shifts = tuple(width * (slot_count - slot - 1) for slot in range(slot_count))
     initial = sum(empty << shift for shift in shifts)
-    states = {0: (Decimal(0), initial)}
+    states = {0: (0, initial)}
     for candidate in candidates:
         moves = tuple(
             (1 << slot, (ranks[candidate.player_id] - empty) << shifts[slot])
@@ -515,7 +496,7 @@ def _reference_assignment(
 ):
     """Readable general oracle, also used for genuinely limited-player cases."""
     empty_assignment = (None,) * len(slots)
-    states = {(0, 0): _State(Decimal(0), empty_assignment)}
+    states = {(0, 0): _State(0, empty_assignment)}
     bench_predecessors = {
         index: 1 << (index - 1)
         for index in range(max(1, starter_count or 0), len(slots))
@@ -545,7 +526,7 @@ def _reference_assignment(
                     + (
                         candidate.exact_projection
                         if starter_count is None or slot_index < starter_count
-                        else Decimal(0)
+                        else 0
                     ),
                     tuple(assignment),
                 )
@@ -577,7 +558,7 @@ def optimize_roster_slots(
         _Candidate(
             player_id,
             starter_projections.get(player_id, 0.0),
-            Decimal.from_float(float(starter_projections.get(player_id, 0.0))),
+            score_units(float(starter_projections.get(player_id, 0.0))),
             tuple(
                 index
                 for index, (slot_id, _) in enumerate(slots)
@@ -646,7 +627,7 @@ def optimize_candidate_lineup(
             candidates.append(_Candidate(
                 player_id,
                 record.effective_projection,
-                Decimal.from_float(record.effective_projection),
+                score_units(record.effective_projection),
                 eligible_indices,
             ))
 
@@ -679,9 +660,7 @@ def optimize_candidate_lineup(
 
     # Identical ordered player/projection/eligibility vectors have identical
     # week-free CandidateLineup results. The higher-level team/week artifact
-    # is still constructed separately. Preserve Decimal context/trap/flag
-    # effects as well, rather than assuming a different arithmetic policy.
-    context = getcontext()
+    # is still constructed separately.
     profile_key = (
         canonical_player_ids,
         tuple(
@@ -691,14 +670,11 @@ def optimize_candidate_lineup(
         tuple(sorted(limited_player_ids)),
         maximum_limited_players,
         use_exact_limited_dominance,
-        _decimal_context_key(context),
     )
     profile = prepared._get(prepared.projection_profiles, profile_key)
     if profile is not None:
-        result, flags = profile
-        context.flags.update(dict(flags))
-        prepared._put(prepared.candidate_cache, key, result)
-        return result
+        prepared._put(prepared.candidate_cache, key, profile)
+        return profile
 
     if maximum_limited_players is not None and maximum_limited_players < 0:
         raise LineupOptimizationError("maximum_limited_players cannot be negative")
@@ -726,7 +702,7 @@ def optimize_candidate_lineup(
     prepared._put(
         prepared.projection_profiles,
         profile_key,
-        (result, tuple(context.flags.items())),
+        result,
     )
     return result
 
