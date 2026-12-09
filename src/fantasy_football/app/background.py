@@ -41,6 +41,7 @@ from fantasy_football.app.contracts import (
 from fantasy_football.app.service import ApplicationService, ApplicationServiceError, _sha256
 from fantasy_football.monte_carlo import MonteCarloCancelled
 from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
+from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
 from fantasy_football.postseason import PostseasonCapabilityError
 
 _ACTIVE = ("queued", "running", "cancel_requested")
@@ -844,10 +845,31 @@ class BackgroundRunCoordinator:
                     ),
                 )
             elif run_type == "baseline":
-                result = (
-                    self.service.run_baseline(request, stop_requested=event.is_set)
-                    if automatic else self.service.run_baseline(request)
+                workers = min(
+                    2,
+                    self.policy.maximum_engine_workers_per_run,
+                    self.policy.maximum_total_engine_workers // self.policy.maximum_active_runs,
                 )
+                paths_per_task = 10
+                precision = request.precision
+                largest_checkpoint_batch = max(
+                    precision.minimum_paths,
+                    min(precision.evaluation_interval_paths,
+                        precision.maximum_paths - precision.minimum_paths),
+                )
+                cancellation = {"stop_requested": event.is_set} if automatic else {}
+                if largest_checkpoint_batch <= paths_per_task:
+                    workers = min(workers, 1)
+                if workers:
+                    result = self.service.run_baseline(
+                        request,
+                        parallel_execution=ParallelExecutionConfiguration(
+                            workers, paths_per_task, max_in_flight_tasks=workers
+                        ),
+                        **cancellation,
+                    )
+                else:
+                    result = self.service.run_baseline(request, **cancellation)
             else:
                 result = self.service.run_manual_scenario(request)
             if event.is_set() or self.store.get(run_id).status == "cancel_requested":

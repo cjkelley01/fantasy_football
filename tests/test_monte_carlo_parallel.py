@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from pathlib import Path
+import time
 
 import pytest
 
-from fantasy_football.monte_carlo import MonteCarloError, run_monte_carlo_batch
+from fantasy_football.monte_carlo import MonteCarloCancelled, MonteCarloError, run_monte_carlo_batch
 from fantasy_football.monte_carlo_parallel import (
     ParallelMonteCarloExecutor,
     ParallelExecutionConfiguration,
@@ -30,6 +32,30 @@ def test_parallel_batch_is_exactly_equal_to_sequential_reference() -> None:
     expected = run_monte_carlo_batch(snapshot, config, model)
     actual = run_monte_carlo_batch_parallel(snapshot, config, model, _execution()).batch
     assert actual == expected
+
+
+@dataclass(frozen=True)
+class MarkedPathModel(PrescribedModel):
+    directory: Path
+
+    def generate_scenario(self, snapshot, *, master_seed, path_index):
+        (self.directory / str(path_index)).touch()
+        time.sleep(0.4)
+        return super().generate_scenario(snapshot, master_seed=master_seed, path_index=path_index)
+
+
+def test_parallel_stop_cancels_in_flight_chunks_before_all_paths_start(tmp_path):
+    snapshot = _snapshot()
+    config = _config(0, 20)
+    model = MarkedPathModel(tmp_path)
+    with pytest.raises(MonteCarloCancelled):
+        run_monte_carlo_to_precision(
+            snapshot, config, model, PrecisionConfiguration(0.95, 0.005, 20, 20, 1),
+            parallel_execution=_execution(2, 10),
+            stop_requested=lambda: any(tmp_path.iterdir()),
+        )
+    started = tuple(tmp_path.iterdir())
+    assert 0 < len(started) < 10
 
 
 @pytest.mark.parametrize("workers,paths_per_task", ((1, 3), (2, 1), (3, 2)))
@@ -97,7 +123,8 @@ def test_parallel_incomplete_capability_matches_sequential_fail_closed_behavior(
         )
 
 
-def test_parallel_precision_checkpoints_match_sequential() -> None:
+@pytest.mark.parametrize("workers", [1, 2])
+def test_parallel_precision_checkpoints_match_sequential(workers) -> None:
     snapshot = _snapshot()
     simulation = _config(0, 4)
     precision = PrecisionConfiguration(0.95, 0.01, 2, 4, 1)
@@ -109,7 +136,8 @@ def test_parallel_precision_checkpoints_match_sequential() -> None:
         simulation,
         PrescribedModel(),
         precision,
-        parallel_execution=_execution(2, 1),
+        parallel_execution=_execution(workers, 1),
+        isolate_single_worker=True,
     )
     assert parallel == sequential
 

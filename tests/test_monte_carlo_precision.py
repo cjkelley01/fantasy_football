@@ -6,9 +6,12 @@ import pytest
 
 from fantasy_football.monte_carlo import (
     MonteCarloCancelled,
+    baseline_configuration_fingerprint_scope,
     combine_monte_carlo_batches,
     run_monte_carlo_batch,
+    simulation_configuration_fingerprint,
 )
+from fantasy_football.player_outcomes import ProvisionalNormalModel
 from fantasy_football.monte_carlo_precision import (
     PrecisionConfiguration,
     PrecisionError,
@@ -32,6 +35,35 @@ def _precision(**changes) -> PrecisionConfiguration:
         evaluation_interval=1,
     )
     return replace(base, **changes)
+
+
+def test_baseline_fingerprint_reuse_is_limited_to_one_immutable_execution(monkeypatch):
+    import fantasy_football.monte_carlo as engine
+
+    snapshot = _snapshot()
+    config = _config(0, 4)
+    model = ProvisionalNormalModel(3.0, 0.35)
+    expected = run_monte_carlo_to_precision(snapshot, config, model, _precision())
+    changed = replace(config, require_complete=not config.require_complete)
+    changed_digest = simulation_configuration_fingerprint(snapshot, changed, model)
+    original = engine._compute_simulation_configuration_fingerprint
+    calls = []
+
+    def count(*args):
+        calls.append(args)
+        return original(*args)
+
+    monkeypatch.setattr(engine, "_compute_simulation_configuration_fingerprint", count)
+    with baseline_configuration_fingerprint_scope(snapshot, config, model):
+        actual = run_monte_carlo_to_precision(snapshot, config, model, _precision())
+        assert actual == expected
+        assert len(calls) == 1
+        assert simulation_configuration_fingerprint(snapshot, changed, model) == changed_digest
+        assert changed_digest != actual.batch.simulation_config_sha256
+        simulation_configuration_fingerprint(snapshot, config, replace(model))
+        assert len(calls) == 3
+    assert simulation_configuration_fingerprint(snapshot, config, model) == actual.batch.simulation_config_sha256
+    assert len(calls) == 4
 
 
 def test_wilson_known_toy_probability_and_boundary_events() -> None:

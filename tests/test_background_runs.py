@@ -218,7 +218,7 @@ def test_rejected_automatic_replacement_preserves_manual_jobs(background, monkey
     release = Event()
     started = Event()
 
-    def wait_for_cancel_or_release(_request, *, stop_requested=None):
+    def wait_for_cancel_or_release(_request, *, stop_requested=None, parallel_execution=None):
         started.set()
         deadline = time.monotonic() + 8
         while not release.wait(.005):
@@ -290,9 +290,9 @@ def test_snapshot_baseline_status_is_scoped_and_prefers_active_work(background, 
     release = Event()
     original = service.run_baseline
 
-    def blocked(request):
+    def blocked(request, **kwargs):
         assert release.wait(5)
-        return original(request)
+        return original(request, **kwargs)
 
     monkeypatch.setattr(service, "run_baseline", blocked)
     with TestClient(create_app(service, background_coordinator=coordinator)) as client:
@@ -319,10 +319,10 @@ def test_ensure_baseline_reuses_active_and_qualified_completed_runs(background, 
     release = Event()
     original = service.run_baseline
 
-    def blocked(request):
+    def blocked(request, **kwargs):
         if not release.wait(timeout=10):
             raise AssertionError("Test did not release the baseline worker")
-        return original(request)
+        return original(request, **kwargs)
 
     monkeypatch.setattr(service, "run_baseline", blocked)
     try:
@@ -377,7 +377,7 @@ def test_superseded_automatic_run_stops_and_retains_no_result(background, monkey
         outcome_model=_model(),
     )
 
-    def run(_request, *, stop_requested):
+    def run(_request, *, stop_requested, parallel_execution=None):
         started.set()
         deadline = time.monotonic() + 5
         while not stop_requested() and time.monotonic() < deadline:
@@ -482,6 +482,45 @@ def test_shared_forecast_uses_retained_compatible_run_and_rejects_expiry(backgro
                 (_now() - timedelta(seconds=1)).isoformat(), baseline.run_id,
             ))
         assert client.get(path, params=query).json() is None
+
+
+@pytest.mark.parametrize(("active_runs", "expected_workers"), [(1, 2), (2, 1), (3, None)])
+def test_background_baseline_respects_shared_worker_budget(
+    tmp_path, monkeypatch, active_runs, expected_workers
+) -> None:
+    snapshot = _scenario_snapshot()
+    service = ApplicationService(ApplicationDependencies(FixtureStore(snapshot)))
+    store = BackgroundRunStore(tmp_path / "worker-budget.sqlite3")
+    coordinator = BackgroundRunCoordinator(
+        service, store, BackgroundRunPolicy(maximum_active_runs=active_runs)
+    )
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot),
+        simulation=_simulation(paths=20),
+        precision=_precision(paths=20).model_copy(update={"minimum_paths": 20}),
+        outcome_model=_model().model_copy(update={
+            "base_stddev_points": 0.01, "projection_scale": 0.0,
+        }),
+    )
+    direct = service.run_baseline(request).model_dump(mode="json")
+    actual_workers = []
+    original = service.run_baseline
+
+    def observe(request, *, parallel_execution=None):
+        actual_workers.append(parallel_execution.worker_count if parallel_execution else None)
+        return original(request, parallel_execution=parallel_execution)
+
+    monkeypatch.setattr(service, "run_baseline", observe)
+    try:
+        submission = coordinator.submit("baseline", request)
+        assert _wait(store, submission.run_id, timeout=30).status == "completed"
+        assert actual_workers == [expected_workers]
+        actual = store.result(submission.run_id).result
+        for result in (actual, direct):
+            result["provenance"].pop("application_run")
+        assert actual == direct
+    finally:
+        coordinator.close()
 
 
 @pytest.mark.parametrize("evaluation_mode", ["fixed", "progressive"])
@@ -612,10 +651,10 @@ def test_queued_cancellation_is_idempotent_and_never_executes(background, monkey
     entered, release = Event(), Event()
     original = service.run_baseline
 
-    def blocked(request):
+    def blocked(request, **kwargs):
         entered.set()
         release.wait(5)
-        return original(request)
+        return original(request, **kwargs)
 
     monkeypatch.setattr(service, "run_baseline", blocked)
     request = BaselineAnalysisRequest(
@@ -638,10 +677,10 @@ def test_running_cancellation_cannot_be_overwritten_by_completion(background, mo
     entered, release = Event(), Event()
     original = service.run_baseline
 
-    def blocked(request):
+    def blocked(request, **kwargs):
         entered.set()
         release.wait(5)
-        return original(request)
+        return original(request, **kwargs)
 
     monkeypatch.setattr(service, "run_baseline", blocked)
     request = BaselineAnalysisRequest(
@@ -664,10 +703,10 @@ def test_close_is_bounded_and_retains_lease_until_blocked_worker_finishes(
     entered, release = Event(), Event()
     original = service.run_baseline
 
-    def blocked(request):
+    def blocked(request, **kwargs):
         entered.set()
         release.wait(5)
-        return original(request)
+        return original(request, **kwargs)
 
     monkeypatch.setattr(service, "run_baseline", blocked)
     request = BaselineAnalysisRequest(
@@ -842,10 +881,10 @@ def test_pending_queue_is_bounded(background, monkeypatch) -> None:
     entered, release = Event(), Event()
     original = service.run_baseline
 
-    def blocked(request):
+    def blocked(request, **kwargs):
         entered.set()
         release.wait(5)
-        return original(request)
+        return original(request, **kwargs)
 
     monkeypatch.setattr(service, "run_baseline", blocked)
     request = BaselineAnalysisRequest(
@@ -866,7 +905,7 @@ def test_pending_queue_is_bounded(background, monkeypatch) -> None:
 def test_unexpected_worker_failure_becomes_safe_terminal_record(background, monkeypatch) -> None:
     snapshot, service, store, coordinator = background
     monkeypatch.setattr(
-        service, "run_baseline", lambda _request: (_ for _ in ()).throw(RuntimeError("secret path"))
+        service, "run_baseline", lambda _request, **_kwargs: (_ for _ in ()).throw(RuntimeError("secret path"))
     )
     request = BaselineAnalysisRequest(
         snapshot=_selector(snapshot), simulation=_simulation(), precision=_precision(),
@@ -888,7 +927,7 @@ def test_known_postseason_capability_failure_preserves_safe_semantic_code(
     monkeypatch.setattr(
         service,
         "run_baseline",
-        lambda _request: (_ for _ in ()).throw(
+        lambda _request, **_kwargs: (_ for _ in ()).throw(
             PostseasonCapabilityError(
                 "consolation_first_round_period_unconfigured",
                 "Consolation simulation requires an approved first-round matchup period mapping.",

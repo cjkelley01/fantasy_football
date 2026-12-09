@@ -71,7 +71,11 @@ from fantasy_football.evolving_state import (
     initialize_evolving_state,
 )
 from fantasy_football.live_scoring import BoundaryMethod, has_safe_v1_boundary
-from fantasy_football.monte_carlo import MonteCarloConfig
+from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
+from fantasy_football.monte_carlo import (
+    MonteCarloConfig,
+    baseline_configuration_fingerprint_scope,
+)
 from fantasy_football.monte_carlo_precision import (
     MonteCarloPrecisionResult,
     PrecisionConfiguration,
@@ -733,17 +737,23 @@ class ApplicationService:
         )
 
     def run_baseline(
-        self, request: BaselineAnalysisRequest, *, stop_requested: Callable[[], bool] | None = None,
+        self, request: BaselineAnalysisRequest, *,
+        parallel_execution: ParallelExecutionConfiguration | None = None,
+        stop_requested: Callable[[], bool] | None = None,
     ) -> BaselineAnalysisResult:
         loaded = self._load(request.snapshot)
         self.validate_baseline_scoring_boundary(request, loaded.snapshot)
         simulation = self._simulation(request.simulation, loaded=loaded)
         precision = self._precision(request.precision)
         self._validate_precision_paths(simulation, precision)
-        result = run_monte_carlo_to_precision(
-            loaded.snapshot, simulation, self._model(request.outcome_model), precision,
-            stop_requested=stop_requested,
-        )
+        model = self._model(request.outcome_model)
+        with baseline_configuration_fingerprint_scope(loaded.snapshot, simulation, model):
+            result = run_monte_carlo_to_precision(
+                loaded.snapshot, simulation, model, precision,
+                parallel_execution=parallel_execution,
+                stop_requested=stop_requested,
+                isolate_single_worker=parallel_execution is not None,
+            )
         return BaselineAnalysisResult(
             provenance=self._provenance(
                 loaded, result.batch, request,

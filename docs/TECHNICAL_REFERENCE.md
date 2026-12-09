@@ -626,6 +626,24 @@ These are injected **application policy defaults**, verified against `Synchronou
 
 Action search must explicitly supply finite `wall_clock_seconds` and `evaluation_state_limit` in either transport; omitted values reject rather than acquire an implicit budget. Synchronous resource checks run **before snapshot load** and engine execution; background admission loads/validates the selected snapshot **before type-specific resource checks**. Background baseline/manual admission validates simulation/precision path agreement and their independent ceilings; search's per-state ceiling is a different policy. The synchronous candidate ceiling applies only when candidate_limit is supplied; it is not automatic pruning. Background action admission checks both worker_count <= maximum_engine_workers_per_run and worker_count * maximum_active_runs <= maximum_total_engine_workers, even if fewer runs happen to be active at that instant.
 
+Background baseline execution uses the existing spawn executor. The worker
+count is capped by the per-run ceiling and the integer global worker budget
+divided by configured active runs. A batch plan above ten paths can use two
+workers. A one-worker allowance or smaller batch plan uses one child running
+paths sequentially. With no child allowance, and for synchronous baselines,
+paths run in-process. Dispatch bounds outstanding tasks by the number of
+workers. The parent reconciles ordered path evidence and owns precision
+decisions, lease, cancellation and result publication. The worker lifecycle
+option does not enter analytical or checkpoint identities.
+
+During one application baseline execution, the parent may reuse the validated
+simulation configuration digest for path slices of the same immutable
+snapshot, model and configuration. It compares every configuration field
+except path start and count by identity. Other inputs use the ordinary
+validation and hashing path. The digest inputs and the seed-bearing run
+identity check stay the same. The scope exits with the baseline computation
+and is not passed to spawned workers or checkpoint recovery.
+
 After validation, background submission checks closing/queue capacity under lock before creating durable work. Queued, running and cancel_requested records count toward maximum_active_runs + maximum_pending_runs; a full queue rejects with background_queue_full instead of silently dropping or trimming work. Active scheduling uses a bounded thread executor; nested engine worker admission is separate. [T8 commit boundaries](#commit-and-cancellation-boundaries) retain submission compensation and cancellation races, rather than promising that every application executor shares this guarantee.
 
 `response_candidate_limit` (1–500, default 100) bounds serialized action-search summary rows and sets response_truncated; it does **not** cap the candidate universe or evaluation. Background observation copies all generated retained candidates independently of that display limit. Generation/state/path/time bounds can leave analytical coverage, precision or ranking incomplete and must disclose actual exposure. Search deadlines are cooperative at safe boundaries; an active exact batch can overrun and reports wall_clock_overrun_seconds while retaining completed work. These application budgets are not CPU/RSS isolation, a physical-memory ceiling or a throughput/precision guarantee. [Process workers and resource policies](#process-workers-and-resource-policies) owns numerical execution; [Preflight, bounded execution and trusted indexing](#preflight-bounded-execution-and-trusted-indexing) owns effective search limits.
@@ -1101,9 +1119,15 @@ The initial request uses the existing projected-season policies and
 provisional Normal inputs (base dispersion 4.0, scale 0.2, seed 20261030).
 It checks precision first at 100 paths, then every 50, with a 1,000-path cap
 and the 95% family confidence, 0.005 half-width target. The bound may result
-in unmet precision. Sequential automatic work checks for cancellation between
-paths and before publishing a completed result. A cancelled partial batch
-publishes no result. Opt-in scheduling is process-local and offers no restart
+in unmet precision. Automatic baseline work, including the serial fallback,
+checks for cancellation between paths and before publishing a completed result.
+For parallel execution the parent polls the cancellation request while waiting
+for workers, signals the pool and stops dispatching. Children finish their
+current paths before exiting. The coordinator waits for pool shutdown before
+reporting terminal cancellation. A cancelled partial batch publishes no result.
+Manual baselines retain their existing result-discard boundary and can remain
+active during bounded shutdown. Pending application teardown retains the live
+server process and run-store lease. Opt-in scheduling is process-local and offers no restart
 replay, periodic polling, or cross-publication equivalence.
 
 ### Shared saved forecast

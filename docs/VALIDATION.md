@@ -261,6 +261,167 @@ Finalist validation must compare recall against broad/full evaluation, retaining
 
 Operational evidence must identify revision/working tree, environment, workload dimensions, policies, paths/workers, sample method, repeated-run counts, commands/results, exclusions and independent disposition. [CONTRIBUTING](../CONTRIBUTING.md#tier-4-release-verification) owns procedures and [integration selection](../CONTRIBUTING.md#tier-5-explicitly-authorized-integration); [application contracts](TECHNICAL_REFERENCE.md#http-api-dtos-and-evolution) owns runtime/API/storage behavior. This chapter states acceptance and evidence limits, not new developer commands, runtime defaults or integration authorization.
 
+### Background baseline Windows probe
+
+A disposable Windows HTTP server used a copied saved CGL snapshot, with ESPN
+refresh disabled, to compare fixed 25-path baselines under one- and two-worker
+policies. Retained results matched exactly apart from application-execution
+provenance. A 200-path automatic request reached cancellation in 1.89 seconds
+after the request, with its children exited and no retained result. A separate
+40-path manual run exercised bounded shutdown. Teardown reported pending
+while children and the lease were still live. The process tree exited in
+3.00 seconds and restart preserved the completed result and both cancellation
+records. Both SQLite stores passed integrity checks.
+
+| Observed phase | Server peak RSS | Child-tree peak RSS | Simultaneous tree peak RSS | Health / progress p95 |
+|---|---:|---:|---:|---:|
+| One-worker parity run | 466.2 MiB | 7.8 MiB | 473.9 MiB | 215.82 / 266.08 ms (25 each) |
+| Two-worker session, including cancellation and shutdown trials | 544.8 MiB | 318.4 MiB | 762.7 MiB | 166.16 / 31.75 ms during the parity run (64 each) |
+
+Peaks are sampled RSS maxima and may occur at different times. Health and
+progress use nearest-rank p95 from local HTTP round trips. The one-host,
+single-run result did not meet the health target under either policy. It
+establishes process behavior and numerical parity for this probe only.
+The responsiveness and broader release gates remain open.
+
+#### Responsiveness follow-up
+
+On the same copied snapshot, separate fixed 40-path runs sampled idle and
+loaded requests. Idle health p95 was 2.13 ms or less and retained-run progress
+p95 was 3.32 ms or less (40 samples per phase). The instrumented loaded runs
+measured health/progress p95 at 243.05/230.93 ms with serial execution (29
+samples each) and 176.45/30.37 ms with two workers (94 each).
+
+Slow serial requests coincided with in-process path execution. Slow parallel
+health requests clustered around parent-side run preparation and finalization,
+including snapshot reload, observed-week work, executor startup, and path
+aggregation. The trace showed no health samples above 90 ms between the last
+child spawn and the start of aggregation. A trial removing the health
+handler's threadpool hop still measured loaded health p95 at 183.43 ms serial
+and 178.21 ms parallel, so the trial was removed. The 100 ms gate remains open.
+These are disposable one-host measurements and do not establish a release
+guarantee.
+
+More granular Windows traces on the same 40-path workload measured loaded
+health/progress p95 of 204.49/200.39 ms in serial (28 requests each) and
+167.64/30.03 ms with two workers (96 each). A two-worker repeat with
+configuration fingerprint timing measured 183.03/42.07 ms (96 each).
+Retained-run idle p95 stayed at or below 2.26/3.58 ms (40 each).
+
+Across the two new parallel traces, seven of the 15 health samples at or
+above 90 ms intersected the pre-spawn configuration/identity checks. In the
+fingerprint trace, four configuration digest calculations consumed 1.15 s
+wall time and about 1.14 s of parent thread CPU before the first spawn.
+Three more digest calculations consumed about 0.76 s during aggregation
+and immediately afterward. Three of the seven slow health samples in that
+trace overlapped those final calculations. Worker startup took 1.46 s wall
+time with about 0.03 s of initiating-thread CPU across both spawn calls.
+Neither new trace recorded a health sample at or above 90 ms during spawn
+or the child-only computation phase. Snapshot execution reload spent about
+0.89 s, and preparation consumed about 1.33 s of thread CPU, split between
+automatic roster policy construction and current-week evidence composition.
+Those preparation stages also produced individual outliers. The dominant
+repeated source in these samples was configuration hashing around dispatch
+and aggregation. The evidence supports evaluating reuse within a single
+execution with identical inputs and hashes. The responsiveness gate remains
+open, including the separate serial in-process contention.
+
+The execution-scoped fingerprint experiment was measured with the same
+fixed 40-path Windows probe. CPU is total server-parent process CPU. Wall
+time runs from submission to observed terminal status. Latencies use
+nearest-rank p95 from the indicated number of paired requests.
+
+| Workers and variant | Parent CPU (s) | Wall (s) | Health p95 (ms) | Progress p95 (ms) | Samples per endpoint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Serial before | 8.55 | 8.50 | 209.58 | 273.13 | 30 |
+| Serial after | 8.09 | 8.01 | 174.30 | 255.34 | 26 |
+| Serial after repeat | 8.08 | 8.00 | 217.18 | 212.22 | 26 |
+| Two workers before | 6.00 | 9.65 | 177.28 | 42.87 | 96 |
+| Two workers after | 4.56 | 7.98 | 44.98 | 31.85 | 87 |
+| Two workers after repeat | 4.66 | 8.56 | 48.23 | 60.03 | 96 |
+
+The complete precision results, including ordered paths, precision
+checkpoints, simulation configuration digest and engine run digest, compared
+exactly across variants and worker counts. The HTTP result compared exactly
+after omitting the application execution identity envelope. The two-worker
+measurements fall below 100 ms for both endpoints on this workload. Serial
+fallback still exceeds the gate, with slow requests concentrated during
+in-process path computation. These measurements cover one saved snapshot and
+one Windows host.
+
+A follow-up serial-only trial added a diagnostic 1 ms scheduler yield after
+each completed path on the same Windows workload. The control measured health
+and progress p95 at 196/291 ms (28 samples per endpoint), 8.69 s of parent CPU
+and 8.51 s from submission to observed terminal status. The trial measured
+214/216 ms (30 samples), 8.28 s of parent CPU and 8.14 s to observed completion.
+All 40 paths, the complete precision result and both engine digests matched.
+A yield at the existing path boundary left both endpoints above 100 ms and
+did not reduce health p95. The diagnostic was not adopted. The serial fallback
+still runs CPU-heavy paths in the HTTP process. The active gate continues to
+cover that fallback.
+
+#### Serial process isolation
+
+The remaining blocker is CPU contention between in-process path computation
+and HTTP handling. The smallest process-isolation candidate is to reuse the
+existing spawn executor for one numerical child when a background baseline
+has a budget of one. The child would run the same ordered paths sequentially.
+The parent would retain admission, evidence preparation, progress, path
+reconciliation, precision decisions, checkpoint contracts and durable result
+publication. The child would have no run-store lease or publication authority.
+
+One child must consume the existing one-worker allowance and count against
+the same global budget. Preserve the current in-process fallback where a
+child cannot be admitted and keep that case visible against the latency gate.
+Reuse the automatic run's cooperative cancellation signal, bounded dispatch
+and child-exit barrier. Manual-run shutdown must retain its existing
+semantics, and the parent must keep the lease until the child exits. Startup
+and child failures must follow the existing truthful run-state and recovery
+contracts, including preservation of previously retained results. No implicit
+retry or checkpoint resume is part of this proposal.
+
+The bounded implementation reuses that executor. The 40-path Windows probe
+measured the following, with identical full precision results, ordered paths
+and engine fingerprints across all three modes.
+
+| Execution | Parent CPU (s) | Wall (s) | Health p95 (ms) | Progress p95 (ms) | Samples per endpoint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In-process reference | 8.27 | 8.12 | 217.01 | 324.89 | 28 |
+| One child | 4.59 | 8.64 | 44.87 | 31.36 | 99 |
+| Two children | 4.56 | 8.08 | 45.82 | 31.24 | 90 |
+
+A separate 25-path reference/one-child parity and lifecycle probe observed
+496/606 MiB sampled peak aggregate RSS. Automatic cancellation became
+terminal in 1.67 s with the child already exited. Manual shutdown took 2.84 s,
+reported pending while the child was alive and retained the lease until
+quiescence. Restart preserved the completed result, exposed no cancelled
+result and passed both SQLite integrity checks. Startup-only phase samples
+still included health and progress p95 above 100 ms during parent preparation.
+An explicit budget with no child allowance retains the in-process behavior
+and its documented latency limitation.
+
+One bounded follow-up on the same 40-path, one-child workload measured
+51.33/33.07 ms loaded health/progress p95 (104 requests per endpoint). The
+startup health outlier was 114.02 ms during parent-side preparation of
+automatic roster evidence. The 1.48 s of parent-thread preparation included
+0.66 s preparing automatic roster evidence and 0.81 s binding current-week
+sources, where the parent re-serializes and hashes the captured payloads.
+Worker spawn took 0.68 s wall time and 0.03 s of parent-thread CPU. Another
+health sample reached 112.09 ms during result finalization. These measurements
+support focusing on repeated source serialization rather than worker
+admission or spawn tuning.
+
+Keeping verified source bytes through one execution could eliminate repeated
+encoding if the consumers still bind those exact bytes and their parsed
+payloads to the canonical source digests. The current consumer contract
+verifies parsed payload content and accepts mutable containers. Reusing
+earlier bytes without that binding would weaken verification. This follow-up
+made no execution change. Exact worker parity and the representative
+full-run p95 checks pass on this fixture, as do the recorded lifecycle
+checks. Startup responsiveness and the unisolated no-child-budget case
+remain open. The evidence is ready for integration review while release
+acceptance remains pending.
+
 ### Operational evidence map
 
 | Area / accepted requirement | Current authority and implementation/test evidence | Established scope / outstanding acceptance |
