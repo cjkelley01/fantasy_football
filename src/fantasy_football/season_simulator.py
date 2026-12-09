@@ -1299,6 +1299,22 @@ def simulate_deterministic_season(
         )
         if native is None:
             validate_evolving_state(evolving, snapshot)
+        valuation_decision = next((
+            item for item in (() if transaction_result is None else transaction_result.decisions)
+            if item.outcome is DecisionOutcome.UNRESOLVED_VALUATION
+        ), None)
+        if valuation_decision is not None:
+            return _incomplete_result(
+                scenario=scenario,
+                snapshot=snapshot,
+                reason=f"week_{scoring_week}_transaction_valuation_unresolved_for_team_{valuation_decision.team_id}",
+                initial_standings=initial_standings,
+                standings=standings,
+                weeks=weeks,
+                evolving_state=evolving,
+                postseason_state=postseason,
+                configuration_provenance=configuration_provenance,
+            )
         unresolved_teams = {
             item.team_id
             for item in (

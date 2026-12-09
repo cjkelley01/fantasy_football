@@ -77,6 +77,7 @@ class DecisionOutcome(StrEnum):
     NO_SUITABLE_CANDIDATE = "no_suitable_candidate"
     NO_LEGAL_PLAN = "no_legal_plan"
     UNRESOLVED_AUTHORIZATION = "unresolved_authorization"
+    UNRESOLVED_VALUATION = "unresolved_valuation"
     ACQUIRED = "acquired"
 
 
@@ -1201,11 +1202,13 @@ def execute_weekly_essential_transactions(
                 total_unique_legal += unique_legal
                 total_evaluations += diagnostic.evaluations
                 valuation_seconds += diagnostic.valuation_seconds
-                selected = _choose(plans)
+                selected = None if diagnostic.incomplete_plans else _choose(plans)
                 if selected is None:
                     outcome = (
-                        DecisionOutcome.UNRESOLVED_AUTHORIZATION
-                        if diagnostic.unresolved_plans or diagnostic.incomplete_plans
+                        DecisionOutcome.UNRESOLVED_VALUATION
+                        if diagnostic.incomplete_plans
+                        else DecisionOutcome.UNRESOLVED_AUTHORIZATION
+                        if diagnostic.unresolved_plans
                         else DecisionOutcome.NO_LEGAL_PLAN
                         if diagnostic.sequences_attempted
                         else DecisionOutcome.NO_SUITABLE_CANDIDATE
@@ -1230,6 +1233,8 @@ def execute_weekly_essential_transactions(
                             diagnostic.failure_codes,
                         )
                     )
+                    if outcome is DecisionOutcome.UNRESOLVED_VALUATION:
+                        return pass_number, successes
                     continue
                 before = current
                 current = selected.state
@@ -1348,9 +1353,9 @@ def execute_weekly_essential_transactions(
                 )
 
     free_agent_order = tuple(reversed(frozen))
-    free_agent_passes, free_agent_successes = run_phase(
-        TransactionPhase.FREE_AGENT,
-        lambda _current_state: free_agent_order,
+    free_agent_passes, free_agent_successes = (
+        (0, 0) if decisions and decisions[-1].outcome is DecisionOutcome.UNRESOLVED_VALUATION
+        else run_phase(TransactionPhase.FREE_AGENT, lambda _current_state: free_agent_order)
     )
     validate_evolving_state(current, snapshot)
     assumptions = (

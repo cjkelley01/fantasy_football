@@ -729,6 +729,8 @@ Weekly lineup guidance is an on-demand read of one immutable snapshot and team. 
 
 ### Numerical units and identity scopes
 
+The sequential remaining-horizon transaction policy includes the configuration identity field `incomplete_valuation_policy=stop_before_unresolved_selection_v1`. A checkpoint using the former selection behavior is incompatible with the corrected policy. The separate automatic-roster policy retains its existing identity. A strict background path that stops on unresolved transaction value records `transaction_valuation_unresolved` without publishing results. Tolerant numerical paths preserve the week/team capability reason and incomplete path count.
+
 Absolute probabilities/interval bounds are fractions in [0,1]; unavailable estimates/intervals remain null rather than fabricated zero. Paired fields named `*_probability_points`, including `target_paired_half_width_probability_points`, retain **fraction pass-through without service-side scaling**. For example, stored/returned 0.02 means a +2 probability-point delta mathematically; the adapter does not return 2.0. The service does not perform the conversion to whole probability points. Baseline target_half_width_probability is an absolute fraction. [INTERFACE](INTERFACE.md) owns existing display behavior; [Interface and Action UX](TECHNICAL_REFERENCE.md#existing-exports-and-deferred-parity-requirements) retains a separately approved naming/scaling/presentation migration. Field renaming, rescaling or a second frontend estimator requires separate approval.
 
 | Identity | Existing binding / limitation |

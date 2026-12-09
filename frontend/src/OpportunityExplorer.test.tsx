@@ -134,9 +134,10 @@ test.each([
   }
   expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
 });
-test("shows the actionable partial-week capability error without loading a ranking",()=>{
+test.each(["partial_week_action_search_unsupported", "transaction_valuation_unresolved"])(
+  "shows the actionable %s error without loading a ranking", errorCode=>{
   const fetch=vi.spyOn(globalThis,"fetch");
-  const blocked={...run,status:"failed" as const,result_available:false,error_code:"partial_week_action_search_unsupported",error_message:"Use Trade Lab for a specific trade with verified timing."};
+  const blocked={...run,status:"failed" as const,result_available:false,error_code:errorCode,error_message:"Saved evidence could not resolve this analysis."};
   render(<OpportunityExplorer snapshot={snapshot} runs={[blocked]}/>);
   expect(screen.getByRole("heading",{name:"Action search unsupported for this snapshot"})).toBeInTheDocument();
   expect(screen.getByText(blocked.error_message)).toBeInTheDocument();
