@@ -414,6 +414,52 @@ def test_incomplete_value_preserves_feasible_branch_but_blocks_policy_certificat
     assert "reference_sequential_policy_unresolved" in comparison.mismatches
 
 
+@pytest.mark.parametrize("prior_acquisition", [False, True])
+def test_unresolved_free_agent_value_stops_before_later_actors_or_scoring(
+    monkeypatch, prior_acquisition,
+):
+    from fantasy_football import transaction_cycle, weekly_transactions
+    from tests.test_season_simulator import _run
+
+    snapshot = _valuation_snapshot(
+        competing_teams=2 if prior_acquisition else 1, pool_values=(9.0, 8.0, 7.0),
+    )
+    state = _state(snapshot)
+    policy = WeeklyTransactionPolicy(waiver_boundary=WaiverBoundaryPolicy.MODELED_WEEKLY_V1)
+    value_roster = transaction_cycle.value_roster
+
+    def value_with_one_unknown(snapshot_arg, state_arg, team_id, **kwargs):
+        value = value_roster(snapshot_arg, state_arg, team_id, **kwargs)
+        if team_id == 2 and any(
+            entry.team_id == 2 and entry.player_id == -301 for entry in state_arg.roster_entries
+        ):
+            return replace(value, is_complete=False, unresolved_inputs=("controlled_missing_future_value",))
+        return value
+
+    monkeypatch.setattr(transaction_cycle, "value_roster", value_with_one_unknown)
+    monkeypatch.setattr(weekly_transactions, "value_roster", value_with_one_unknown)
+    reference = execute_sequential_policy_reference(snapshot, state, policy)
+    operational = execute_weekly_essential_transactions(snapshot, state, policy)
+
+    assert reference.determination_complete is False
+    assert reference.unresolved_decisions[0][2] == 2
+    assert operational.state == reference.state
+    expected = [(3, -300)] if prior_acquisition else []
+    assert [(item.team_id, item.acquired_player_id) for item in operational.acquisitions] == expected
+    assert operational.free_agent_passes == 1
+    assert operational.decisions[-1].phase.value == "free_agent"
+    assert operational.decisions[-1].team_id == 2
+    assert operational.decisions[-1].outcome is DecisionOutcome.UNRESOLVED_VALUATION
+    assert operational.decisions[-1].valuation_complete_plans > 0
+    assert not any(item.phase.value == "free_agent" and item.team_id == 1 for item in operational.decisions)
+    assert all(item.scoring_week == 15 for item in operational.state.ledger)
+
+    season = _run(snapshot, policy=policy)
+    assert season.unresolved_capabilities == ("week_15_transaction_valuation_unresolved_for_team_2",)
+    assert not season.weeks
+    assert season.final_evolving_state.ledger == operational.state.ledger
+
+
 def test_immaterial_unresolved_player_preserves_complete_cycle_values() -> None:
     snapshot = _valuation_snapshot(pool_values=(8.0,))
     state = _state(snapshot)
