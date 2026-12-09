@@ -9,9 +9,9 @@ type ProjectionState =
 
 const idle: ProjectionState = {status: "not_requested"};
 
-export function useProjectedSeason(snapshot: SnapshotSummary | undefined) {
+export function useProjectedSeason(snapshot: SnapshotSummary | undefined, observedLineup = false) {
   const key = snapshot ? JSON.stringify([
-    snapshot.snapshot_id, snapshot.canonical_sha256, snapshot.league_id, snapshot.season, projectedBaselinePolicy,
+    snapshot.snapshot_id, snapshot.canonical_sha256, snapshot.league_id, snapshot.season, projectedBaselinePolicy, observedLineup,
   ]) : null;
   const completed = useRef(new Map<string, ProjectedBaselineResult>());
   const [progress, setProgress] = useState<{key: string; state: ProjectionState}>();
@@ -32,7 +32,7 @@ export function useProjectedSeason(snapshot: SnapshotSummary | undefined) {
     void Promise.resolve().then(async () => {
       if (controller.signal.aborted) return;
       try {
-        const value = await api.projectedBaseline(input, controller.signal);
+        const value = await api.projectedBaseline(input, controller.signal, observedLineup);
         if (controller.signal.aborted) return;
         if (value.snapshot_id !== input.snapshot_id || value.canonical_sha256 !== input.canonical_sha256) {
           throw new Error("The projected season belongs to a different snapshot.");
@@ -53,7 +53,7 @@ export function useProjectedSeason(snapshot: SnapshotSummary | undefined) {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [key, attempt]);
+  }, [key, attempt, observedLineup]);
 
   const saved = key ? completed.current.get(key) : undefined;
   const state: ProjectionState = saved ? {status: "available", result: saved}

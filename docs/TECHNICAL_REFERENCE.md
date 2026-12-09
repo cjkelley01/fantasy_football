@@ -500,6 +500,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/refreshes/{refresh_id}/cancel` | `none` | `SnapshotRefreshRecord` | 200 |
 | GET | `/api/v1/refreshes/{refresh_id}/result` | `none` | `SnapshotRefreshResult` | 200 |
 | POST | `/api/v1/analyses/projected-baseline` | `ProjectedBaselineRequest` | `ProjectedBaselineResult` | 200 |
+| POST | `/api/v1/analyses/observed-lineup-projection` | `ProjectedBaselineRequest` | `ProjectedBaselineResult` | 200 |
 | POST | `/api/v1/analyses/projected-scenario` | `ProjectedScenarioRequest` | `ProjectedScenarioResult` | 200 |
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |

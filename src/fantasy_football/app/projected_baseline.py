@@ -39,9 +39,9 @@ def prepare_projection_request(loaded, request, *, observed_lineup=False):
     )
 
 
-def project_baseline(loaded, request) -> ProjectedBaselineResult:
+def project_baseline(loaded, request, *, observed_lineup=False) -> ProjectedBaselineResult:
     with validated_snapshot(loaded.snapshot):
-        inputs = prepare_projection_request(loaded, request)
+        inputs = prepare_projection_request(loaded, request, observed_lineup=observed_lineup)
         result, observations = inputs.execute()
         standings_series = historical_journey(
             loaded,

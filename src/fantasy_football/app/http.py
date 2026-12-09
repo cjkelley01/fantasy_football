@@ -412,6 +412,13 @@ def create_app(
     ) -> ProjectedBaselineResult:
         return current.run_projected_baseline(body)
 
+    @app.post("/api/v1/analyses/observed-lineup-projection", response_model=ProjectedBaselineResult)
+    def observed_lineup_projection(
+        body: ProjectedBaselineRequest,
+        current: ApplicationService = Depends(dependency),
+    ) -> ProjectedBaselineResult:
+        return current.run_projected_baseline(body, observed_lineup=True)
+
     @app.post("/api/v1/analyses/projected-scenario", response_model=ProjectedScenarioResult)
     def projected_scenario(
         body: ProjectedScenarioRequest,
