@@ -66,7 +66,7 @@ from fantasy_football.trade_evaluation import (
     completed_state_fingerprint,
     reuse_search_snapshot,
 )
-from fantasy_football.trade_screening import TradeScreeningConfiguration
+from fantasy_football.trade_screening import VALUATION_POLICY_ID, TradeScreeningConfiguration
 from fantasy_football.weekly_transactions import WaiverBoundaryPolicy
 
 
@@ -361,6 +361,8 @@ def _validate_configuration(
         "screening": None if configuration.screening is None else asdict(configuration.screening),
         "maximum_completed_paths": configuration.maximum_completed_paths,
     }
+    if configuration.screening is not None and configuration.screening.enabled:
+        normalized["screening_valuation_policy_id"] = VALUATION_POLICY_ID
     return _hash(normalized), baseline
 
 

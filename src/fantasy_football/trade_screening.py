@@ -22,7 +22,7 @@ from fantasy_football.trade_candidates import (
     TradeCandidateEnumeration,
 )
 
-VALUATION_POLICY_ID = "m2.3c-unified-vr-v1"
+VALUATION_POLICY_ID = "m2.3c-unified-vr-exact-order-v2"
 
 
 class TradeScreeningError(ValueError):

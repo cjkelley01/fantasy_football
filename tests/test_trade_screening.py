@@ -273,6 +273,32 @@ def test_baseline_values_are_cached_once_per_participant(monkeypatch) -> None:
     assert len(calls) == 2 + 2 * len(enumeration.candidates)
 
 
+def test_exact_screen_identity_and_threshold_survive_rounded_reporting(monkeypatch) -> None:
+    from fantasy_football.exact_scores import score_units
+
+    snapshot = _snapshot()
+    state = _state(snapshot)
+    enumeration = _enumeration(snapshot, state)
+    config = TradeScreeningConfiguration(True, minimum_requester_delta=0.0)
+    original = screening_module.value_roster_for_ordering
+
+    def rounded_report(snapshot_arg, state_arg, team_id):
+        result, _ = original(snapshot_arg, state_arg, team_id)
+        exact = score_units(1e30) - (state_arg is not state and team_id == 1)
+        return replace(result, total_value=1e30), exact
+
+    monkeypatch.setattr(screening_module, "value_roster_for_ordering", rounded_report)
+    result = screen_trade_candidates(snapshot, state, enumeration, config)
+    assert result.valuation_policy_id == "m2.3c-unified-vr-exact-order-v2"
+    assert all(item.requesting_team.delta == 0.0 for item in result.outcomes)
+    assert all(item.failure_reasons == (
+        ScreeningFailureReason.REQUESTER_DELTA_BELOW_MINIMUM,
+    ) for item in result.outcomes)
+    monkeypatch.setattr(screening_module, "VALUATION_POLICY_ID", "m2.3c-unified-vr-v1")
+    _, old_sha = screening_module._configuration_identity(config)
+    assert result.screening_configuration_sha256 != old_sha
+
+
 def test_incomplete_value_fails_instead_of_becoming_screen_rejection(monkeypatch) -> None:
     snapshot = _snapshot()
     state = _state(snapshot)
