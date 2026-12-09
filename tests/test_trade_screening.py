@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -259,14 +259,14 @@ def test_baseline_values_are_cached_once_per_participant(monkeypatch) -> None:
     snapshot = _snapshot()
     state = _state(snapshot)
     enumeration = _enumeration(snapshot, state)
-    original = screening_module.value_roster
+    original = screening_module.value_roster_for_ordering
     calls = []
 
     def counted(snapshot_arg, state_arg, team_id):
         calls.append((id(state_arg), team_id))
         return original(snapshot_arg, state_arg, team_id)
 
-    monkeypatch.setattr(screening_module, "value_roster", counted)
+    monkeypatch.setattr(screening_module, "value_roster_for_ordering", counted)
     screen_trade_candidates(snapshot, state, enumeration)
     baseline_calls = [item for item in calls if item[0] == id(state)]
     assert sorted(team_id for _, team_id in baseline_calls) == [1, 2]
@@ -277,13 +277,13 @@ def test_incomplete_value_fails_instead_of_becoming_screen_rejection(monkeypatch
     snapshot = _snapshot()
     state = _state(snapshot)
     enumeration = _enumeration(snapshot, state)
-    original = screening_module.value_roster
+    original = screening_module.value_roster_for_ordering
 
     def incomplete(snapshot_arg, state_arg, team_id):
-        result = original(snapshot_arg, state_arg, team_id)
-        return replace(result, is_complete=False, unresolved_inputs=("fixture unresolved",))
+        result, exact = original(snapshot_arg, state_arg, team_id)
+        return replace(result, is_complete=False, unresolved_inputs=("fixture unresolved",)), exact
 
-    monkeypatch.setattr(screening_module, "value_roster", incomplete)
+    monkeypatch.setattr(screening_module, "value_roster_for_ordering", incomplete)
     with pytest.raises(TradeScreeningError, match=r"V\(R\) is incomplete"):
         screen_trade_candidates(snapshot, state, enumeration)
 

@@ -393,7 +393,7 @@ def _assert_production_matches_oracle(
         snapshot, week, production_target.assignments
     ))
     assert production.mask.bit_count() == oracle.opponent_coverage
-    assert float(production.exact_improvement) == oracle.opponent_improvement
+    assert (production.exact_improvement / (1 << 1074)) == oracle.opponent_improvement
     assert production_target_points == oracle.target_attainable_points
     assert production_pairs == oracle.assignments
     return production, oracle, target_lineup, vacancies

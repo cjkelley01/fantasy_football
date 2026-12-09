@@ -8,7 +8,6 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import wraps
 
-from fantasy_football.observed_overflow import has_overflow_permission, overflow_scoring_scope
 from fantasy_football.automatic_rosters import AutomaticRosterPolicy
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
 from fantasy_football.canonical.validation import validate_snapshot, validated_snapshot
@@ -39,8 +38,15 @@ from fantasy_football.lineup_optimizer import (
     optimize_starting_lineup,
     prepare_lineup_optimization,
 )
+from fantasy_football.observed_overflow import (
+    has_overflow_permission,
+    overflow_scoring_scope,
+)
 from fantasy_football.prepared_season import PreparedSeason, prepare_season
-from fantasy_football.roster_value import opponent_valuation_cache_scope, value_roster
+from fantasy_football.roster_value import (
+    opponent_valuation_cache_scope,
+    value_roster_for_ordering,
+)
 
 
 class WeeklyTransactionError(ValueError):
@@ -173,6 +179,7 @@ class _Plan:
     before_vacancies: int
     after_vacancies: int
     value: float
+    exact_value: int
     tie_key: tuple[object, ...]
 
 
@@ -548,7 +555,7 @@ def _enumerate_plans(
     experimental_prepared: PreparedSeason | None = None,
     experimental_indexed_coverage: bool = False,
     experimental_compact_corrections: bool = False,
-    valuation_cache: OrderedDict[tuple[int, EvolvingLeagueState], tuple[bool, float]]
+    valuation_cache: OrderedDict[tuple[int, EvolvingLeagueState], tuple[bool, float, int]]
     | None = None,
 ) -> tuple[
     tuple[_Plan, ...],
@@ -909,13 +916,13 @@ def _enumerate_plans(
                     cached_value = values.get(state_key)
                     if cached_value is None:
                         started = time.perf_counter()
-                        value = value_roster(
+                        value, exact_value = value_roster_for_ordering(
                             snapshot,
                             resulting,
                             team_id,
                             lineup_workspace=workspace,
                         )
-                        cached_value = (value.is_complete, value.total_value)
+                        cached_value = (value.is_complete, value.total_value, exact_value)
                         elapsed = time.perf_counter() - started
                         evaluations += 1
                         valuation_seconds += elapsed
@@ -929,7 +936,7 @@ def _enumerate_plans(
                             values.popitem(last=False)
                     else:
                         values.move_to_end(state_key)
-                    value_complete, total_value = cached_value
+                    value_complete, total_value, exact_value = cached_value
                     if not value_complete:
                         reasons["incomplete_valuation"] = (
                             reasons.get("incomplete_valuation", 0) + 1
@@ -969,6 +976,7 @@ def _enumerate_plans(
                         baseline.vacancy_count,
                         after_vacancies,
                         total_value,
+                        exact_value,
                         tie_key,
                     )
                     key = _state_effect_key(resulting)
@@ -1014,7 +1022,7 @@ def _enumerate_plans(
 def _choose(plans: tuple[_Plan, ...]) -> _Plan | None:
     if not plans:
         return None
-    return min(plans, key=lambda item: (-item.value, item.tie_key))
+    return min(plans, key=lambda item: (-item.exact_value, item.tie_key))
 
 
 def _validated_weekly_snapshot(function):
@@ -1091,7 +1099,7 @@ def execute_weekly_essential_transactions(
     valuation_seconds = 0.0
     lineup_workspace = lineup_workspace or prepare_lineup_optimization(snapshot)
     valuation_cache: OrderedDict[
-        tuple[int, EvolvingLeagueState], tuple[bool, float]
+        tuple[int, EvolvingLeagueState], tuple[bool, float, int]
     ] = OrderedDict()
     experimental_prepared = None
     if experimental_compact_acquisitions or policy.automatic_rosters is not None:

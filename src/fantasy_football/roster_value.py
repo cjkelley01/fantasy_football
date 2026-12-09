@@ -7,8 +7,8 @@ from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from decimal import Decimal
 from enum import StrEnum
+from fractions import Fraction
 from functools import wraps
 
 from fantasy_football.canonical.model import LeagueSnapshot, RosterEntry, SlotKind
@@ -18,6 +18,7 @@ from fantasy_football.evolving_state import (
     PlayerAvailability,
     validate_evolving_state,
 )
+from fantasy_football.exact_scores import score_units
 from fantasy_football.lineup_optimizer import (
     LineupAssignment,
     LineupOptimizationWorkspace,
@@ -30,7 +31,7 @@ from fantasy_football.lineup_optimizer import (
 # Exact opponent-lineup outcomes reused only within one transaction plan search.
 # No cross-snapshot, cross-week, or cross-simulation cache survives the scope.
 _OPPONENT_OUTCOME_CACHE: ContextVar[
-    dict[tuple[object, ...], tuple[int, Decimal]] | None
+    dict[tuple[object, ...], tuple[int, int]] | None
 ] = ContextVar("opponent_outcome_cache", default=None)
 
 
@@ -160,7 +161,7 @@ class RosterValueComparison:
 class _OpponentState:
     mask: int
     assignments: tuple[tuple[int, int], ...]  # vacancy index, player ID
-    exact_improvement: Decimal
+    exact_improvement: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,10 +183,10 @@ def _nonreserve_owned_ids(
     ))
 
 
-def _exact_total(assignments: Iterable[LineupAssignment]) -> Decimal:
+def _exact_total(assignments: Iterable[LineupAssignment]) -> int:
     return sum(
-        (Decimal.from_float(item.effective_projection) for item in assignments),
-        Decimal(0),
+        (score_units(item.effective_projection) for item in assignments),
+        0,
     )
 
 
@@ -323,7 +324,7 @@ def _allocate_opponents(
         for vacancy in lineup.vacancies
     )
     if not vacancies or not pool:
-        return _OpponentState(0, (), Decimal(0)), vacancies, opponent_lineups, 1
+        return _OpponentState(0, (), 0), vacancies, opponent_lineups, 1
 
     owned_by_team = {
         team_id: tuple(
@@ -338,10 +339,10 @@ def _allocate_opponents(
         team_id: _exact_total(lineup.assignments)
         for team_id, lineup in opponent_lineups.items()
     }
-    cache: dict[tuple[int, tuple[int, ...]], tuple[int, Decimal]] = {}
+    cache: dict[tuple[int, tuple[int, ...]], tuple[int, int]] = {}
     shared_cache = _OPPONENT_OUTCOME_CACHE.get()
 
-    def team_outcome(team_id: int, assigned: tuple[int, ...]) -> tuple[int, Decimal]:
+    def team_outcome(team_id: int, assigned: tuple[int, ...]) -> tuple[int, int]:
         key = (team_id, assigned)
         if key not in cache:
             # Include every input affecting the exact lineup result. The
@@ -376,7 +377,7 @@ def _allocate_opponents(
         return cache[key]
 
     states: dict[tuple[int, tuple[tuple[int, int], ...]], _OpponentState] = {
-        (0, ()): _OpponentState(0, (), Decimal(0))
+        (0, ()): _OpponentState(0, (), 0)
     }
     explored_states = 1
     vacancy_indices = {
@@ -391,7 +392,7 @@ def _allocate_opponents(
         )
     }
     projection_by_player = {
-        record.player_id: Decimal.from_float(record.effective_projection)
+        record.player_id: score_units(record.effective_projection)
         for record in snapshot.player_weeks
         if record.season == snapshot.season and record.scoring_week == week
     }
@@ -503,7 +504,7 @@ def _allocate_opponents(
                     continue
                 if len(remaining_values) < missing:
                     continue
-                optimistic = item.exact_improvement + sum(remaining_values[:missing], Decimal(0))
+                optimistic = item.exact_improvement + sum(remaining_values[:missing], 0)
                 if optimistic >= incumbent_points:
                     pruned[key] = item
             states = pruned
@@ -557,6 +558,9 @@ def exhaustive_allocation_oracle(
     lineups are optimized only after a complete allocation has been enumerated.
     """
 
+    def rational_total(assignments):
+        return sum(Fraction.from_float(float(item.effective_projection)) for item in assignments)
+
     workspace = prepare_lineup_optimization(snapshot)
     opponents = tuple(sorted(team.team_id for team in snapshot.teams if team.team_id != target_team_id))
     base_lineups = {
@@ -567,7 +571,7 @@ def exhaustive_allocation_oracle(
         for team_id in opponents
     }
     base_exact = {
-        team_id: _exact_total(lineup.assignments)
+        team_id: rational_total(lineup.assignments)
         for team_id, lineup in base_lineups.items()
     }
     owned = {team_id: _nonreserve_owned_ids(snapshot, state, team_id) for team_id in opponents}
@@ -602,7 +606,7 @@ def exhaustive_allocation_oracle(
             for team_id in opponents
         }
         coverage = 0
-        improvement = Decimal(0)
+        improvement = 0
         for team_id in opponents:
             assigned = assigned_by_team[team_id]
             lineup = optimize_candidate_lineup(
@@ -619,7 +623,7 @@ def exhaustive_allocation_oracle(
             if filled != len(assigned):
                 return
             coverage += filled
-            improvement += _exact_total(lineup.assignments) - base_exact[team_id]
+            improvement += rational_total(lineup.assignments) - base_exact[team_id]
 
         consumed = {player_id for _, player_id in assignments}
         remaining = tuple(player_id for player_id in pool if player_id not in consumed)
@@ -631,7 +635,7 @@ def exhaustive_allocation_oracle(
             maximum_limited_players=target_base.vacancy_count,
             workspace=workspace,
         )
-        target_points = _exact_total(target.assignments)
+        target_points = rational_total(target.assignments)
         stable = tuple(sorted(assignments))
         key = (-coverage, -improvement, target_points, stable)
         if best_key is None or key < best_key:
@@ -666,7 +670,7 @@ def _materially_unresolved_players(
     context: ReplacementAccessContext,
     target_owned_ids: tuple[int, ...],
     target_vacancy_count: int,
-    baseline_target_points: Decimal,
+    baseline_target_points: int,
     workspace: LineupOptimizationWorkspace,
 ) -> tuple[int, ...]:
     """Return unknown-status players that could change the target valuation."""
@@ -724,7 +728,23 @@ def value_roster(
     lineup_workspace: LineupOptimizationWorkspace | None = None,
 ) -> RosterValueResult:
     """Return equal-weighted replacement-adjusted remaining-season V(R)."""
+    result, _ = value_roster_for_ordering(
+        snapshot, state, team_id, first_scoring_week=first_scoring_week,
+        access_context=access_context, lineup_workspace=lineup_workspace,
+    )
+    return result
 
+
+def value_roster_for_ordering(
+    snapshot: LeagueSnapshot,
+    state: EvolvingLeagueState,
+    team_id: int,
+    *,
+    first_scoring_week: int | None = None,
+    access_context: ReplacementAccessContext = ReplacementAccessContext.FUTURE_CONSERVATIVE,
+    lineup_workspace: LineupOptimizationWorkspace | None = None,
+) -> tuple[RosterValueResult, int]:
+    """Return the existing report and its unrounded decision objective."""
     validate_evolving_state(state, snapshot)
     if team_id not in {team.team_id for team in snapshot.teams}:
         raise RosterValuationError(f"unknown fantasy team {team_id}")
@@ -755,6 +775,7 @@ def value_roster(
             "lineup workspace belongs to a different canonical snapshot object"
         )
     weeks: list[WeekRosterValue] = []
+    exact_value = 0
     for week in range(first_week, snapshot.final_simulation_week + 1):
         owned = optimize_starting_lineup(
             snapshot, team_id, week, roster_entries=state.roster_entries,
@@ -809,6 +830,8 @@ def value_roster(
             )
             for assignment in combined.assignments if assignment.player_id in replacement_ids
         )
+        exact_week = _exact_total(combined.assignments)
+        exact_value += exact_week
         replacement_points = combined.total_projected_points - owned.total_projected_points
         material_unresolved = _materially_unresolved_players(
             snapshot,
@@ -820,7 +843,7 @@ def value_roster(
             context=access_context,
             target_owned_ids=owned_ids,
             target_vacancy_count=owned.vacancy_count,
-            baseline_target_points=_exact_total(combined.assignments),
+            baseline_target_points=exact_week,
             workspace=workspace,
         )
         weeks.append(WeekRosterValue(
@@ -853,7 +876,7 @@ def value_roster(
     return RosterValueResult(
         team_id, snapshot.season, first_week, snapshot.final_simulation_week,
         total, tuple(weeks), not unresolved, unresolved,
-    )
+    ), exact_value
 
 
 def compare_roster_values(

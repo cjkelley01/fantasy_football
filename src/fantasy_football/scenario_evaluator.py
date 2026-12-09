@@ -49,7 +49,7 @@ from fantasy_football.monte_carlo_precision import (
 )
 from fantasy_football.player_outcomes import PlayerOutcomeModel, ProvisionalNormalModel
 from fantasy_football.reusable_baseline import ReusableBaseline
-from fantasy_football.roster_value import value_roster
+from fantasy_football.roster_value import value_roster_for_ordering
 from fantasy_football.snapshot_store import SnapshotStore
 from fantasy_football.weekly_transactions import (
     WaiverBoundaryPolicy,
@@ -536,12 +536,12 @@ def complete_manual_scenario(
                 released_player_ids=frozenset(explicit_releases) | dropped,
                 completion_pool=True,
             )
-            values = tuple(value_roster(snapshot, state, team_id) for team_id in overfull)
+            values = tuple(value_roster_for_ordering(snapshot, state, team_id) for team_id in overfull)
         except ValueError:
             continue
-        if any(not item.is_complete for item in values):
+        if any(not item.is_complete for item, _ in values):
             continue
-        objective = tuple(item.total_value for item in values)
+        objective = tuple(exact for _, exact in values)
         stable = tuple(tuple(group) for group in selections)
         key = (objective, tuple(tuple(-player for player in group) for group in stable))
         if best_drop_key is None or key > best_drop_key:
@@ -558,7 +558,7 @@ def complete_manual_scenario(
             None,
             None,
             next(
-                value.total_value for value in drop_values if value.team_id == team_id
+                value.total_value for value, _ in drop_values if value.team_id == team_id
             ),
         )
         for team_id in overfull
@@ -591,12 +591,12 @@ def complete_manual_scenario(
                         released_player_ids=frozenset(explicit_releases) | dropped,
                         completion_pool=True,
                     )
-                    value = value_roster(snapshot, candidate_state, team_id)
+                    value, exact = value_roster_for_ordering(snapshot, candidate_state, team_id)
                 except ValueError:
                     continue
                 if not value.is_complete:
                     continue
-                key = (value.total_value, -player_id)
+                key = (exact, -player_id)
                 if best is None or key > best[0]:
                     best = (key, player_id, candidate_roster, value)
             if best is None:

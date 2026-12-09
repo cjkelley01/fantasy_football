@@ -29,7 +29,7 @@ from fantasy_football.evolving_state import (
     validate_evolving_state,
 )
 from fantasy_football.lineup_optimizer import optimize_starting_lineup
-from fantasy_football.roster_value import value_roster
+from fantasy_football.roster_value import value_roster, value_roster_for_ordering
 from fantasy_football.weekly_transactions import (
     WaiverBoundaryPolicy,
     WeeklyTransactionPolicy,
@@ -338,7 +338,7 @@ def _reference_plans(
     candidates = tuple(
         sorted(item.player_id for item in state.availability if item.status is required)
     )
-    plans: list[ReferencePlan] = []
+    plans: list[tuple[int, ReferencePlan]] = []
     for player_id in candidates:
         for corrected in _reference_corrections(snapshot, state, team_id):
             for slot_id in _ordinary_slots(snapshot, player_id):
@@ -385,7 +385,7 @@ def _reference_plans(
                     if lineup.vacancy_count >= baseline.vacancy_count:
                         continue
                     started = time.perf_counter()
-                    value = value_roster(snapshot, completed, team_id)
+                    value, exact_value = value_roster_for_ordering(snapshot, completed, team_id)
                     counters.valuation_seconds += time.perf_counter() - started
                     counters.evaluations += 1
                     records = completed.ledger[len(state.ledger) :]
@@ -414,26 +414,29 @@ def _reference_plans(
                         )
                     )
                     plans.append(
-                        ReferencePlan(
-                            team_id,
-                            player_id,
-                            phase,
-                            completed,
-                            baseline.vacancy_count,
-                            lineup.vacancy_count,
-                            value.total_value if value.is_complete else None,
-                            value.is_complete,
-                            value.unresolved_inputs,
-                            (player_id, dropped, activated, placed, slot_id),
+                        (
+                            exact_value,
+                            ReferencePlan(
+                                team_id,
+                                player_id,
+                                phase,
+                                completed,
+                                baseline.vacancy_count,
+                                lineup.vacancy_count,
+                                value.total_value if value.is_complete else None,
+                                value.is_complete,
+                                value.unresolved_inputs,
+                                (player_id, dropped, activated, placed, slot_id),
+                            ),
                         )
                     )
     return tuple(
-        sorted(
+        plan for _, plan in sorted(
             plans,
             key=lambda item: (
-                not item.valuation_complete,
-                -(item.roster_value if item.roster_value is not None else 0.0),
-                item.tie_key,
+                not item[1].valuation_complete,
+                -item[0] if item[1].valuation_complete else 0,
+                item[1].tie_key,
             ),
         )
     )

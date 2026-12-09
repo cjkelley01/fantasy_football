@@ -55,7 +55,9 @@ def test_extreme_common_score_can_hide_acquisition_value_difference():
              for pid, value in ((-300, 8.0), (-301, 6.0))}
     assert max(exact, key=exact.get) == -300
     assert float(exact[-300]) == float(exact[-301])
-    assert result.acquisitions[0].acquired_player_id == -301
+    assert result.acquisitions[0].acquired_player_id == -300
+    reference = execute_sequential_policy_reference(snapshot, state, policy)
+    assert reference.state == result.state
 
 
 def test_cycle_references_reject_unsupported_faab_league() -> None:
@@ -361,10 +363,10 @@ def test_incomplete_value_preserves_feasible_branch_but_blocks_policy_certificat
     )
     from fantasy_football import transaction_cycle, weekly_transactions
 
-    actual_value_roster = transaction_cycle.value_roster
+    actual_value_roster = transaction_cycle.value_roster_for_ordering
 
     def controlled_incomplete_value(snapshot_arg, state_arg, team_id, **kwargs):
-        result = actual_value_roster(snapshot_arg, state_arg, team_id, **kwargs)
+        result, exact = actual_value_roster(snapshot_arg, state_arg, team_id, **kwargs)
         if team_id == 1 and any(
             entry.player_id == -300 and entry.team_id == 1
             for entry in state_arg.roster_entries
@@ -373,11 +375,11 @@ def test_incomplete_value_preserves_feasible_branch_but_blocks_policy_certificat
                 result,
                 is_complete=False,
                 unresolved_inputs=("controlled_material_future_access",),
-            )
-        return result
+            ), exact
+        return result, exact
 
-    monkeypatch.setattr(transaction_cycle, "value_roster", controlled_incomplete_value)
-    monkeypatch.setattr(weekly_transactions, "value_roster", controlled_incomplete_value)
+    monkeypatch.setattr(transaction_cycle, "value_roster_for_ordering", controlled_incomplete_value)
+    monkeypatch.setattr(weekly_transactions, "value_roster_for_ordering", controlled_incomplete_value)
     feasible = enumerate_feasible_cycles(snapshot, state, WeeklyTransactionPolicy())
     acquired_terminals = tuple(
         terminal
@@ -414,7 +416,10 @@ def test_incomplete_value_preserves_feasible_branch_but_blocks_policy_certificat
     assert season.unresolved_capabilities == ("week_15_transaction_valuation_unresolved_for_team_1",)
     assert not season.weeks
 
-    from fantasy_football.monte_carlo import TransactionValuationIncomplete, run_monte_carlo_batch
+    from fantasy_football.monte_carlo import (
+        TransactionValuationIncomplete,
+        run_monte_carlo_batch,
+    )
     from fantasy_football.player_outcomes import ProvisionalNormalModel
     from tests.test_monte_carlo import _config
 
@@ -444,18 +449,18 @@ def test_unresolved_free_agent_value_stops_before_later_actors_or_scoring(
     )
     state = _state(snapshot)
     policy = WeeklyTransactionPolicy(waiver_boundary=WaiverBoundaryPolicy.MODELED_WEEKLY_V1)
-    value_roster = transaction_cycle.value_roster
+    value_roster = transaction_cycle.value_roster_for_ordering
 
     def value_with_one_unknown(snapshot_arg, state_arg, team_id, **kwargs):
-        value = value_roster(snapshot_arg, state_arg, team_id, **kwargs)
+        value, exact = value_roster(snapshot_arg, state_arg, team_id, **kwargs)
         if team_id == 2 and any(
             entry.team_id == 2 and entry.player_id == -301 for entry in state_arg.roster_entries
         ):
-            return replace(value, is_complete=False, unresolved_inputs=("controlled_missing_future_value",))
-        return value
+            return replace(value, is_complete=False, unresolved_inputs=("controlled_missing_future_value",)), exact
+        return value, exact
 
-    monkeypatch.setattr(transaction_cycle, "value_roster", value_with_one_unknown)
-    monkeypatch.setattr(weekly_transactions, "value_roster", value_with_one_unknown)
+    monkeypatch.setattr(transaction_cycle, "value_roster_for_ordering", value_with_one_unknown)
+    monkeypatch.setattr(weekly_transactions, "value_roster_for_ordering", value_with_one_unknown)
     reference = execute_sequential_policy_reference(snapshot, state, policy)
     operational = execute_weekly_essential_transactions(snapshot, state, policy)
 

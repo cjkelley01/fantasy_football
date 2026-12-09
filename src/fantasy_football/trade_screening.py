@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import asdict, dataclass, replace
-from enum import StrEnum
 import hashlib
 import json
 import math
+from collections import Counter
+from dataclasses import asdict, dataclass, replace
+from enum import StrEnum
 
 from fantasy_football.canonical.model import LeagueSnapshot
 from fantasy_football.evolving_state import (
@@ -15,12 +15,12 @@ from fantasy_football.evolving_state import (
     state_to_json,
     validate_evolving_state,
 )
-from fantasy_football.roster_value import RosterValueResult, value_roster
+from fantasy_football.exact_scores import score_units
+from fantasy_football.roster_value import RosterValueResult, value_roster_for_ordering
 from fantasy_football.trade_candidates import (
     SingleTradeCandidate,
     TradeCandidateEnumeration,
 )
-
 
 VALUATION_POLICY_ID = "m2.3c-unified-vr-v1"
 
@@ -152,9 +152,9 @@ def _require_complete_value(
     team_id: int,
     *,
     context: str,
-) -> RosterValueResult:
+) -> tuple[RosterValueResult, int]:
     try:
-        result = value_roster(snapshot, state, team_id)
+        result, exact = value_roster_for_ordering(snapshot, state, team_id)
     except ValueError as exc:
         raise TradeScreeningError(f"{context}: V(R) failed for team {team_id}: {exc}") from exc
     if not result.is_complete:
@@ -162,7 +162,7 @@ def _require_complete_value(
             f"{context}: V(R) is incomplete for team {team_id}: "
             f"{list(result.unresolved_inputs)}"
         )
-    return result
+    return result, exact
 
 
 def _validate_enumeration(
@@ -255,13 +255,15 @@ def screen_trade_candidates(
         requester = candidate.requesting_team_id
         counterparty = candidate.counterparty_team_id
         completed = candidate.completed_scenario.state
-        requester_after = _require_complete_value(
+        requester_before, requester_before_exact = baseline_values[requester]
+        counterparty_before, counterparty_before_exact = baseline_values[counterparty]
+        requester_after, requester_after_exact = _require_complete_value(
             snapshot,
             completed,
             requester,
             context=f"candidate {candidate.candidate_id}",
         )
-        counterparty_after = _require_complete_value(
+        counterparty_after, counterparty_after_exact = _require_complete_value(
             snapshot,
             completed,
             counterparty,
@@ -269,21 +271,22 @@ def screen_trade_candidates(
         )
         requester_diagnostic = ParticipantRosterValueDiagnostic(
             requester,
-            baseline_values[requester],
+            requester_before,
             requester_after,
-            requester_after.total_value - baseline_values[requester].total_value,
+            requester_after.total_value - requester_before.total_value,
         )
         counterparty_diagnostic = ParticipantRosterValueDiagnostic(
             counterparty,
-            baseline_values[counterparty],
+            counterparty_before,
             counterparty_after,
-            counterparty_after.total_value - baseline_values[counterparty].total_value,
+            counterparty_after.total_value - counterparty_before.total_value,
         )
         reasons = []
         if normalized.enabled:
             if (
                 normalized.minimum_requester_delta is not None
-                and requester_diagnostic.delta < normalized.minimum_requester_delta
+                and requester_after_exact - requester_before_exact
+                < score_units(normalized.minimum_requester_delta)
             ):
                 reasons.append(ScreeningFailureReason.REQUESTER_DELTA_BELOW_MINIMUM)
             counterparty_minimum = (
@@ -293,7 +296,7 @@ def screen_trade_candidates(
             )
             if (
                 counterparty_minimum is not None
-                and counterparty_diagnostic.delta < counterparty_minimum
+                and counterparty_after_exact - counterparty_before_exact < score_units(counterparty_minimum)
             ):
                 reasons.append(ScreeningFailureReason.COUNTERPARTY_DELTA_BELOW_MINIMUM)
         for reason in reasons:
