@@ -22,40 +22,53 @@ export function TeamOverview({ snapshot, managerState }: { snapshot: SnapshotSum
 
 function WeeklyLineup({snapshot, teamId}: {snapshot: SnapshotSummary; teamId: number}) {
   const [requested, setRequested] = useState(false);
-  const [result, setResult] = useState<WeeklyLineupDecision>();
-  const [error, setError] = useState<string>();
+  const [outcome, setOutcome] = useState<
+    {key: string; result: WeeklyLineupDecision} | {key: string; error: string}
+  >();
   const {snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc} = snapshot;
+  const key = JSON.stringify([snapshot_id, canonical_sha256, teamId, first_simulation_week, retrieval_finished_at_utc]);
+  const current = outcome?.key === key ? outcome : undefined;
+  const result = current && "result" in current ? current.result : undefined;
+  const error = current && "error" in current ? current.error : undefined;
 
   useEffect(() => {
     if (!requested) return;
+    setOutcome(undefined);
     const controller = new AbortController();
     void api.weeklyLineup(snapshot_id, teamId, controller.signal).then(value => {
       if (controller.signal.aborted) return;
       if (value.snapshot_id !== snapshot_id || value.canonical_sha256 !== canonical_sha256 ||
           value.team_id !== teamId || value.scoring_week !== first_simulation_week ||
           Date.parse(value.retrieval_finished_at_utc) !== Date.parse(retrieval_finished_at_utc)) {
-        setError("Lineup guidance did not match the selected snapshot, week and team.");
-      } else setResult(value);
+        setOutcome({key, error: "Lineup guidance did not match the selected snapshot, week and team."});
+      } else setOutcome({key, result: value});
     }, reason => {
-      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Lineup guidance is unavailable.");
+      if (!controller.signal.aborted) {
+        setOutcome({key, error: reason instanceof Error ? reason.message : "Lineup guidance is unavailable."});
+      }
     });
     return () => controller.abort();
-  }, [requested, snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc, teamId]);
+  }, [requested, snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc, teamId, key]);
 
   const date = new Date(retrieval_finished_at_utc);
   const name = (id: number) => snapshot.players.find(player => player.player_id === id)?.display_name ?? `Player ${id}`;
   const labels = new Map(snapshot.league_structure?.lineup_slot_capacities.map(([id, , label]) => [id, label]));
-  const savedIds = new Set(result?.saved_starters.map(row => row.player_id));
+  const slotName = (id: number) => labels.get(id) ?? `Slot ${id}`;
+  const savedSlots = new Map(result?.saved_starters.map(row => [row.player_id, row.lineup_slot_id]));
   const projectedIds = new Set(result?.projected_starters.map(row => row.player_id));
-  const starts = result?.projected_starters.filter(row => !savedIds.has(row.player_id)) ?? [];
+  const starts = result?.projected_starters.filter(row => !savedSlots.has(row.player_id)) ?? [];
   const sits = result?.saved_starters.filter(row => !projectedIds.has(row.player_id)) ?? [];
+  const reassignments = result?.projected_starters.flatMap(row => {
+    const from = savedSlots.get(row.player_id);
+    return from !== undefined && from !== row.lineup_slot_id ? [{row, from}] : [];
+  }) ?? [];
   const gain = result ? result.optimized_projected_points - result.saved_projected_points : 0;
   const table = (title: string, rows: readonly WeeklyStarter[], points: number) =>
     <div className="table-wrap workspace-table"><table>
       <caption>{title} · {points.toFixed(2)} projected points</caption>
       <thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col">Projected points</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.player_id}>
-        <td>{labels.get(row.lineup_slot_id) ?? `Slot ${row.lineup_slot_id}`}</td>
+        <td>{slotName(row.lineup_slot_id)}</td>
         <th scope="row">{name(row.player_id)}</th><td>{row.projected_points.toFixed(2)}</td>
       </tr>)}</tbody>
     </table></div>;
@@ -73,6 +86,12 @@ function WeeklyLineup({snapshot, teamId}: {snapshot: SnapshotSummary; teamId: nu
       {gain >= 0.005 && starts.length > 0 && <p>Projected starts: {starts.map(row => name(row.player_id)).join(", ")}.</p>}
       {gain >= 0.005 && sits.length > 0 && <p>Projected sits: {sits.map(row => name(row.player_id)).join(", ")}.</p>}
       {starts.length === 0 && sits.length === 0 && <p>The projected lineup uses the same starters.</p>}
+      {reassignments.length > 0 && <>
+        <h3>Starter slot reassignments</h3>
+        <ul>{reassignments.map(({row, from}) => <li key={row.player_id}>
+          {name(row.player_id)} moves from {slotName(from)} to {slotName(row.lineup_slot_id)}.
+        </li>)}</ul>
+      </>}
       {table("Saved starters", result.saved_starters, result.saved_projected_points)}
       {table("Legal projected lineup", result.projected_starters, result.optimized_projected_points)}
     </>}
