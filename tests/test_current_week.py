@@ -789,3 +789,35 @@ def test_partial_week_permission_error_is_reported_as_current_week_limitation(tm
     monkeypatch.setattr(current_week, "require_executable_partial_week_evidence", reject_permission)
     with pytest.raises(CurrentWeekEvidenceError, match="Observed bench occupancy exceeds"):
         build_current_week_input(snapshot, responses)
+
+
+def test_observed_lineup_projection_endpoint_requires_verified_evidence(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from fantasy_football.app.http import create_app
+    from fantasy_football import projected_season
+
+    bundle = _bundle()
+    for response in (bundle.league_initial, bundle.league_reconciliation):
+        response.payload["settings"]["scheduleSettings"]["consolationLadderDisabled"] = True
+    snapshot, _ = _publish(tmp_path, bundle)
+    database = tmp_path / "snapshots.sqlite3"
+    loaded = SnapshotStore(database).load(snapshot.snapshot_id)
+    payload = {"snapshot": {"snapshot_id": snapshot.snapshot_id},
+               "canonical_sha256": loaded.metadata.canonical_sha256}
+    url = "/api/v1/analyses/observed-lineup-projection"
+    with TestClient(create_app(database_path=database)) as client:
+        incomplete = client.post(url, json=payload)
+        assert incomplete.status_code == 422
+        assert "complete_league_placements_unavailable" in incomplete.json()["error"]["message"]
+        assert "weeks" not in incomplete.json()
+        assert client.get("/api/v1/runs").json() == []
+
+        def reject(*args, **kwargs):
+            raise CurrentWeekEvidenceError("Verified lineup evidence unavailable.")
+
+        monkeypatch.setattr(projected_season, "build_current_week_input", reject)
+        rejected = client.post(url, json=payload)
+        assert rejected.status_code == 422
+        assert rejected.json()["error"]["code"] == "current_week_evidence_unresolved"
+        assert "weeks" not in rejected.json()

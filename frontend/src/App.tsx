@@ -7,7 +7,7 @@ import { Activity, CalendarDays, Database, FlaskConical, History, Menu, Moon, Re
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./types/api";
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
-import { ProjectedBaseline } from "./ProjectedBaseline";
+import { ObservedLineupProjection, ProjectedBaseline } from "./ProjectedBaseline";
 import { LeagueMatchups } from "./LeagueMatchups";
 import { TransactionsWorkspace } from "./TransactionsWorkspace";
 import { SimulationCenter } from "./SimulationCenter";
@@ -242,6 +242,7 @@ export function App() {
       <details><summary>Projected season details</summary>
         {projection.state.status==="available" && <ProjectedBaseline snapshot={selected} projection={projection}/>}
       </details>
+      <ObservedLineupProjection key={forecastSnapshotKey} snapshot={selected}/>
     </div>:(["transactions","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
       <p role="status" className="runtime-caveat">Loading Transactions context...</p>:<TransactionsWorkspace
       key={`${forecastSnapshotKey}:${managerState.selected}`} snapshot={selected}

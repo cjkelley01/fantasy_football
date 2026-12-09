@@ -77,8 +77,8 @@ export const api = {
       canonical_sha256: snapshot.canonical_sha256,
       scenario, ...policy,
     }, signal),
-  projectedBaseline: (snapshot: SnapshotSummary, signal?: AbortSignal) =>
-    postJson<ProjectedBaselineResult>("/api/v1/analyses/projected-baseline", {
+  projectedBaseline: (snapshot: SnapshotSummary, signal?: AbortSignal, observedLineup = false) =>
+    postJson<ProjectedBaselineResult>(observedLineup ? "/api/v1/analyses/observed-lineup-projection" : "/api/v1/analyses/projected-baseline", {
       snapshot: {snapshot_id: snapshot.snapshot_id, league_id: snapshot.league_id, season: snapshot.season},
       canonical_sha256: snapshot.canonical_sha256,
       ...projectedBaselinePolicy,

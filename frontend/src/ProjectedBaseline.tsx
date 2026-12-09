@@ -1,5 +1,27 @@
+import {useState} from "react";
 import type {SnapshotSummary} from "./types/api";
-import type {ProjectedSeasonState} from "./useProjectedSeason";
+import {useProjectedSeason, type ProjectedSeasonState} from "./useProjectedSeason";
+
+const snapshotTime = new Intl.DateTimeFormat(undefined, {dateStyle:"medium", timeStyle:"short"});
+
+export function ObservedLineupProjection({snapshot}: {snapshot: SnapshotSummary}) {
+  const [requested, setRequested] = useState(false);
+  const projection = useProjectedSeason(requested ? snapshot : undefined, true);
+  const {state} = projection;
+  const captured = new Date(snapshot.retrieval_finished_at_utc);
+  return <section className="analytics-panel" aria-label="Observed-lineup season projection">
+    <h2>Observed-lineup season projection</h2>
+    <p>One deterministic season using the verified saved lineup in week {snapshot.first_simulation_week}.
+      The official shared forecast has separate eligibility rules.</p>
+    {Number.isFinite(captured.getTime()) && <p>Snapshot retrieved <time dateTime={captured.toISOString()}>
+      {snapshotTime.format(captured)}</time></p>}
+    {!requested ? <button className="workspace-action" onClick={()=>setRequested(true)}>Project from saved lineup</button>
+      : state.status !== "available" ? <ProjectionReadiness projection={projection}/>
+      : state.result.status !== "complete" ? <p role="status">Observed-lineup projection unavailable.
+        {" "}{state.result.unresolved_capabilities.join(" ")}</p>
+      : <ProjectedBaseline snapshot={snapshot} projection={projection} embedded/>}
+  </section>;
+}
 
 export function ProjectionReadiness({projection}: {projection: ProjectedSeasonState}) {
   const {state, retry} = projection;
@@ -13,17 +35,18 @@ export function ProjectionReadiness({projection}: {projection: ProjectedSeasonSt
   return <p role="status">Preparing the projected season...</p>;
 }
 
-export function ProjectedBaseline({snapshot, projection, openSimulation}: {
+export function ProjectedBaseline({snapshot, projection, openSimulation, embedded}: {
   snapshot: SnapshotSummary;
   projection: ProjectedSeasonState;
   openSimulation?: () => void;
+  embedded?: boolean;
 }) {
   const result = projection.state.status === "available" ? projection.state.result : null;
   const team = (id: number | null) => id === null ? "TBD" :
     snapshot.teams.find(item => item.team_id === id)?.display_name ?? String(id);
   const player = (id: number) => snapshot.players.find(item => item.player_id === id)?.display_name ?? String(id);
-  return <section className="analytics-panel" aria-labelledby="projected-season">
-    <h2 id="projected-season">Projected season</h2>
+  return <section className="analytics-panel" aria-label="Projected season details">
+    {!embedded && <h2>Projected season</h2>}
     <p>Evaluate one season using observed scores and projections where supported. Use Monte Carlo for probability estimates.</p>
     <ProjectionReadiness projection={projection}/>
     {openSimulation && <button onClick={openSimulation}>Open Monte Carlo</button>}

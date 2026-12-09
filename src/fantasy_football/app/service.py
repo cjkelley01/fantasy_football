@@ -730,7 +730,7 @@ class ApplicationService:
         )
 
     def run_projected_baseline(
-        self, request: ProjectedBaselineRequest
+self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
     ) -> ProjectedBaselineResult:
         from fantasy_football.app.projected_baseline import project_baseline
 
@@ -746,7 +746,7 @@ class ApplicationService:
         from fantasy_football.season_simulator import SeasonSimulationError
 
         try:
-            return project_baseline(loaded, request)
+            result = project_baseline(loaded, request, observed_lineup=observed_lineup)
         except CurrentWeekEvidenceError as exc:
             raise ApplicationServiceError(
                 "current_week_evidence_unresolved", "unsupported_configuration", str(exc)
@@ -755,6 +755,12 @@ class ApplicationService:
             raise ApplicationServiceError(
                 "engine_request_rejected", "unsupported_configuration", str(exc)
             ) from exc
+        if observed_lineup and result.status != "complete":
+            raise ApplicationServiceError(
+                "engine_request_rejected", "unsupported_configuration",
+                "The observed-lineup projection is incomplete. " + " ".join(result.unresolved_capabilities),
+            )
+        return result
 
     def run_projected_scenario(self, request: ProjectedScenarioRequest) -> ProjectedScenarioResult:
         from fantasy_football.app.projected_baseline import (
