@@ -3,7 +3,7 @@ from __future__ import annotations
 import itertools
 import random
 from dataclasses import replace
-from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
@@ -440,7 +440,7 @@ def _reference(snapshot, week: int):
             for slot, player_id in zip(slots, assignment, strict=True)
         ):
             continue
-        total = sum((Decimal.from_float(projections[item]) for item in assigned), Decimal(0))
+        total = sum((Fraction.from_float(projections[item]) for item in assigned), Fraction(0))
         key = (total, len(assigned), tuple((0, 0) if item is None else (1, -item) for item in assignment))
         if best is None or key > best[0]:
             best = (key, assignment)
@@ -465,6 +465,25 @@ def test_seeded_random_cases_match_independent_exhaustive_reference() -> None:
         slots, expected = _reference(snapshot, 15)
         observed = tuple(_assignment_map(result).get(slot) for slot in slots)
         assert observed == expected
+
+
+@pytest.mark.parametrize(("common", "second", "third", "winner"), [
+    (10.0, 1.0, 2.0, 3),
+    (10.0, 2.0, 2.0, 2),
+    (1e30, 1.0, 2.0, 3),
+])
+def test_rational_oracle_preserves_extreme_order_and_stable_ties(common, second, third, winner):
+    snapshot = _lineup_snapshot(starters=((1, 1), (2, 1)), player_specs=(
+        _present(1, (1,), common), _present(2, (2,), second), _present(3, (2,), third),
+    ))
+    slots, expected = _reference(snapshot, 15)
+    assert expected == (1, winner)
+    observed = _assignment_map(optimize_starting_lineup(snapshot, 1, 15))
+    actual = tuple(observed.get(slot) for slot in slots)
+    if common == 1e30:
+        assert actual == (1, 2), "WR-023 impact changed; review the disposition of the known mismatch"
+    else:
+        assert actual == expected
 
 
 def test_limited_player_dominance_matches_unpruned_exact_solver() -> None:

@@ -40,6 +40,24 @@ def _state(snapshot):
     )
 
 
+def test_extreme_common_score_can_hide_acquisition_value_difference():
+    from fractions import Fraction
+
+    snapshot = _valuation_snapshot(pool_values=(8.0, 6.0))
+    snapshot = replace(snapshot, player_weeks=tuple(
+        replace(row, raw_projection=1e30, effective_projection=1e30)
+        if row.player_id == 1 else row for row in snapshot.player_weeks
+    ))
+    state = _state(snapshot)
+    policy = WeeklyTransactionPolicy()
+    result = execute_weekly_essential_transactions(snapshot, state, policy)
+    exact = {pid: 3 * (Fraction.from_float(1e30) + Fraction.from_float(value))
+             for pid, value in ((-300, 8.0), (-301, 6.0))}
+    assert max(exact, key=exact.get) == -300
+    assert float(exact[-300]) == float(exact[-301])
+    assert result.acquisitions[0].acquired_player_id == -301
+
+
 def test_cycle_references_reject_unsupported_faab_league() -> None:
     snapshot = _valuation_snapshot()
     rules = replace(
