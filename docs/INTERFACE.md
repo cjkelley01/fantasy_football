@@ -236,6 +236,8 @@ The League Matchups scoreboard groups the active snapshot's schedule and verifie
 
 ## Opportunity Explorer
 
+Action search requires ordinary modeled bench capacity. When an ESPN snapshot preserves an observed bench overflow, an action-search attempt reports that limitation. A subsequent saved snapshot with ordinary roster capacity is required to use that search.
+
 Discover includes the action-search configuration, using the active snapshot
 and manager where available. Submission is explicit. Search status appears
 beside the form and completed evidence opens in Discover. Detailed monitoring
