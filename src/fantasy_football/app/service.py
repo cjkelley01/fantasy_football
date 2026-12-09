@@ -1139,6 +1139,16 @@ class ApplicationService:
         if enforce_synchronous_policy:
             self._validate_synchronous_search_resources(request)
         loaded = self._load(request.snapshot)
+        from fantasy_football.observed_overflow import observed_bench_overflow_teams
+
+        overflow_teams = observed_bench_overflow_teams(loaded.snapshot)
+        if overflow_teams:
+            raise ApplicationServiceError(
+                "action_search_observed_overflow_unsupported", "unsupported_configuration",
+                "Action search requires ordinary bench capacity. This snapshot preserves an ESPN-observed "
+                "bench overflow. Refresh after ESPN shows a legal roster.",
+                snapshot_id=request.snapshot.snapshot_id,
+            )
         state = initialize_evolving_state(
             loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
             ir_policy=IRPolicy(request.simulation.ir_policy),
