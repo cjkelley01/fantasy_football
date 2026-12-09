@@ -735,8 +735,6 @@ class BackgroundRunCoordinator:
                     "Requested simulation paths exceed the background admission policy.",
                     requested_paths=request.simulation.path_count, maximum_paths=maximum,
                 )
-        if run_type == "baseline":
-            self.service.validate_baseline_scoring_boundary(request, loaded.snapshot)
         return loaded
 
     def submit(self, run_type: Literal["baseline", "manual_scenario", "action_search"], request) -> BackgroundRunSubmission:
@@ -747,7 +745,10 @@ class BackgroundRunCoordinator:
         submission, reused = self._submit("baseline", request, reuse_baseline=True, automatic=automatic)
         return BaselineAdmission(**submission.model_dump(), reused=reused)
 
-    def _compatible_completed_baseline(self, row, request: BaselineAnalysisRequest, canonical_sha256: str) -> bool:
+    def _compatible_completed_baseline(
+        self, row, request: BaselineAnalysisRequest, canonical_sha256: str,
+        overflow_identity: tuple[str, str, str] | None,
+    ) -> bool:
         try:
             result = BaselineAnalysisResult.model_validate_json(row["result_json"])
         except ValidationError:
@@ -769,6 +770,13 @@ class BackgroundRunCoordinator:
             and provenance.master_seed == request.simulation.master_seed
             and provenance.first_path_index == request.simulation.first_path_index
             and provenance.requested_path_count == result.requested_paths
+            and (
+                overflow_identity is None or overflow_identity == (
+                    provenance.simulation_config_sha256,
+                    provenance.engine_run_identity_sha256,
+                    result.precision_config_sha256,
+                )
+            )
         )
 
     def _submit(
@@ -776,6 +784,12 @@ class BackgroundRunCoordinator:
         request, *, reuse_baseline: bool, automatic: bool = False,
     ) -> tuple[BackgroundRunSubmission, bool]:
         loaded = self._validate(run_type, request)
+        overflow_identity = None
+        if run_type == "baseline":
+            self.service.validate_baseline_scoring_boundary(request, loaded.snapshot)
+            state = self.service.baseline_overflow_initial_state(loaded, request)
+            if reuse_baseline:
+                overflow_identity = self.service.baseline_overflow_identity(loaded, request, state)
         payload = request.model_dump_json()
         with self._lock:
             if self._closing:
@@ -786,7 +800,7 @@ class BackgroundRunCoordinator:
             if reuse_baseline:
                 for row in self.store.matching_baselines(request.snapshot.snapshot_id, payload):
                     if row["status"] != "completed" or self._compatible_completed_baseline(
-                        row, request, loaded.metadata.canonical_sha256,
+                        row, request, loaded.metadata.canonical_sha256, overflow_identity,
                     ):
                         return BackgroundRunSubmission(
                             run_id=row["run_id"], run_type="baseline",
@@ -902,6 +916,7 @@ class BackgroundRunCoordinator:
                         "partial_week_trade_timing_unresolved",
                         "partial_week_action_search_unsupported",
                         "action_search_observed_overflow_unsupported",
+                        "baseline_observed_overflow_unverified",
                     }
                 ):
                     error_code = exc.code

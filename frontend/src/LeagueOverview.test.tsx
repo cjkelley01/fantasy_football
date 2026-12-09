@@ -16,6 +16,26 @@ const result=(record:BackgroundRunRecord,incomplete=false):BackgroundBaselineRes
 
 afterEach(()=>vi.restoreAllMocks());
 
+test("Playoff Race uses only the verified shared forecast for observed overflow", async () => {
+  const overflow = {...snapshot,
+    league_structure:{...snapshot.league_structure!,lineup_slot_capacities:[[20,1,"bench"]] as const},
+    roster_assignments:[{team_id:1,player_id:1,lineup_slot_id:20},{team_id:1,player_id:2,lineup_slot_id:20}],
+  };
+  const record = {...run("verified-overflow","2026-10-21T12:00:00Z"), expires_at_utc:"2099-01-01T00:00:00Z"};
+  const raw = result(record).result;
+  const shared = vi.spyOn(api,"sharedForecast")
+    .mockResolvedValueOnce({snapshot:overflow,run:record,
+      result:{...raw,league_wide_precision_reached:false,stopping_reason:"maximum_paths_reached"}})
+    .mockResolvedValueOnce(null);
+  const rawRead = vi.spyOn(api,"runResult");
+  const view = render(<CommandCenter layered snapshot={overflow} runs={[record]}/>);
+  expect(await screen.findByText(/league-wide precision target was not reached/)).toBeVisible();
+  view.rerender(<CommandCenter layered snapshot={overflow} runs={[record,{...record,run_id:"unverified"}]}/>);
+  await waitFor(()=>expect(shared).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText(/league-wide precision target was not reached/)).not.toBeInTheDocument();
+  expect(rawRead).not.toHaveBeenCalled();
+});
+
 test.each([false, true])("keeps an earlier saved forecast when the current snapshot lacks an eligible result (completed manual run: %s)", async (completedManual) => {
   const prior = {...snapshot, snapshot_id:"prior-snapshot", canonical_sha256:"1".repeat(64)};
   const record = {...run("prior-run","2026-10-20T12:00:00Z"), snapshot_id:prior.snapshot_id,

@@ -102,5 +102,20 @@ def shared_forecast(
             live = service.inspect_snapshot(request.snapshot).live_scoring
             if live is not None and not live.partial_week_simulation_required:
                 continue
+        else:
+            loaded = service._load(request.snapshot)
+            try:
+                state = service.baseline_overflow_initial_state(loaded, request)
+            except ApplicationServiceError as error:
+                if error.code != "baseline_observed_overflow_unverified":
+                    raise
+                continue
+            identity = service.baseline_overflow_identity(loaded, request, state)
+            if identity is not None and identity != (
+                provenance.simulation_config_sha256,
+                provenance.engine_run_identity_sha256,
+                result.precision_config_sha256,
+            ):
+                continue
         return SharedForecast(snapshot=source, run=run, result=result)
     return None
