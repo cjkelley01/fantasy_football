@@ -9,6 +9,7 @@ import type {
   RecentLeagueResults,
   CglHistory,
   SnapshotSummary,
+  WeeklyLineupDecision,
   SharedForecast,
   LeagueRefreshProfile, SnapshotRefreshRequest, SnapshotRefreshSubmission,
   SnapshotRefreshRecord, SnapshotRefreshResult,
@@ -84,6 +85,8 @@ export const api = {
     }, signal),
   health: (signal?: AbortSignal) => getJson<HealthResponse>("/api/v1/health", signal),
   snapshots: (signal?: AbortSignal) => getJson<readonly SnapshotSummary[]>("/api/v1/snapshots", signal),
+  weeklyLineup: (snapshotId: string, teamId: number, signal?: AbortSignal) =>
+    getJson<WeeklyLineupDecision>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}/teams/${teamId}/weekly-lineup`, signal),
   snapshot: (snapshotId: string, signal?: AbortSignal) =>
     getJson<SnapshotSummary>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}`, signal),
   sharedForecast: (snapshot: SnapshotSummary, signal?: AbortSignal) =>

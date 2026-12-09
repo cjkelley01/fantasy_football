@@ -486,6 +486,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | GET | `/api/v1/health` | `none` | `HealthResponse` | 200 |
 | GET | `/api/v1/history/cgl` | `none` | `CglHistory` or JSON null | 200 |
 | GET | `/api/v1/snapshots` | `none` | `array[SnapshotSummary]` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/teams/{team_id}/weekly-lineup` | `none` | `WeeklyLineupDecision` | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}` | `none` | `SnapshotSummary` | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/managers` | `none` | `ManagerPerspectives` or JSON null | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}/shared-forecast` | query `league_id`, `season` | `SharedForecast` or JSON null | 200 |
@@ -649,6 +650,8 @@ After validation, background submission checks closing/queue capacity under lock
 `response_candidate_limit` (1–500, default 100) bounds serialized action-search summary rows and sets response_truncated; it does **not** cap the candidate universe or evaluation. Background observation copies all generated retained candidates independently of that display limit. Generation/state/path/time bounds can leave analytical coverage, precision or ranking incomplete and must disclose actual exposure. Search deadlines are cooperative at safe boundaries; an active exact batch can overrun and reports wall_clock_overrun_seconds while retaining completed work. These application budgets are not CPU/RSS isolation, a physical-memory ceiling or a throughput/precision guarantee. [Process workers and resource policies](#process-workers-and-resource-policies) owns numerical execution; [Preflight, bounded execution and trusted indexing](#preflight-bounded-execution-and-trusted-indexing) owns effective search limits.
 
 ### Wire schema registry
+
+Weekly lineup guidance is an on-demand read of one immutable snapshot and team. The service requires the current saved scoring week to be the verified unplayed boundary and uses current-week source reconciliation to verify changeable assignments and score evidence. It passes configured starter and bench slots, owned non-reserve players, eligibility and supported pregame projections to the existing deterministic roster-slot optimizer. Reserve assignments stay fixed. The complete roster assignment is checked with the existing proposed-lineup validator before returning starters. A missing boundary, unsupported scoring or permission evidence, or incomplete legal solution returns `weekly_lineup_unavailable`. There is no live refresh or transaction submission. `WeeklyLineupDecision` identifies snapshot, canonical SHA-256, team, scoring week and retrieval time, and returns each starter's player ID, slot ID and projected points for both lineups with their totals.
 
 | DTO | Fields: required unless marked `?`; types, bounds and defaults |
 |---|---|

@@ -165,6 +165,24 @@ export interface SnapshotSummary {
   readonly live_scoring?:LiveScoringSummary|null;
 }
 
+export interface WeeklyStarter {
+  readonly player_id: number;
+  readonly lineup_slot_id: number;
+  readonly projected_points: number;
+}
+
+export interface WeeklyLineupDecision {
+  readonly snapshot_id: string;
+  readonly canonical_sha256: string;
+  readonly team_id: number;
+  readonly scoring_week: number;
+  readonly retrieval_finished_at_utc: string;
+  readonly saved_starters: readonly WeeklyStarter[];
+  readonly projected_starters: readonly WeeklyStarter[];
+  readonly saved_projected_points: number;
+  readonly optimized_projected_points: number;
+}
+
 export interface BackgroundRunRecord {
   readonly api_schema_version: "1.0";
   readonly run_id: string;
