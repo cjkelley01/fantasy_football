@@ -263,6 +263,18 @@ Operational evidence must identify revision/working tree, environment, workload 
 
 ### Background baseline Windows probe
 
+The December 9, 2026 local CGL Week 14 acceptance run evaluated the saved
+observed lineup. It completed 1,000 of 1,000 paths with zero incomplete paths,
+in 43.55 seconds from start to completion. The run reached its path cap. Of
+224 reported intervals, 204 met the five-percentage-point half-width target
+at the configured 95% simultaneous family confidence. The widest half-width
+was 5.76 percentage points, and league-wide precision was unmet. The
+pregame observed-lineup run is retained analytical evidence. The existing
+shared-forecast eligibility rule excludes it. The unplayed snapshot and
+original run records were copied to ignored local evidence storage. The
+capture establishes the saved pregame context, with active-game transition
+and fantasy settlement evidence still outstanding.
+
 A disposable Windows HTTP server used a copied saved CGL snapshot, with ESPN
 refresh disabled, to compare fixed 25-path baselines under one- and two-worker
 policies. Retained results matched exactly apart from application-execution
