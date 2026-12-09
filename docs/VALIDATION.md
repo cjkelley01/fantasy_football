@@ -50,9 +50,9 @@ The invariant comes from its current owner; the reference establishes only its d
 
 ### Exactness and unresolved mechanics
 
-**Exact Finite-Score Objective Ordering** addresses the synthetic Decimal-context and rounded-valuation counterexamples. The two-slot example selects (1,3), matching the rational oracle. The acquisition regression selects the exact higher-value roster even when the two alternatives report the same float total. Independent technical review and the changed-output compatibility gate remain required.
+**Exact Finite-Score Objective Ordering** addresses the synthetic Decimal-context and rounded-valuation counterexamples. The two-slot example selects (1,3), matching the rational oracle. The acquisition regression selects the exact higher-value roster even when the two alternatives report the same float total. The reviewed production correction and policy identity follow-up merged in [PR #241](https://github.com/tdkelley2001/fantasy_football/pull/241). Representative CGL execution and release acceptance remain separate.
 
-**Incomplete-Valuation Transaction Selection** stops before executing a plan if another eligible legal effect has incomplete V(R). The mixed-valuation regression exercises a complete alternative alongside the incomplete branch. Production and the independent sequential reference retain the same state, while the reference reports `determination_complete=False`. The season stops before scoring and Monte Carlo records an incomplete path or rejects strict completion, with no zero substitution. This is synthetic verification and remains subject to independent review.
+**Incomplete-Valuation Transaction Selection** stops before executing a plan if another eligible legal effect has incomplete V(R). The mixed-valuation regression exercises a complete alternative alongside the incomplete branch. Production and the independent sequential reference retain the same state, while the reference reports `determination_complete=False`. The season stops before scoring and Monte Carlo records an incomplete path or rejects strict completion, with no zero substitution. This is synthetic verification. The correction merged after independent review in [PR #235](https://github.com/tdkelley2001/fantasy_football/pull/235).
 
 ## Numerical correctness and reproducibility
 
@@ -267,6 +267,23 @@ Finalist validation must compare recall against broad/full evaluation, retaining
 ## Operational validation and release limitations
 
 Operational evidence must identify revision/working tree, environment, workload dimensions, policies, paths/workers, sample method, repeated-run counts, commands/results, exclusions and independent disposition. [CONTRIBUTING](../CONTRIBUTING.md#tier-4-release-verification) owns procedures and [integration selection](../CONTRIBUTING.md#tier-5-explicitly-authorized-integration); [application contracts](TECHNICAL_REFERENCE.md#http-api-dtos-and-evolution) owns runtime/API/storage behavior. This chapter states acceptance and evidence limits, not new developer commands, runtime defaults or integration authorization.
+
+### CGL weekly manager functional acceptance
+
+The saved December 2, 2026 Week 13 pregame snapshot supported the bounded
+private-beta workflow. An authentic immediate free-agent add/drop was evaluated
+and retained with eight matched paths and reopened from Prior analyses. The
+existing shared forecast selected an eligible baseline with all eight paths
+complete and zero incomplete paths. Home labeled it as an earlier snapshot
+forecast when viewing Week 14 and opened the exact retained run and source
+snapshot in Playoff Race, including after reload. My Team, Transactions and
+Season Archive carried the same manager perspective. Reload restored the latest
+workspace snapshot. The saved Week 14 lineup check separately verified legal
+pregame starter changes.
+
+This evidence establishes functional integration. Both runs missed their precision
+targets. Current-snapshot capacity and forecast compatibility, representative
+performance, and formal release acceptance retain their separate gates.
 
 ### Background baseline Windows probe
 

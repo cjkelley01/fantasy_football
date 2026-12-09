@@ -30,6 +30,7 @@ from fantasy_football.monte_carlo_parallel import (
     run_monte_carlo_batch_parallel,
 )
 from fantasy_football.monte_carlo_precision import PrecisionConfiguration
+from fantasy_football.observed_overflow import VERIFIED_PREGAME_OVERFLOW
 from fantasy_football.player_outcomes import PlayerOutcomeModel
 from fantasy_football.roster_value import value_roster_for_ordering
 from fantasy_football.scenario_evaluator import (
@@ -66,7 +67,10 @@ from fantasy_football.trade_evaluation import (
     completed_state_fingerprint,
     reuse_search_snapshot,
 )
-from fantasy_football.trade_screening import VALUATION_POLICY_ID, TradeScreeningConfiguration
+from fantasy_football.trade_screening import (
+    VALUATION_POLICY_ID,
+    TradeScreeningConfiguration,
+)
 from fantasy_football.weekly_transactions import WaiverBoundaryPolicy
 
 
@@ -787,6 +791,8 @@ def _candidate(
         if threshold is not None:
             passed = completed_exact - baseline_exact >= score_units(threshold)
     assumptions = set(completed.assumptions)
+    if VERIFIED_PREGAME_OVERFLOW in baseline.assumption_ids:
+        assumptions.add(VERIFIED_PREGAME_OVERFLOW)
     caveats = {"no_espn_transaction_submitted"}
     if conditional:
         assumptions.add("modeled_weekly_waiver_boundary_v1")

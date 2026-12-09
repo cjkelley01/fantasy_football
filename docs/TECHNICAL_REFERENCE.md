@@ -1206,6 +1206,17 @@ cache. Compact transactions on an exempt team defer to the reference
 transition before committing any mutation. See [modeled state
 legality](METHODOLOGY.md#legal-state-and-explicit-model-conventions).
 
+Standalone acquisition searches can reuse that team-scoped exception on a
+verified fully unplayed snapshot. Admission independently verifies current roster
+assignments and individual lineup permissions from immutable captures. Both
+paired arms start from validated states tied to the same snapshot. An untouched
+team can keep its original bench assignments. A changed team must finish within
+ordinary capacity, and correction consumes the permission. Retained candidate
+details disclose the source-verified initial exception. This boundary authorizes
+standalone acquisitions and their ordinary drop path. Trade and combined searches
+on overflow snapshots, partial-week initial edits, and unverified evidence still
+fail closed. Official shared baseline admission is separately governed.
+
 Browser refresh preserves the ESPN current period without asserting an ordinary V1 safe boundary. Snapshot preservation and execution permission remain separate. The diagnostic/CLI strict explicit-week behavior is unchanged. Refresh failures distinguish configuration, authentication, transport, translation, canonical validation, storage and inspection using safe codes/messages without logging private exception text. Publication remains immutable. Before ESPN retrieval, refresh checks the existing configured database and schema. Missing or inaccessible stores return a storage diagnostic. Restore the configured file or restart with its correct path, then retry.
 
 `WAR_ROOM_AUTO_REFRESH=true` explicitly enables startup retrieval; default false displays the newest cached snapshot for the configured league/season. Startup submissions require that persistent authorization and reuse process-local active/recent attempts for five minutes; manual retries remain explicit. This is not a durable cross-process scheduler. Saved historical snapshots remain available in league context. No private configured database is opened by credential-free verification.
