@@ -39,7 +39,7 @@ from fantasy_football.app.contracts import (
     TeamScenarioResult,
 )
 from fantasy_football.app.service import ApplicationService, ApplicationServiceError, _sha256
-from fantasy_football.monte_carlo import MonteCarloCancelled
+from fantasy_football.monte_carlo import MonteCarloCancelled, TransactionValuationIncomplete
 from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
 from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
 from fantasy_football.postseason import PostseasonCapabilityError
@@ -908,6 +908,9 @@ class BackgroundRunCoordinator:
                 if isinstance(exc, PostseasonCapabilityError):
                     error_code = exc.code
                     error_message = exc.safe_message
+                if isinstance(exc, TransactionValuationIncomplete):
+                    error_code = "transaction_valuation_unresolved"
+                    error_message = str(exc)
                 committed = self.store.finish(
                     run_id, "failed", stop_reason="engine_error",
                     error_code=error_code,

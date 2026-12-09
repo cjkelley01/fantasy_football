@@ -949,6 +949,22 @@ def test_known_postseason_capability_failure_preserves_safe_semantic_code(
     _wait_released(coordinator)
 
 
+def test_known_transaction_valuation_failure_cannot_publish_a_search(background, monkeypatch) -> None:
+    from fantasy_football.monte_carlo import TransactionValuationIncomplete
+
+    snapshot, service, store, coordinator = background
+
+    def fail(*args, **kwargs):
+        raise TransactionValuationIncomplete("Eligible transaction valuation was incomplete.")
+
+    monkeypatch.setattr(service, "run_action_search", fail)
+    terminal = _wait(store, coordinator.submit("action_search", _action_request(snapshot)).run_id)
+    assert terminal.status == "failed"
+    assert terminal.error_code == "transaction_valuation_unresolved"
+    assert terminal.error_message == "Eligible transaction valuation was incomplete."
+    assert not terminal.result_available
+
+
 def test_terminal_runs_release_transient_coordinator_references(background) -> None:
     snapshot, _service, store, coordinator = background
     request = BaselineAnalysisRequest(

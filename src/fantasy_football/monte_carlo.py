@@ -68,6 +68,10 @@ class MonteCarloError(ValueError):
     """Raised for invalid configuration, path execution, or reconciliation."""
 
 
+class TransactionValuationIncomplete(MonteCarloError):
+    """A required complete path reached an indeterminate transaction decision."""
+
+
 class MonteCarloCancelled(Exception):
     """A cooperative stop discarded an unpublished path batch."""
 
@@ -234,6 +238,8 @@ def _deterministic_value(value):
         }
         if value.automatic_rosters is not None:
             result["automatic_rosters"] = _deterministic_value(value.automatic_rosters)
+        else:
+            result["incomplete_valuation_policy"] = "stop_before_unresolved_selection_v1"
         return result
     if is_dataclass(value):
         return {
@@ -784,6 +790,11 @@ def run_monte_carlo_path(
         teams,
     )
     if config.require_complete and season.status is not SeasonCompletionStatus.COMPLETE:
+        if any("_transaction_valuation_unresolved_for_team_" in reason
+               for reason in season.unresolved_capabilities):
+            raise TransactionValuationIncomplete(
+                f"Path {path_index} stopped because an eligible transaction had incomplete valuation evidence."
+            )
         raise MonteCarloError(
             f"path {path_index} is capability-incomplete: {season.unresolved_capabilities}"
         )
