@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import os
+import zlib
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -118,7 +119,7 @@ def check_captures(output_root: Path, week: int, expected: list[datetime], now: 
                 if not started <= observed <= finished or digest != source["payload_sha256"]:
                     raise ValueError
             starts.add(started)
-        except (OSError, EOFError, ValueError, TypeError, KeyError):
+        except (OSError, EOFError, ValueError, TypeError, KeyError, zlib.error):
             invalid += 1
 
     missed = 0

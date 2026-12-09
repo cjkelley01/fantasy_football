@@ -66,5 +66,6 @@ def test_capture_pins_player_pages_and_scoreboard_to_target_week_across_rollover
 
     evidence["sources"][1]["payload"]["score"] = 1
     capture.write_capture(evidence, directory)
+    (directory / "capture-corrupt.partial.json.gz").write_bytes(b"not a gzip capture")
     assert capture.check_captures(directory, 14, [trigger], datetime.now(timezone.utc)) == 1
-    assert "unreadable or incomplete" in capsys.readouterr().out
+    assert "2 unreadable or incomplete" in capsys.readouterr().out
