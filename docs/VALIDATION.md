@@ -145,6 +145,49 @@ The aspirational 10,000 complete paths/60-second target (ten-second stretch) is 
 
 Future performance acceptance requires repeated wall/CPU throughput, peak parent and aggregate-child memory, startup/JIT/serialization, worker scaling, polling/query latency and logical versus physical SQLite/WAL storage on representative pools, rosters, horizons and contested transactions. Profile generation/legality, completion/V(R), simulation and result transfer separately. Any cache/compiled/vectorized optimization must preserve standalone validation, complete snapshot/companion/lineup/lock/cutoff/carry/source-time/path-realization binding and exact reference sequences, states, objectives/ties, paths and worker/batch/resume parity. Existing small-fixture timings cannot select an arbitrary league's resource policy.
 
+#### Saved CGL WR-008 measurements
+
+The December 2, 2026 pregame CGL snapshot had 14 teams, 1,064 players,
+232 roster entries and 6,384 player-weeks. The fixed-prefix runs covered
+Weeks 13–18 on Windows build 26300 and Python 3.12.10. They used the current
+automatic baseline model and roster settings, seed 20261030, first path index 0 and one final
+precision look per path budget. The target was a 0.5 percentage-point
+half-width at 95% simultaneous family confidence. The application ran from
+the tree of `d028bcf` with read-only snapshot access and disposable run stores.
+No ESPN refresh occurred.
+
+| Complete paths | Numerical children allowed | Engine seconds | Submit to retained result seconds | Peak parent / aggregate child / simultaneous tree RSS, MiB | Intervals meeting target | Widest half-width, percentage points |
+|---:|---:|---:|---:|---|---:|---:|
+| 1,000 | 1 | 59.99 | 63.04 | 887.3 / 188.3 / 988.6 | 0 / 224 | 5.794 |
+| 1,000 | 2 | 32.72 | 35.82 | 888.9 / 375.3 / 1,177.2 | 0 / 224 | 5.794 |
+| 5,000 | 2 | 154.39 | 157.77 | 886.5 / 375.5 / 1,181.7 | 91 / 224 | 2.605 |
+| 10,000 | 2 | 297.90 | 301.23 | 889.8 / 375.4 / 1,192.8 | 104 / 224 | 1.843 |
+
+Engine time covers numerical execution including startup, the final precision
+look and aggregation. Submit-to-result was measured locally through application
+HTTP handlers and includes result persistence and polling. RSS was sampled
+every 100 ms; the harness parent also held snapshot inspection data. These are
+single observations. All requested paths completed, and league-wide precision
+remained unmet. The two 1,000-path retained results matched after application
+provenance was removed. A separate 128-path comparison against `9b569d9`
+matched every path summary and aggregate field after excluding the two
+intentionally versioned WR-023 identity fields.
+
+A bounded 12-path serial profile attributed 1.61 of 2.68 profiled season
+seconds to weekly transaction handling, including 0.76 seconds of one-time
+ownership source preparation. IR reconciliation, acquisition planning and
+lineup solves contributed to recurring path work. Use the wall times in the
+table for throughput. The path engine accounts for most end-to-end time at 1,000 paths
+and above. This supports a targeted follow-up profile of recurring roster
+and lineup costs before selecting another optimization.
+
+A separate Week 14 measurement used the [overflow acquisition branch](https://github.com/tdkelley2001/fantasy_football/pull/242)
+at `c35c685`. One standalone free-agent add/drop completed with 64 matched
+paths in each arm. The search engine took 11.49 seconds, and submit to retained
+result took 15.64 seconds. Candidate and evaluation coverage were complete for
+the one declared option. The paired precision target was unmet and ranking
+remained unresolved.
+
 WR-008 baseline checkpoint comparison against `52ba480` used the same local saved snapshot, Normal parameters, seed, modeled weekly waiver policy, and single-worker application service. Full precision-result digests matched for both comparisons. The 25-path request with one checkpoint took 9.72 seconds before and 10.36 seconds after. The 100-path request with 16 checkpoints took 41.97 seconds before and 28.95 seconds after. These are single Windows wall-time observations excluding browser, queue and result persistence. Memory and 1,000-plus paths were outside this comparison.
 On the separate four-worker benchmark branch, the following comparisons
 measured the roster changes.
