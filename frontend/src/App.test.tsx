@@ -202,7 +202,7 @@ test("remembers a manager perspective without changing the active snapshot", asy
   await screen.findByRole("heading", {name:snapshot.league_name! });
   const selector = await screen.findByRole("combobox", { name: "Manager perspective" });
   const value = JSON.stringify(["manager-a", 1]);
-  expect(within(screen.getByRole("banner",{name:"War Room"})).getByRole("combobox",{ name: "Manager perspective" })).toBe(selector);
+  expect(within(screen.getByRole("banner",{name:"GridironHQ"})).getByRole("combobox",{ name: "Manager perspective" })).toBe(selector);
   expect(selector).toHaveValue(JSON.stringify(["manager-b", 2]));
   await user.selectOptions(selector, value);
   const personal = screen.getByText("Your team / North Harbor", {selector:"summary"});
@@ -327,7 +327,7 @@ test("groups existing workspaces and keeps the archive reachable without snapsho
   render(<App />);
   await screen.findByRole("heading", { name: "No league data yet" });
   const nav = within(screen.getByRole("navigation",{name:"Primary navigation"}));
-  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","League Overview","Playoff Race","League Matchups","Season Archive","Records & Leaderboards","Transactions"]);
+  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","Transactions","League Overview","Matchups","Playoff Race","Season Archive","Record Book","Settings"]);
   expect(screen.queryByRole("navigation",{name:"Supporting views"})).not.toBeInTheDocument();
   await userEvent.setup().click(nav.getByRole("button",{name:"Season Archive"}));
   expect(await screen.findByText("CGL history is not configured.")).toBeInTheDocument();
@@ -347,7 +347,7 @@ test("ranks completed season records with ties and links to the filtered year", 
   }});
   const user = userEvent.setup();
   render(<App/>);
-  await user.click(screen.getByRole("button",{name:"Records & Leaderboards"}));
+  await user.click(screen.getByRole("button",{name:"Record Book"}));
   expect(window.location.pathname).toBe("/history/records");
   const wins = await screen.findByRole("table",{name:"Most regular-season wins"});
   expect(within(wins).getAllByRole("row").slice(1).map(row=>within(row).getAllByRole("cell")[0].textContent))
@@ -369,18 +369,33 @@ test("latest snapshot response wins a rapid selection race", async()=>{ const be
 test("unmount aborts effect-owned requests", ()=>{ const signals:AbortSignal[]=[]; vi.spyOn(globalThis,"fetch").mockImplementation((_input,init)=>{ if(init?.signal)signals.push(init.signal); return new Promise(()=>{}); }); const {unmount}=render(<App/>); unmount(); expect(signals.length).toBeGreaterThan(0); expect(signals.every(signal=>signal.aborted)).toBe(true); });
 test("navigates by keyboard to the final-state Trade Lab", async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await user.click(screen.getByRole("button",{name:"Transactions"})); const trade=screen.getByRole("button",{name:"Trade Analyzer"}); trade.focus(); await user.keyboard("{Enter}"); expect(screen.getByRole("heading",{name:/Build the exchange/})).toBeInTheDocument(); expect(screen.getByText(/War Room never submits a move to ESPN/)).toBeInTheDocument(); });
 test("navigates to the functional Simulation Center",async()=>{mockApi({runs:[]});const user=userEvent.setup();render(<App/>);await screen.findByRole("heading", {name:snapshot.league_name!});await user.click(screen.getByRole("button",{name:"Open run operations"}));expect(screen.getByRole("heading",{name:"Simulation Center"})).toBeInTheDocument();expect(screen.getByRole("button",{name:"Submit baseline"})).toBeInTheDocument();expect(screen.queryByText(/intentionally non-operational/)).not.toBeInTheDocument()});
-test("persists theme preference",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await user.click(screen.getByRole("button",{name:"Use light theme"})); expect(document.documentElement).toHaveAttribute("data-theme","light"); expect(localStorage.getItem("war-room-theme")).toBe("light"); });
+test("keeps one theme and persists accessible sidebar collapse",async()=>{
+  mockApi();
+  const user=userEvent.setup();
+  localStorage.setItem("war-room-theme","light");
+  const app=render(<App/>);
+  await screen.findByRole("heading",{name:snapshot.league_name!});
+  expect(screen.queryByRole("button",{name:/Use .* theme/})).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"Collapse sidebar"}));
+  expect(screen.getByRole("button",{name:"Expand sidebar"})).toHaveAttribute("aria-expanded","false");
+  app.unmount();
+  render(<App/>);
+  expect(screen.getByRole("button",{name:"Expand sidebar"})).toHaveAttribute("aria-expanded","false");
+  await user.click(screen.getByRole("button",{name:"Settings"}));
+  await user.click(screen.getByRole("button",{name:"Simulation Center"}));
+  expect(window.location.pathname).toBe("/tools/simulation");
+});
 test("renders empty snapshot state",async()=>{ mockApi({snapshots:[]}); render(<App/>); expect(await screen.findByRole("heading",{name:"No league data yet"})).toBeInTheDocument(); });
 test("publishes a configured ESPN profile without exposing credentials",async()=>{const user=userEvent.setup();let statusCalls=0;vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([]);if(url.includes("/runs"))return response([]);if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"private_credentials_configured",manual_rule_configuration_available:false});if(url.endsWith("/refreshes/current"))return response(null);if(url.endsWith("/refreshes")&&init?.method==="POST")return response({api_schema_version:"1.0",refresh_id:"refresh-1",status:"queued",created_at_utc:"2026-10-31T12:00:00Z"},202);if(url.endsWith("/refreshes/refresh-1")){statusCalls++;return response({api_schema_version:"1.0",refresh_id:"refresh-1",status:"completed",stage:"completed",league_id:42,season:2026,first_simulation_week:8,created_at_utc:"2026-10-31T12:00:00Z",started_at_utc:"2026-10-31T12:00:01Z",finished_at_utc:"2026-10-31T12:00:02Z",snapshot_id:snapshot.snapshot_id,publication_committed:true,error_code:null,error_message:null})}if(url.endsWith("/refreshes/refresh-1/result"))return response({api_schema_version:"1.0",refresh:{api_schema_version:"1.0",refresh_id:"refresh-1",status:"completed",stage:"completed",league_id:42,season:2026,first_simulation_week:8,created_at_utc:"2026-10-31T12:00:00Z",started_at_utc:"2026-10-31T12:00:01Z",finished_at_utc:"2026-10-31T12:00:02Z",snapshot_id:snapshot.snapshot_id,publication_committed:true,error_code:null,error_message:null},snapshot,validation_findings:["Teams reconciled: 8"],unresolved_capabilities:[]});throw new Error(url)});render(<App/>);await screen.findByRole("heading",{name:"No league data yet"});await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);expect(await screen.findByText("War Room retrieves your latest ESPN league information and automatically determines the current simulation period.")).toBeInTheDocument();expect(screen.queryByText(/cookie|token/i)).not.toBeInTheDocument();await user.click(screen.getByRole("button",{name:"Refresh now"}));expect(await screen.findByRole("heading", {name:snapshot.league_name!},{timeout:2500})).toBeInTheDocument();expect(statusCalls).toBeGreaterThan(0);expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id)});
 test("requests automatic boundary detection unless the advanced override is enabled",async()=>{const user=userEvent.setup();let submitted:unknown;vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([]);if(url.includes("/runs"))return response([]);if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"public",manual_rule_configuration_available:false});if(url.endsWith("/refreshes/current"))return response(null);if(url.endsWith("/refreshes")&&init?.method==="POST"){submitted=JSON.parse(String(init.body));return response({api_schema_version:"1.0",refresh_id:"refresh-auto",status:"queued",created_at_utc:"2026-10-31T12:00:00Z"},202)}if(url.endsWith("/refreshes/refresh-auto"))return new Promise(()=>{});throw new Error(url)});render(<App/>);await screen.findByRole("heading",{name:"No league data yet"});await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);await screen.findByText("War Room retrieves your latest ESPN league information and automatically determines the current simulation period.");expect(screen.queryByRole("spinbutton",{name:"Manual first unstarted scoring week"})).not.toBeInTheDocument();await user.click(screen.getByRole("button",{name:"Refresh now"}));await waitFor(()=>expect(submitted).toMatchObject({first_simulation_week:null}));});
 test("closes and rediscovers an active server refresh without cancelling it",async()=>{const user=userEvent.setup();const active={api_schema_version:"1.0",refresh_id:"active-refresh",status:"running",stage:"retrieving_and_validating",league_id:42,season:2026,first_simulation_week:8,created_at_utc:"2026-10-31T12:00:00Z",started_at_utc:"2026-10-31T12:00:01Z",finished_at_utc:null,snapshot_id:null,publication_committed:false,error_code:null,error_message:null};let discovery=0,cancelled=false;vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([]);if(url.includes("/runs"))return response([]);if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"public",manual_rule_configuration_available:false});if(url.endsWith("/refreshes/current")){discovery++;return response(active)}if(url.endsWith("/refreshes/active-refresh/cancel")&&init?.method==="POST"){cancelled=true;return response({...active,status:"cancel_requested"})}if(url.endsWith("/refreshes/active-refresh"))return new Promise(()=>{});throw new Error(url)});render(<App/>);await screen.findByRole("heading",{name:"No league data yet"});await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);expect(await screen.findByText("running")).toBeInTheDocument();await user.click(screen.getByRole("button",{name:"Close refresh"}));expect(screen.queryByRole("dialog",{name:"Refresh ESPN league"})).not.toBeInTheDocument();expect(cancelled).toBe(false);await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);expect(await screen.findByText("running")).toBeInTheDocument();expect(discovery).toBeGreaterThanOrEqual(2)});
-test("renders a disconnected state and retries",async()=>{ vi.spyOn(globalThis,"fetch").mockRejectedValue(new TypeError("offline")); render(<App/>); expect(await screen.findByRole("heading",{name:"Reconnect the decision engine"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:/try again/i})).toBeInTheDocument(); });
+test("renders a disconnected state and retries",async()=>{ vi.spyOn(globalThis,"fetch").mockRejectedValue(new TypeError("offline")); render(<App/>); expect(await screen.findByRole("heading",{name:"Reconnect GridironHQ"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:/try again/i})).toBeInTheDocument(); });
 test("renders typed API errors without fabricated data",async()=>{ vi.spyOn(globalThis,"fetch").mockImplementation((input)=>String(input).includes("health") ? response(health) : response({api_schema_version:"1.0",error:{code:"snapshot_store_error",message:"Snapshot store unavailable.",category:"storage",context:{}}},503)); render(<App/>); expect(await screen.findByText("Snapshot store unavailable.")).toBeInTheDocument(); expect(screen.queryByText("North Harbor")).not.toBeInTheDocument(); });
 test("falls back from a deleted persisted snapshot",async()=>{ localStorage.setItem("war-room-snapshot","deleted"); mockApi(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id); });
 test("core shell has no detectable accessibility violations",async()=>{ mockApi(); const {container}=render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const result=await axe.run(container); expect(result.violations).toEqual([]); });
 test("context drawer receives focus and restores it on escape",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const trigger=screen.getByRole("button",{name:"Open league context"}); await user.click(trigger); expect(screen.getByRole("button",{name:"Close league context"})).toHaveFocus(); await user.keyboard("{Escape}"); expect(trigger).toHaveFocus(); });
 test("context drawer traps focus, makes the background inert, and restores focus",async()=>{mockApi();const user=userEvent.setup();const{container}=render(<App/>);await screen.findByRole("heading", {name:snapshot.league_name!});const trigger=screen.getByRole("button",{name:"Open league context"});await user.click(trigger);const close=screen.getByRole("button",{name:"Close league context"});expect(document.querySelector("#main-content")).toHaveProperty("inert",true);await user.tab();expect(screen.getByText("Saved snapshots")).toHaveFocus();await user.keyboard("{Shift>}{Tab}{/Shift}");expect(close).toHaveFocus();fireEvent.click(container.querySelector(".scrim")!);expect(document.querySelector("#main-content")).toHaveProperty("inert",false);expect(trigger).toHaveFocus()});
-test("responsive menu exposes reconciled navigation and restores focus",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const trigger=screen.getByRole("button",{name:"Open navigation"}); await user.click(trigger); expect(screen.getByLabelText("Mobile primary navigation")).toBeInTheDocument(); const links = within(screen.getByRole("dialog",{name:"Mobile primary navigation"})); expect(links.getByRole("button",{name:"Transactions"})).toBeInTheDocument(); expect(within(links.getByRole("group",{name:"History"})).getByRole("button",{name:"Season Archive"})).toBeInTheDocument(); expect(within(links.getByRole("group",{name:"League"})).getByRole("button",{name:"League Matchups"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:"Close navigation"})).toHaveFocus(); await user.keyboard("{Escape}"); expect(trigger).toHaveFocus(); });
+test("responsive menu exposes reconciled navigation and restores focus",async()=>{ mockApi(); const user=userEvent.setup(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const trigger=screen.getByRole("button",{name:"Open navigation"}); await user.click(trigger); expect(screen.getByLabelText("Mobile primary navigation")).toBeInTheDocument(); const links = within(screen.getByRole("dialog",{name:"Mobile primary navigation"})); expect(links.getByRole("button",{name:"Transactions"})).toBeInTheDocument(); expect(within(links.getByRole("group",{name:"History"})).getByRole("button",{name:"Season Archive"})).toBeInTheDocument(); expect(within(links.getByRole("group",{name:"League"})).getByRole("button",{name:"Matchups"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:"Close navigation"})).toHaveFocus(); await user.keyboard("{Escape}"); expect(trigger).toHaveFocus(); });
 test("snapshot changes isolate observed league records",async()=>{ const user=userEvent.setup(); const other={...snapshot,snapshot_id:"snapshot-other",league_id:99,league_name:"Other League",teams:[{...snapshot.teams[2],team_id:3,display_name:"Other Default",standing:1},{...snapshot.teams[1],team_id:2,display_name:"Unrelated Two",standing:2}]}; vi.spyOn(globalThis,"fetch").mockImplementation((input)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([snapshot,other]);if(url.includes("snapshot-other"))return response(other);if(url.includes("snapshot-alpha"))return response(snapshot);if(url.includes("/runs"))return response([]);throw new Error(url);});render(<App/>);await screen.findByRole("heading", {name:snapshot.league_name!});await openSnapshots(user);await user.selectOptions(screen.getByRole("combobox",{name:"Active snapshot"}),"snapshot-other");await user.keyboard("{Escape}");expect(await screen.findByText("Other League", {selector: "header strong"})).toBeInTheDocument();await user.click(screen.getByRole("button",{name:"League Overview"}));const observed=within(await screen.findByRole("region",{name:"Current league standings"}));expect(observed.getByText("Other Default")).toBeInTheDocument();expect(screen.queryByText("North Harbor")).not.toBeInTheDocument();});
 
 
@@ -452,7 +467,7 @@ test("startup storage failure offers refresh and retry against the same store", 
   });
   render(<App/>);
   await screen.findByText("The configured snapshot store is unavailable.");
-  expect(screen.getByText("Connected")).toBeInTheDocument();
+  expect(screen.getByText("Local service connected")).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name: "Open refresh"}));
   expect(await screen.findByRole("dialog", {name: "Refresh ESPN league"})).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name: "Close refresh"}));
@@ -712,7 +727,7 @@ test.each(["/home", "/league/overview", "/league/playoff-race"])(
       ]}});
     const user = userEvent.setup();
     render(<App/>);
-    const header = screen.getByRole("banner",{name:"War Room"});
+    const header = screen.getByRole("banner",{name:"GridironHQ"});
     const selector = await within(header).findByRole("combobox",{name:"Manager perspective"});
     expect(selector).toHaveValue("");
     await user.selectOptions(selector, JSON.stringify(["avery",1]));
@@ -722,3 +737,87 @@ test.each(["/home", "/league/overview", "/league/playoff-race"])(
     expect(screen.queryByText("Your team / North Harbor",{selector:"summary"})).not.toBeInTheDocument();
   },
 );
+
+
+test("a valid viewing week survives reload and personal navigation without submitting analysis",async()=>{
+  window.history.replaceState(null,"","/league/matchups/my-team");
+  const detail={...snapshot,live_scoring:{current_scoring_period:8},matchup_periods:[
+    ...snapshot.matchup_periods,{matchup_period_id:7,scoring_weeks:[7],phase:"regular_season"},
+  ]};
+  mockApi({detail});
+  const user=userEvent.setup();
+  const original=render(<App/>);
+  await user.selectOptions(await screen.findByRole("combobox",{name:"Viewing week"}),"7");
+  expect(screen.getByRole("combobox",{name:"Matchup period"})).toHaveValue("7");
+  original.unmount();
+  render(<App/>);
+  expect(await screen.findByRole("combobox",{name:"Viewing week"})).toHaveValue("7");
+  expect(screen.getByRole("combobox",{name:"Matchup period"})).toHaveValue("7");
+  expect(vi.mocked(fetch).mock.calls.some(([url,init])=>init?.method==="POST" &&
+    /runs|refresh/.test(String(url)))).toBe(false);
+  localStorage.removeItem(`gridironhq-week:${snapshot.league_id}:${snapshot.season}`);
+});
+
+test("restores a deliberately selected saved league season without changing archive URLs",async()=>{
+  const earlier={...snapshot,snapshot_id:"saved-earlier-season",season:2025};
+  mockApi({snapshots:[snapshot,earlier]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/"+earlier.snapshot_id)?response(earlier):fallback(input,init));
+  const user=userEvent.setup();
+  const original=render(<App/>);
+  await user.selectOptions(await screen.findByRole("combobox",{name:"League and season"}),"42:2025");
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2025"));
+  original.unmount();
+  window.history.replaceState(null,"","/history/seasons/2024");
+  render(<App/>);
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2025"));
+  expect(window.location.pathname).toBe("/history/seasons/2024");
+  localStorage.removeItem("gridironhq-league-season");
+});
+
+test("a successful publication replaces the remembered league and season on reload",async()=>{
+  const earlier={...snapshot,snapshot_id:"previous-season",season:2025};
+  const published={...snapshot,snapshot_id:"fresh-publication",canonical_sha256:"f".repeat(64),
+    retrieval_finished_at_utc:"2026-10-22T12:00:00Z"};
+  const record={refresh_id:"context-refresh",league_id:snapshot.league_id,season:snapshot.season,
+    status:"completed",stage:"completed",publication_committed:true,snapshot_id:published.snapshot_id,
+    finished_at_utc:published.retrieval_finished_at_utc};
+  let completed=false;
+  const submissions:string[]=[];
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const url=String(input);
+    if(init?.method==="POST")submissions.push(url);
+    if(url.endsWith("/snapshots"))return response(completed?[published,snapshot,earlier]:[snapshot,earlier]);
+    if(url.endsWith("/"+earlier.snapshot_id))return response(earlier);
+    if(url.endsWith("/"+published.snapshot_id))return response(published);
+    if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,
+      season:2026,credential_mode:"public",manual_rule_configuration_available:false});
+    if(url.endsWith("/refreshes/current"))return response(null);
+    if(url.endsWith("/refreshes")&&init?.method==="POST")return response({
+      api_schema_version:"1.0",refresh_id:record.refresh_id,status:"queued",created_at_utc:record.finished_at_utc},202);
+    if(url.endsWith("/refreshes/"+record.refresh_id))return response(record);
+    if(url.endsWith("/refreshes/"+record.refresh_id+"/result")){
+      completed=true;
+      return response({api_schema_version:"1.0",refresh:record,snapshot:published,
+        validation_findings:[],unresolved_capabilities:[]});
+    }
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/league/playoff-race");
+  const user=userEvent.setup();
+  const view=render(<App/>);
+  await user.selectOptions(await screen.findByRole("combobox",{name:"League and season"}),"42:2025");
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2025"));
+  await user.click(screen.getByRole("button",{name:"Refresh ESPN league"}));
+  await user.click(await screen.findByRole("button",{name:"Refresh now"}));
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2026"));
+  expect(localStorage.getItem("war-room-snapshot")).toBe(published.snapshot_id);
+  view.unmount();
+  render(<App/>);
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2026"));
+  expect(localStorage.getItem("war-room-snapshot")).toBe(published.snapshot_id);
+  expect(submissions).toEqual(["/api/v1/refreshes"]);
+  localStorage.removeItem("gridironhq-league-season");
+});

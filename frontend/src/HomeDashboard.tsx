@@ -103,9 +103,9 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
               Number.isFinite(row.home_score) && Number.isFinite(row.away_score));
             return <li key={item.matchup_id}>
               {opponent ? `${home ? "Home vs." : "Away at"} ${opponent.display_name}` : "Opponent unavailable"}
-              {score ? <span> ? Reconciled score {home?score.home_score:score.away_score}?{home?score.away_score:score.home_score}</span> :
-                estimate ? <span> ? Pregame projection {(home?estimate.home_score:estimate.away_score).toFixed(1)}?{(home?estimate.away_score:estimate.home_score).toFixed(1)}</span> :
-                <small className="bracket-context"> ? Verified matchup score or projection unavailable</small>}
+              {score ? <span> / Reconciled score {home?score.home_score:score.away_score}–{home?score.away_score:score.home_score}</span> :
+                estimate ? <span> / Pregame projection {(home?estimate.home_score:estimate.away_score).toFixed(1)}–{(home?estimate.away_score:estimate.home_score).toFixed(1)}</span> :
+                <small className="bracket-context"> / Verified matchup score or projection unavailable</small>}
             </li>;
           })}</ul>
         </> : <p>No confirmed pairing for this team in the current scoring period.</p>}

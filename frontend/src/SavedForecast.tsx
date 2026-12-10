@@ -14,6 +14,8 @@ export function SavedForecast({ snapshot, team, openRun }: {
 }) {
   const {forecast,status,loading,failed,retry} = useSharedForecast(snapshot);
   const estimates = forecast?.result.teams.find(item => item.team_id === team?.team_id);
+  const preliminary = forecast && (!forecast.result.league_wide_precision_reached ||
+    (estimates && (!estimates.playoff_qualification.precision_reached || !estimates.championship.precision_reached)));
   return <section className="home-summary" aria-label="Saved forecast">
     <h2>Saved forecast</h2>
     {status && <p role="status">{status}</p>}
@@ -21,6 +23,7 @@ export function SavedForecast({ snapshot, team, openRun }: {
     {loading ? <p role="status">Checking for a saved forecast…</p>
       : forecast ? <>
         <p>{forecast.snapshot.snapshot_id === snapshot.snapshot_id ? "Active snapshot forecast" : "Earlier snapshot forecast"} · Monte Carlo</p>
+        {preliminary && <p className="forecast-qualification"><strong>Preliminary forecast.</strong> One or more precision targets remain unmet.</p>}
         <dl>
           <div><dt>Forecast completed</dt><dd>{dateTime.format(new Date(forecast.run.finished_at_utc!))}</dd></div>
           <div><dt>Forecast snapshot</dt><dd>{dateTime.format(new Date(forecast.snapshot.retrieval_finished_at_utc))}</dd></div>

@@ -108,9 +108,15 @@ def test_transferred_policy_defaults_reject_drift_and_missing_limits(old, new):
 def test_product_workspace_availability_matches_shell_navigation() -> None:
     product = read("README.md")
     interface = read("docs/INTERFACE.md")
-    navigation = read("frontend/src/App.tsx").split("function NavButtons(", 1)[1]
-    for name in ("Home", "My Team", "League Overview", "Playoff Race", "League Matchups", "Season Archive", "Records & Leaderboards", "Transactions"):
-        assert f"/>{name}</button>" in navigation.replace("&amp;", "&")
+    shell = read("frontend/src/App.tsx")
+    groups = shell.split("const navigationGroups", 1)[1].split("function primaryDestination", 1)[0]
+    rendered_navigation = shell.split("function NavButtons(", 1)[1]
+    for name in ("Home", "My Team", "Transactions", "League Overview", "Matchups",
+                 "Playoff Race", "Season Archive", "Record Book", "Settings"):
+        if name == "Settings":
+            assert 'button("settings","Settings",Settings)' in rendered_navigation
+        else:
+            assert f',"{name}",' in groups
         assert name in product and name in interface
     for boundary in (
         "Current-week analysis and engine interfaces",
