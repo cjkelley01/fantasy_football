@@ -84,11 +84,10 @@ Confidence intervals measure Monte Carlo sampling uncertainty, not model error. 
 ## Dashboard
 
 Home opens with the active league, season, current scoring week when supplied,
-and snapshot freshness. The editorial lead distinguishes the observed standings
-leader from the modeled regular-season leader. The Command Center shows
-preparation, unsupported evidence, retryable failures, and analytical limitations
-alongside the outlook. The projected season is prepared once for the selected
-snapshot and policy during the session.
+and snapshot freshness. It centers the selected manager?s weekly decisions.
+Playoff Race shows the full deterministic season projection and its preparation,
+unsupported evidence, retryable failures and analytical limitations. The projected
+season is prepared once for the selected snapshot and policy during the session.
 
 The optional header manager selector restores a valid remembered choice, then
 uses the configured local default when it resolves to one primary team. The
@@ -97,8 +96,7 @@ and links to roster and matchup details. Home remains usable without a manager
 mapping. Existing saved data remains available during refresh and after failed
 refreshes. A validated publication activates the new snapshot.
 
-Home links to League Overview and Playoff Race for their detailed evidence. Home
-uses a compact deterministic outlook from the projected season.
+Home links to League Overview and Playoff Race for their detailed evidence.
 
 The **Saved forecast** card reads one compatible completed Monte Carlo run.
 It shows completion time, the forecast snapshot's retrieval time, completed
@@ -321,7 +319,9 @@ Completed runs navigate by explicit preferred run ID and matching snapshot: base
 
 **My Team → Team Overview** reads manager options for the active snapshot. It remembers a confirmed manager/team choice locally for each league and season and revalidates that choice when the snapshot changes. A manager selection changes the displayed roster and observed team record. The analytical snapshot and run state stay separate. Shared owners with a confirmed manager key are independently selectable. Without an explicit or remembered choice, the league-wide context has no default manager.
 
-**Compare weekly lineup** shows the saved starters and the legal projected lineup for the selected team and current saved scoring week. It identifies changes to the starter set, projected totals and snapshot retrieval time. The decision is available only for verified pregame evidence with changeable roster assignments and a complete legal solution. The view reports an unavailable reason for locked, unresolved or unsupported cases. It does not submit an ESPN lineup change.
+Home leads with the selected team, current matchup, source freshness, verified weekly lineup guidance and exact saved acquisition links. Matchup scores require reconciled evidence. A deterministic pregame score projection requires the same snapshot and pairing, complete projection inputs and a supported fully unplayed single week. Saved acquisition links are limited to current-snapshot results attributed to the selected team. They open retained evidence, with its coverage and uncertainty, and do not imply a current recommendation. Older evidence remains accessible in Saved Analyses. The shared forecast separately labels source, run completion and precision.
+
+My Team keeps Lineup, Rest of Season and Performance views. Lineup groups source assignments by configured starters, bench and IR. **Compare weekly lineup** shows the projected totals, starter changes and a single recommended table when a points gain is supported. An optimal saved lineup does not repeat the roster. Guidance requires verified pregame permission and a complete legal solution. Locked, unresolved and unsupported cases disclose the limitation. Rest of Season shows the existing deterministic team projection where supported. Performance uses saved league standings totals. No ESPN lineup or roster change is submitted.
 
 ## Season Archive
 
