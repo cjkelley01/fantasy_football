@@ -24,13 +24,15 @@ and later product work follow the indicated gates.
 | Records & Leaderboards | Wins and points leaders, historical links and migration inventory | Categorized records, profile and comparison surfaces as evidence permits | Backend for career totals, head-to-head and Record Watch definitions across eras. Later rivalries and deeper comparisons |
 | Simulation Center | Bounded background jobs, exact baseline reuse, cancellation, retained history and technical diagnostics | Routine analyses initiated through manager workflows. Keep maintainer controls and run history available | Backend and operational gates for durable scheduling, delivery rules, permissions and workload. WR-008 retains equivalence and measured performance requirements |
 
-## Proposed implementation packages
+## Earlier functional delivery sequence
 
 Use a supported case and a blocked case for acceptance, with saved CGL evidence
 where authorized. Group related changes around one manager outcome and one
 review boundary.
 
-| Sequence | Package and dependencies | Acceptance evidence |
+These numbers record the prior functional work and its remaining obligations. They are separate from the numbered GridironHQ visual packages below.
+
+| Functional sequence | Package and dependencies | Acceptance evidence |
 |---|---|---|
 | 1 | **Transactions manager decision flow.** Reuse standalone acquisition, trade analyzer and exact retained evidence. | A manager can inspect one legal add/drop, before/after impact and paired uncertainty, compare retained alternatives, and reopen the exact result after reload. A supported trade opens its existing analyzer with the same context. Show conditional waiver, stale snapshot, unsupported action family and incomplete coverage states. Ordinary controls require no engine settings or silent resubmission. |
 | 2 | **Weekly briefing and lineup.** Reuse package 1 evidence links and the verified weekly-lineup endpoint. | On a saved pregame snapshot, Home links to the same team, matchup, legal starter change and retained action shown by detail pages. Locked or unresolved cases show a clear boundary. My Team shows starters, bench and IR in positional order, with supported separate Rest of Season and Performance views. Verify one readable scroll path at desktop and narrow widths. |
@@ -45,7 +47,7 @@ review boundary.
 
 The [GridironHQ design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual tokens, typography, responsive shell, navigation, shared components and their states. The [page specifications](gridironhq/PAGE_SPECIFICATIONS.md) own approved page layouts, interactions, cross-page behavior, reference images and visual acceptance. The product plan continues to own product requirements, and INTERFACE continues to describe implemented behavior. Use the domain contracts for evidence and analytical rules. The [reconciliation](gridironhq/RECONCILIATION.md) maps design requirements to the pinned implementation and identifies dependencies. Keep all actionable statuses and gates in BACKLOG.
 
-### GridironHQ redesign sequence
+## GridironHQ visual redesign sequence
 
 | Order | Package | Dependency and acceptance focus |
 |---|---|---|
@@ -59,7 +61,7 @@ The [GridironHQ design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual
 | 7 | Settings and advanced tools | Confirm the Settings implementation scope. Keep configuration, credentials and operational permissions within the trusted local model. |
 | 8 | Cross-page acceptance | Verify the weekly journey, legacy routes, evidence states and visual consistency. |
 
-Reuse the merged functionality throughout. Review visual consistency and functional evidence separately in each implementation package. Include browser screenshots at 1440 ? 900 and 1280 ? 720, relevant automated checks and authentic evidence where authorized. Reserve cross-page acceptance for integration and consistency across the completed surfaces.
+Reuse the merged functionality throughout. Review visual consistency and functional evidence separately in each implementation package. Include browser screenshots at 1440 x 900 and 1280 x 720, relevant automated checks and authentic evidence where authorized. Reserve cross-page acceptance for integration and consistency across the completed surfaces.
 
 Defer standings presets and recent-form windows to package 4. Agree freshness,
 precision/reuse, scheduling, host and access rules before unattended delivery.
