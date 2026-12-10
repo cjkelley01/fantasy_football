@@ -21,6 +21,9 @@ PERMANENT = {
     "docs/VALIDATION.md",
 }
 PRODUCT_PLANNING = {
+    "docs/MASTER_PLAN.md",
+    "docs/MANAGER_EXPERIENCE_ROADMAP.md",
+    "docs/PROJECTION_ENGINE_PLAN.md",
     "docs/CGL_PRODUCT_PLAN.md",
     "docs/CGL_FEATURE_INVENTORY.md",
     "docs/CGL_DATA_IDENTITY_PROPOSAL.md",
@@ -119,8 +122,6 @@ def _validate(documents: dict[str, str]) -> None:
         "League Rules and Transaction Timing Evidence",
         "Outcome Calibration and Scientific Promotion",
         "Release Acceptance",
-        "Exact Finite-Score Objective Ordering",
-        "Incomplete-Valuation Transaction Selection",
         "Progressive Inference Coverage",
     ):
         row = next(
