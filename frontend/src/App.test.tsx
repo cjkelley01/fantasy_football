@@ -389,7 +389,7 @@ test("renders empty snapshot state",async()=>{ mockApi({snapshots:[]}); render(<
 test("publishes a configured ESPN profile without exposing credentials",async()=>{const user=userEvent.setup();let statusCalls=0;vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([]);if(url.includes("/runs"))return response([]);if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"private_credentials_configured",manual_rule_configuration_available:false});if(url.endsWith("/refreshes/current"))return response(null);if(url.endsWith("/refreshes")&&init?.method==="POST")return response({api_schema_version:"1.0",refresh_id:"refresh-1",status:"queued",created_at_utc:"2026-10-31T12:00:00Z"},202);if(url.endsWith("/refreshes/refresh-1")){statusCalls++;return response({api_schema_version:"1.0",refresh_id:"refresh-1",status:"completed",stage:"completed",league_id:42,season:2026,first_simulation_week:8,created_at_utc:"2026-10-31T12:00:00Z",started_at_utc:"2026-10-31T12:00:01Z",finished_at_utc:"2026-10-31T12:00:02Z",snapshot_id:snapshot.snapshot_id,publication_committed:true,error_code:null,error_message:null})}if(url.endsWith("/refreshes/refresh-1/result"))return response({api_schema_version:"1.0",refresh:{api_schema_version:"1.0",refresh_id:"refresh-1",status:"completed",stage:"completed",league_id:42,season:2026,first_simulation_week:8,created_at_utc:"2026-10-31T12:00:00Z",started_at_utc:"2026-10-31T12:00:01Z",finished_at_utc:"2026-10-31T12:00:02Z",snapshot_id:snapshot.snapshot_id,publication_committed:true,error_code:null,error_message:null},snapshot,validation_findings:["Teams reconciled: 8"],unresolved_capabilities:[]});throw new Error(url)});render(<App/>);await screen.findByRole("heading",{name:"No league data yet"});await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);expect(await screen.findByText("War Room retrieves your latest ESPN league information and automatically determines the current simulation period.")).toBeInTheDocument();expect(screen.queryByText(/cookie|token/i)).not.toBeInTheDocument();await user.click(screen.getByRole("button",{name:"Refresh now"}));expect(await screen.findByRole("heading", {name:snapshot.league_name!},{timeout:2500})).toBeInTheDocument();expect(statusCalls).toBeGreaterThan(0);expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id)});
 test("requests automatic boundary detection unless the advanced override is enabled",async()=>{const user=userEvent.setup();let submitted:unknown;vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([]);if(url.includes("/runs"))return response([]);if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"public",manual_rule_configuration_available:false});if(url.endsWith("/refreshes/current"))return response(null);if(url.endsWith("/refreshes")&&init?.method==="POST"){submitted=JSON.parse(String(init.body));return response({api_schema_version:"1.0",refresh_id:"refresh-auto",status:"queued",created_at_utc:"2026-10-31T12:00:00Z"},202)}if(url.endsWith("/refreshes/refresh-auto"))return new Promise(()=>{});throw new Error(url)});render(<App/>);await screen.findByRole("heading",{name:"No league data yet"});await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);await screen.findByText("War Room retrieves your latest ESPN league information and automatically determines the current simulation period.");expect(screen.queryByRole("spinbutton",{name:"Manual first unstarted scoring week"})).not.toBeInTheDocument();await user.click(screen.getByRole("button",{name:"Refresh now"}));await waitFor(()=>expect(submitted).toMatchObject({first_simulation_week:null}));});
 test("closes and rediscovers an active server refresh without cancelling it",async()=>{const user=userEvent.setup();const active={api_schema_version:"1.0",refresh_id:"active-refresh",status:"running",stage:"retrieving_and_validating",league_id:42,season:2026,first_simulation_week:8,created_at_utc:"2026-10-31T12:00:00Z",started_at_utc:"2026-10-31T12:00:01Z",finished_at_utc:null,snapshot_id:null,publication_committed:false,error_code:null,error_message:null};let discovery=0,cancelled=false;vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{const url=String(input);if(url.includes("/health"))return response(health);if(url.endsWith("/snapshots"))return response([]);if(url.includes("/runs"))return response([]);if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"public",manual_rule_configuration_available:false});if(url.endsWith("/refreshes/current")){discovery++;return response(active)}if(url.endsWith("/refreshes/active-refresh/cancel")&&init?.method==="POST"){cancelled=true;return response({...active,status:"cancel_requested"})}if(url.endsWith("/refreshes/active-refresh"))return new Promise(()=>{});throw new Error(url)});render(<App/>);await screen.findByRole("heading",{name:"No league data yet"});await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);expect(await screen.findByText("running")).toBeInTheDocument();await user.click(screen.getByRole("button",{name:"Close refresh"}));expect(screen.queryByRole("dialog",{name:"Refresh ESPN league"})).not.toBeInTheDocument();expect(cancelled).toBe(false);await user.click(screen.getAllByRole("button",{name:"Refresh ESPN league"})[0]);expect(await screen.findByText("running")).toBeInTheDocument();expect(discovery).toBeGreaterThanOrEqual(2)});
-test("renders a disconnected state and retries",async()=>{ vi.spyOn(globalThis,"fetch").mockRejectedValue(new TypeError("offline")); render(<App/>); expect(await screen.findByRole("heading",{name:"Reconnect the decision engine"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:/try again/i})).toBeInTheDocument(); });
+test("renders a disconnected state and retries",async()=>{ vi.spyOn(globalThis,"fetch").mockRejectedValue(new TypeError("offline")); render(<App/>); expect(await screen.findByRole("heading",{name:"Reconnect GridironHQ"})).toBeInTheDocument(); expect(screen.getByRole("button",{name:/try again/i})).toBeInTheDocument(); });
 test("renders typed API errors without fabricated data",async()=>{ vi.spyOn(globalThis,"fetch").mockImplementation((input)=>String(input).includes("health") ? response(health) : response({api_schema_version:"1.0",error:{code:"snapshot_store_error",message:"Snapshot store unavailable.",category:"storage",context:{}}},503)); render(<App/>); expect(await screen.findByText("Snapshot store unavailable.")).toBeInTheDocument(); expect(screen.queryByText("North Harbor")).not.toBeInTheDocument(); });
 test("falls back from a deleted persisted snapshot",async()=>{ localStorage.setItem("war-room-snapshot","deleted"); mockApi(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id); });
 test("core shell has no detectable accessibility violations",async()=>{ mockApi(); const {container}=render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); const result=await axe.run(container); expect(result.violations).toEqual([]); });
@@ -467,7 +467,7 @@ test("startup storage failure offers refresh and retry against the same store", 
   });
   render(<App/>);
   await screen.findByText("The configured snapshot store is unavailable.");
-  expect(screen.getByText("Connected")).toBeInTheDocument();
+  expect(screen.getByText("Local service connected")).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name: "Open refresh"}));
   expect(await screen.findByRole("dialog", {name: "Refresh ESPN league"})).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name: "Close refresh"}));
@@ -772,5 +772,52 @@ test("restores a deliberately selected saved league season without changing arch
   render(<App/>);
   await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2025"));
   expect(window.location.pathname).toBe("/history/seasons/2024");
+  localStorage.removeItem("gridironhq-league-season");
+});
+
+test("a successful publication replaces the remembered league and season on reload",async()=>{
+  const earlier={...snapshot,snapshot_id:"previous-season",season:2025};
+  const published={...snapshot,snapshot_id:"fresh-publication",canonical_sha256:"f".repeat(64),
+    retrieval_finished_at_utc:"2026-10-22T12:00:00Z"};
+  const record={refresh_id:"context-refresh",league_id:snapshot.league_id,season:snapshot.season,
+    status:"completed",stage:"completed",publication_committed:true,snapshot_id:published.snapshot_id,
+    finished_at_utc:published.retrieval_finished_at_utc};
+  let completed=false;
+  const submissions:string[]=[];
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const url=String(input);
+    if(init?.method==="POST")submissions.push(url);
+    if(url.endsWith("/snapshots"))return response(completed?[published,snapshot,earlier]:[snapshot,earlier]);
+    if(url.endsWith("/"+earlier.snapshot_id))return response(earlier);
+    if(url.endsWith("/"+published.snapshot_id))return response(published);
+    if(url.endsWith("/refresh/profile"))return response({profile_id:"configured_local_league",league_id:42,
+      season:2026,credential_mode:"public",manual_rule_configuration_available:false});
+    if(url.endsWith("/refreshes/current"))return response(null);
+    if(url.endsWith("/refreshes")&&init?.method==="POST")return response({
+      api_schema_version:"1.0",refresh_id:record.refresh_id,status:"queued",created_at_utc:record.finished_at_utc},202);
+    if(url.endsWith("/refreshes/"+record.refresh_id))return response(record);
+    if(url.endsWith("/refreshes/"+record.refresh_id+"/result")){
+      completed=true;
+      return response({api_schema_version:"1.0",refresh:record,snapshot:published,
+        validation_findings:[],unresolved_capabilities:[]});
+    }
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/league/playoff-race");
+  const user=userEvent.setup();
+  const view=render(<App/>);
+  await user.selectOptions(await screen.findByRole("combobox",{name:"League and season"}),"42:2025");
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2025"));
+  await user.click(screen.getByRole("button",{name:"Refresh ESPN league"}));
+  await user.click(await screen.findByRole("button",{name:"Refresh now"}));
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2026"));
+  expect(localStorage.getItem("war-room-snapshot")).toBe(published.snapshot_id);
+  view.unmount();
+  render(<App/>);
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2026"));
+  expect(localStorage.getItem("war-room-snapshot")).toBe(published.snapshot_id);
+  expect(submissions).toEqual(["/api/v1/refreshes"]);
   localStorage.removeItem("gridironhq-league-season");
 });

@@ -807,3 +807,38 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
   .gridironhq .header-snapshot-stamp { display: none; }
   .gridironhq .home-briefing { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Shared source context and forecast qualification. */
+.gridironhq .shell-context {
+  position: relative;
+  min-height: 44px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.gridironhq .shell-context:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.gridironhq .shell-context-selection { display: grid; gap: 2px; padding: 8px 24px 8px 10px; }
+.gridironhq .shell-context-selection strong { color: var(--text); overflow-wrap: anywhere; font-size: 13px; }
+.gridironhq .shell-context-selection small { color: var(--muted); font-size: 11px; }
+.gridironhq .shell-context::after {
+  content: "";
+  position: absolute; inset-inline-end: 10px; top: 45%;
+  width: 6px; height: 6px;
+  border: solid var(--muted); border-width: 0 1px 1px 0; transform: rotate(45deg);
+  pointer-events: none;
+}
+.gridironhq .shell-context select { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+.gridironhq .header-snapshot-stamp { min-width: 0; }
+.gridironhq .home-kicker { color: var(--primary); }
+.gridironhq .forecast-qualification {
+  margin-block: 8px; border-inline-start: 3px solid var(--uncertainty);
+  background: color-mix(in srgb,var(--uncertainty) 10%,transparent);
+  padding: 7px 10px; color: var(--text);
+}
+.gridironhq .forecast-qualification strong,
+.gridironhq .postseason-workspace .precision-warning strong { color: var(--uncertainty); }
+.gridironhq .postseason-workspace .precision-warning small { font-size: 11px; }
+@media (min-width: 1081px) {
+  .gridironhq .header-tools { flex: 1; margin-inline-start: 8px; }
+  .gridironhq .header-snapshot-stamp { margin-inline-end: auto; }
+}

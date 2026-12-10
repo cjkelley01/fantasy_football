@@ -23,6 +23,11 @@ const PostseasonWorkspace = lazy(() => import("./PostseasonWorkspace"));
 const sidebarPreference = "gridironhq-sidebar-collapsed";
 const contextPreference = "gridironhq-league-season";
 const leagueSeason = (snapshot:SnapshotSummary) => `${snapshot.league_id}:${snapshot.season}`;
+function rememberSnapshot(snapshot:SnapshotSummary) {
+  localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);
+  localStorage.setItem(contextPreference,leagueSeason(snapshot));
+}
+
 
 export function App() {
   const [collapsed,setCollapsed]=useState(()=>localStorage.getItem(sidebarPreference)==="true");
@@ -137,7 +142,7 @@ export function App() {
   const chooseSnapshot=async(id:string)=>{
     activeController.current?.abort();const controller=new AbortController();activeController.current=controller;const version=++requestVersion.current;
     setLoading(true);setError(undefined);
-    try{const detail=await api.snapshot(id,controller.signal);if(controller.signal.aborted||version!==requestVersion.current)return;setPreferredRun(null);setSelected(detail);localStorage.setItem("war-room-snapshot",id);localStorage.setItem(contextPreference,leagueSeason(detail));}
+    try{const detail=await api.snapshot(id,controller.signal);if(controller.signal.aborted||version!==requestVersion.current)return;setPreferredRun(null);setSelected(detail);rememberSnapshot(detail);}
     catch(cause){if(!(cause instanceof DOMException&&cause.name==="AbortError")&&version===requestVersion.current)setError(cause instanceof ApiError?cause:new ApiError("Snapshot could not be loaded.",-1));}
     finally{if(!controller.signal.aborted&&version===requestVersion.current)setLoading(false);}
   };
@@ -222,7 +227,11 @@ export function App() {
     if (!current || current.retrieval_finished_at_utc<snapshot.retrieval_finished_at_utc) contextOptions.set(key,snapshot);
   }
   const matchingCheck=selected && lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined;
-  const contextChooser=<label className="shell-context"><span>League / season</span>
+  const contextChooser=<label className="shell-context">
+    <span className="shell-context-selection" aria-hidden="true">
+      <strong>{selected?.league_name ?? (selected ? `League ${selected.league_id}` : "Choose league / season")}</strong>
+      {selected && <small>Season {selected.season}</small>}
+    </span>
     <select aria-label="League and season" value={selected?leagueSeason(selected):""} disabled={!contextOptions.size||loading}
       onChange={event=>{const snapshot=contextOptions.get(event.target.value);if(snapshot)void chooseSnapshot(snapshot.snapshot_id);}}>
       {!selected && <option value="">No league selected</option>}
@@ -234,7 +243,7 @@ export function App() {
   const acceptPublication=useCallback((publication:SnapshotRefreshResult)=>{const snapshot=publication.snapshot;
     const finishedAt=publication.refresh.finished_at_utc;
     if (finishedAt) setLastCheck({leagueId:snapshot.league_id, season:snapshot.season, finishedAt});
-    requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);},[]);
+    requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);rememberSnapshot(snapshot);},[]);
 
   return <div className={`app-shell gridironhq ${homeRoute?"home-route":""} ${collapsed?"sidebar-collapsed":""}`}>
     <a className="skip-link" href="#main-content">Skip to analytical content</a>
@@ -250,9 +259,10 @@ export function App() {
               {p.scoring_weeks.length===1?"Week":"Weeks"} {p.scoring_weeks.join("–")}</option>)}
           </select></label>}
         <div className="snapshot-control header-snapshot-stamp"><strong>{selected?.league_name??"Current league"}</strong>{selected&&<small>Retrieved {formatDate(selected.retrieval_finished_at_utc)}</small>}
-          <small>{matchingCheck?`Checked ${formatDate(matchingCheck)}`:"No verified source check"}</small></div>
+          <small>{profileUnavailable?"ESPN source status unavailable":matchingCheck
+            ? `ESPN verified ${formatDate(matchingCheck)}`
+            : "No verified ESPN check for this league / season"}</small></div>
         <button className="icon-button" aria-label="Refresh ESPN league" onClick={()=>setRefreshOpen(true)}><RefreshCw/></button>
-        <div className="connection-state" title={health?"Local analytical service connected":loading?"Connecting to local analytical service":"Local analytical service offline"}><span className={`status-dot ${health?"online":""}`}/><span>{health?"Connected":loading?"Connecting":"Offline"}</span></div>
         <button id="run-operations" type="button" className="run-indicator" aria-label="Open run operations" onClick={()=>navigate("simulation")}><Activity aria-hidden="true"/><span aria-live="polite"><span>{runListStatus==="loading"?"Loading run list":runListStatus==="unavailable"?"Run list unavailable":activeRuns.length?`${activeRuns.length} active`:"No active runs"}</span></span></button>
         <button className="icon-button" aria-label="Open league context" onClick={event=>openContext(event.currentTarget)}><Settings/></button>
         <button id="open-workspace-menu" ref={menuTrigger} className="icon-button menu-trigger" aria-label="Open navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)}><Menu/></button>
@@ -267,7 +277,7 @@ export function App() {
         {!collapsed ? contextChooser : <button type="button" className="sidebar-context-toggle" title="Choose league and season"
           aria-label="Choose league and season" onClick={event=>openContext(event.currentTarget)}><Users aria-hidden="true"/></button>}
         <NavButtons destination={actionSearch?"opportunities":destination} navigate={navigate}/>
-        <p className="sidebar-footer">{health?"Connected":"Service unavailable"} / Local private beta</p>
+        <p className="sidebar-footer"><span>{health?"Local service connected":loading?"Connecting to local service":"Local service unavailable"}</span><br/>Private beta</p>
       </aside>
       <div className="workspace-content">
     <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
@@ -400,8 +410,8 @@ function drawerFocus(open:boolean,panel:React.RefObject<HTMLElement|null>,close:
   return()=>{background.forEach(item=>item.inert=false);document.removeEventListener("keydown",handler);if(panel.current?.contains(document.activeElement))trigger.current?.focus();};
 }
 
-function FailureState({error,retry,refresh}:{error:ApiError;retry:()=>void;refresh:()=>void}) { const disconnected=error.status===0;const storage=error.code==="snapshot_store_unavailable"||error.code==="snapshot_integrity_failure";return <div className="state-card" role="alert"><div className="state-icon">{disconnected?<Database/>:<ShieldCheck/>}</div><span className="eyebrow">{disconnected?"Local service disconnected":"Request failed"}</span><h1>{disconnected?"Reconnect the decision engine":"The War Room could not load"}</h1><p>{error.message}</p>{storage&&<p>Check that the configured snapshot database is accessible. Restore access to that file, then try again. If its location changed, restart War Room with the correct database path.</p>}<button className="primary-button" onClick={retry}><RefreshCw/>Try again</button>{storage&&<button onClick={refresh}>Open refresh</button>}</div>; }
-function EmptyState({refresh,openArchive}:{refresh:()=>void;openArchive:()=>void}){return <div className="state-card"><div className="state-icon"><Database/></div><span className="eyebrow">Your league</span><h1>No league data yet</h1><p>Refresh your configured ESPN league to get started.</p><button className="primary-button" onClick={refresh}><RefreshCw/>Refresh ESPN league</button><button id="empty-past-seasons" className="workspace-action" type="button" onClick={openArchive}>Past seasons</button></div>;}
-function LoadingState({connected}:{connected:boolean}){return <div className="surface" aria-busy="true" aria-label="Loading War Room"><p role="status">{connected?"Loading saved league snapshot...":"Connecting to the local analytical service..."}</p><div className="skeleton hero-skeleton"/><div className="league-grid"><div className="skeleton card"/><div className="skeleton card"/></div></div>;}
+function FailureState({error,retry,refresh}:{error:ApiError;retry:()=>void;refresh:()=>void}) { const disconnected=error.status===0;const storage=error.code==="snapshot_store_unavailable"||error.code==="snapshot_integrity_failure";return <div className="state-card" role="alert"><div className="state-icon">{disconnected?<Database/>:<ShieldCheck/>}</div><span className="eyebrow">{disconnected?"Local service disconnected":"Request failed"}</span><h1>{disconnected?"Reconnect GridironHQ":"GridironHQ could not load"}</h1><p>{error.message}</p>{storage&&<p>Check that the configured snapshot database is accessible. Restore access to that file, then try again. If its location changed, restart GridironHQ with the correct database path.</p>}<button className="primary-button" onClick={retry}><RefreshCw/>Try again</button>{storage&&<button onClick={refresh}>Open refresh</button>}</div>; }
+function EmptyState({refresh,openArchive}:{refresh:()=>void;openArchive:()=>void}){return <div className="state-card"><div className="state-icon"><Database/></div><span className="eyebrow">Your league</span><h1>No league data yet</h1><p>Refresh your configured ESPN league to get started with GridironHQ.</p><button className="primary-button" onClick={refresh}><RefreshCw/>Refresh ESPN league</button><button id="empty-past-seasons" className="workspace-action" type="button" onClick={openArchive}>Past seasons</button></div>;}
+function LoadingState({connected}:{connected:boolean}){return <div className="surface" aria-busy="true" aria-label="Loading GridironHQ"><p role="status">{connected?"Loading saved league snapshot...":"Connecting to the local analytical service..."}</p><div className="skeleton hero-skeleton"/><div className="league-grid"><div className="skeleton card"/><div className="skeleton card"/></div></div>;}
 function Info({label,value}:{label:string;value:string}){return <div className="info-row"><span>{label}</span><strong>{value}</strong></div>;}
 function formatDate(value:string){return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));}
