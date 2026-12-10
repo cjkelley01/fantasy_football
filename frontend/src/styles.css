@@ -893,3 +893,38 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
   .home-headline-metrics dd { font-size: 20px; }
   .home-pairing-teams { padding-inline: 6px; gap: 6px; }
 }
+
+/* Home evidence and My Team lineup workspace */
+.home-headline-metrics dd { font-size: clamp(22px,2.1vw,29px); }
+.home-featured-matchup { align-self: stretch; }
+.home-pairing-teams .home-team-mark {
+  justify-self: center; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 8px; background: var(--panel-2); color: var(--primary); font-weight: 750;
+}
+.home-pairing-teams small { color: var(--muted); }
+.home-probabilities { display: grid; gap: 12px; margin-block: 12px; }
+.home-probability > div { display: flex; justify-content: space-between; gap: 8px; }
+.home-probability meter { display: block; width: 100%; height: 12px; accent-color: var(--primary); }
+.home-probability meter::-webkit-meter-bar { background: var(--bg); border: 1px solid var(--line); }
+.home-probability meter::-webkit-meter-optimum-value { background: var(--primary); }
+.home-standing-preview { width: 100%; }
+.home-standing-preview :is(td,th):nth-child(n+3) { text-align: end; white-space: nowrap; }
+.home-standing-preview .home-standing-selected { color: var(--primary); }
+.home-standing-preview tr[data-cutoff] > * { border-bottom: 2px solid var(--primary); }
+.team-identity { display: flex; justify-content: space-between; gap: 8px 18px; align-items: end; flex-wrap: wrap; }
+.team-identity p { margin: 0; }
+.team-headline-metrics { margin-bottom: 16px; }
+.team-headline-metrics dd { font-size: clamp(17px,1.7vw,24px); }
+.team-lineup-grid {
+  display: grid; align-items: start; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 16px;
+}
+.team-lineup-grid[hidden] { display: none; }
+.team-lineup-grid .card { margin: 0; min-width: 0; }
+.team-intelligence { display: grid; gap: 12px; min-width: 0; }
+.team-intelligence .card h2, .team-season-view h2 { margin: 0 0 8px; }
+.team-intelligence .card p { margin: 4px 0 8px; }
+.team-season-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.team-season-facts dt { color: var(--muted); }
+.team-season-facts dd { margin: 0; font-size: 1.25rem; font-weight: 650; }
+.team-season-view table { width: 100%; }
+@media (max-width: 920px) { .team-lineup-grid { grid-template-columns: minmax(0,1fr); } }

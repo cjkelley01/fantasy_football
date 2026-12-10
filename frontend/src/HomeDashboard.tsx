@@ -5,8 +5,11 @@ import { SavedForecastSummary, formatProbability } from "./SavedForecast";
 import {useSharedForecast} from "./useSharedForecast";
 import { currentMatchupPeriod } from "./LeagueOverviewContext";
 import type { useManagerPerspective } from "./ManagerPerspective";
-import type { BackgroundRunRecord, RecentLeagueResults, ProjectedBaselineResult, SnapshotSummary } from "./types/api";
+import type { BackgroundRunRecord, RecentLeagueResults, ProjectedBaselineResult, SnapshotSummary, TeamSummary } from "./types/api";
 
+const points = new Intl.NumberFormat(undefined,{minimumFractionDigits:1,maximumFractionDigits:1});
+const standing = (rank:number|null) => rank===null?"Unavailable":`#${rank}`;
+const record = (team:TeamSummary) => `${team.wins}-${team.losses}-${team.ties}`;
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast, lastSuccessfulCheck}: {
@@ -67,6 +70,11 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   const ranked=[...snapshot.teams].filter(row=>row.standing!==null)
     .sort((a,b)=>(a.standing ?? Infinity)-(b.standing ?? Infinity));
   const leaders=ranked.filter(row=>row.standing===1);
+  const playoffSpots=snapshot.league_structure?.championship_qualifier_count;
+  const cutoff=playoffSpots && playoffSpots<=6 && ranked.some(row=>row.standing===playoffSpots) &&
+    ranked.filter(row=>row.standing===playoffSpots).length===1 &&
+    ranked.some(row=>row.standing===playoffSpots+1) ? playoffSpots : undefined;
+  const games=team?team.wins+team.losses+team.ties:0;
   const leadership=leaders.length===1 ? leaders[0].display_name :
     leaders.length ? `${leaders.length} teams tied at first` : "Unavailable";
 
@@ -92,9 +100,9 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
     </section>
     {team ? <>
       <dl className="home-headline-metrics" role="region" aria-label="Headline metrics">
-        <div><dt>Record</dt><dd>{team.wins}-{team.losses}-{team.ties}</dd><small>Regular season</small></div>
-        <div><dt>Standing</dt><dd>{team.standing ?? "Unavailable"}</dd><small>Saved league standings</small></div>
-        <div><dt>Points for</dt><dd>{team.points_for.toFixed(1)}</dd><small>Observed season total</small></div>
+        <div><dt>Record</dt><dd>{record(team)}</dd><small>Regular season</small></div>
+        <div><dt>Standing</dt><dd>{standing(team.standing)}</dd><small>Saved league standings</small></div>
+        <div><dt>Points for</dt><dd>{points.format(team.points_for)}</dd><small>{games>0?`${points.format(team.points_for/games)} per recorded matchup`:"Observed season total"}</small></div>
         <div className={titlePreliminary?"home-title-preliminary":undefined}><dt>Title odds</dt>
           <dd>{lookup.loading?"Checking...":formatProbability(title?.probability ?? null)}</dd>
           <small>{title?.probability!=null
@@ -123,10 +131,9 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
               estimate ? [home?estimate.home_score:estimate.away_score,home?estimate.away_score:estimate.home_score] : null;
             return <li key={item.matchup_id}>
               <div className="home-pairing-teams">
-                <div><span>{home?"Home":"Away"}</span><strong>{team.display_name}</strong>{scorePair && <b>{scorePair[0].toFixed(1)}</b>}</div>
+                <MatchupTeam team={team} side={home?"Home":"Away"} pointsValue={scorePair?.[0]}/>
                 <span className="home-versus">vs</span>
-                <div><span>{home?"Away":"Home"}</span><strong>{opponent?.display_name ?? "Opponent unavailable"}</strong>
-                  {scorePair && <b>{scorePair[1].toFixed(1)}</b>}</div>
+                <MatchupTeam team={opponent} side={home?"Away":"Home"} pointsValue={scorePair?.[1]}/>
               </div>
               <p className="home-freshness">{score?"Reconciled score":estimate?"Pregame projection":"Verified matchup score or projection unavailable"}</p>
             </li>;
@@ -141,7 +148,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         <section aria-labelledby="home-transactions-title">
           <h3 id="home-transactions-title">Saved transaction evidence</h3>
           {runListStatus!=="loaded" ? <p>{runListStatus==="loading"?"Checking saved analyses...":"Saved analyses are unavailable."}</p> :
-            analyses.length ? <><p>Review coverage and uncertainty before acting.</p>
+            analyses.length ? <><p>Saved acquisition analysis is available. Review coverage and uncertainty before acting.</p>
               <ul>{analyses.map(run=><li key={run.run_id}>
                 <button type="button" className="workspace-action" onClick={()=>openTransaction(run.run_id)}>
                   Open acquisition analysis {run.run_id.slice(0,8)}
@@ -153,18 +160,33 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
       </div>
     </> : <p>Select a manager to see their matchup, lineup and transaction evidence.</p>}
     <div className="home-outlook-grid">
-      <SavedForecastSummary snapshot={snapshot} team={team} lookup={lookup} heading="Championship outlook" openRun={openSavedForecast}/>
+      <SavedForecastSummary snapshot={snapshot} team={team} lookup={lookup} heading="Championship outlook" compact openRun={openSavedForecast}/>
       <section className="card" aria-label="League snapshot">
         <h2>League snapshot</h2>
         <p>League leader: <strong>{leadership}</strong></p>
-        <ol className="home-standing-preview">{ranked.slice(0,3).map(row=><li key={row.team_id}>
-          <span>{row.standing}</span> <strong>{row.display_name}</strong> <span>{row.points_for.toFixed(1)} PF</span>
-        </li>)}</ol>
+        <div className="table-wrap"><table className="home-standing-preview" aria-label="Top six observed teams">
+          <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Record</th><th scope="col">PF</th></tr></thead>
+          <tbody>{ranked.slice(0,6).map(row=><tr key={row.team_id} className={row.team_id===team?.team_id?"home-standing-selected":undefined} data-cutoff={cutoff!==undefined && row.standing===cutoff || undefined}>
+            <td>{standing(row.standing)}</td><th scope="row">{row.display_name}</th><td>{record(row)}</td><td>{points.format(row.points_for)}</td>
+          </tr>)}</tbody>
+        </table></div>
+        {cutoff && <p className="home-freshness">{cutoff} championship playoff spots. The standings above are a snapshot.</p>}
         <button id="home-league-overview" className="workspace-action" type="button" onClick={openLeague}>View league overview</button>
       </section>
     </div>
     <section className="home-detail-links" aria-label="League details">
       <button id="home-playoff-race" className="workspace-action" type="button" onClick={openPlayoffRace}>View playoff race</button>
     </section>
+  </div>;
+}
+
+function MatchupTeam({team,side,pointsValue}:{team?:TeamSummary;side:string;pointsValue?:number}) {
+  const initials=team?.display_name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase();
+  return <div>
+    <span>{side}</span>
+    {initials && <span className="home-team-mark" aria-hidden="true">{initials}</span>}
+    <strong>{team?.display_name ?? "Opponent unavailable"}</strong>
+    {team && <small>{record(team)} / {standing(team.standing)}</small>}
+    {pointsValue!==undefined && <b>{points.format(pointsValue)}</b>}
   </div>;
 }

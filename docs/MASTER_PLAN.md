@@ -30,6 +30,10 @@ Core history means validated completed-season standings, representative matchups
 
 These are product principles. Objective changes, risk preferences, behavior models and new recommendation algorithms require their own methodology, evidence and approval.
 
+### Competitive-status-aware manager experience
+
+Future Home, Playoff Race, Matchups, Rooting Guide and Transactions should adapt to a manager's verified competitive status. Once elimination is established under authoritative league rules, foreground applicable consolation probabilities, final placement, remaining objectives and personal records. Matchups and rooting guidance should reflect relevant outcomes, and transaction views should use an explicitly approved objective for the remaining competition. A rounded or sampled 0% championship estimate cannot establish mathematical elimination. Support each league's verified consolation and postseason mechanics, and keep unsupported cases explicit. This direction requires separately approved source, simulation, statistical and validation contracts under [competitive-status-aware manager experience](BACKLOG.md#competitive-status-aware-manager-experience).
+
 ## Forecasts, simulation and research
 
 Use one eligible War Room forecast across Home and Playoff Race and preserve exact-run provenance. A manager-facing view should distinguish observed facts, derived history, forecasts, hypothetical scenarios and editorial content. The underlying evidence remains available for technical review. Use deterministic lineup optimization for expected points, bounded valuation for waiver discovery, and paired season simulations when the question is about the effect of a move on season odds. Matchup probabilities require their own supported scoring boundary and outcome evidence.

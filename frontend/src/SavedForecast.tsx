@@ -16,12 +16,13 @@ export function SavedForecast({ snapshot, team, openRun }: {
   return <SavedForecastSummary snapshot={snapshot} team={team} openRun={openRun} lookup={lookup}/>;
 }
 
-export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Saved forecast"}:{
+export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Saved forecast",compact=false}:{
   snapshot:SnapshotSummary;
   team?:SnapshotSummary["teams"][number];
   openRun:(id:string)=>void;
   lookup:ReturnType<typeof useSharedForecast>;
   heading?:string;
+  compact?:boolean;
 }) {
   const {forecast,status,loading,failed,retry}=lookup;
   const estimates = forecast?.result.teams.find(item => item.team_id === team?.team_id);
@@ -35,16 +36,32 @@ export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Save
       : forecast ? <>
         <p>{forecast.snapshot.snapshot_id === snapshot.snapshot_id ? "Active snapshot forecast" : "Earlier snapshot forecast"} · Monte Carlo</p>
         {preliminary && <p className="forecast-qualification"><strong>Preliminary forecast.</strong> One or more precision targets remain unmet.</p>}
-        <dl>
-          <div><dt>Forecast completed</dt><dd>{dateTime.format(new Date(forecast.run.finished_at_utc!))}</dd></div>
-          <div><dt>Forecast snapshot</dt><dd>{dateTime.format(new Date(forecast.snapshot.retrieval_finished_at_utc))}</dd></div>
-          <div><dt>Completed paths</dt><dd>{forecast.result.completed_paths.toLocaleString()}</dd></div>
-          <div><dt>Run precision target</dt><dd>{forecast.result.league_wide_precision_reached ? "Met" : "Unmet"}</dd></div>
-        </dl>
-        {estimates && team && <p>{team.display_name} · Playoffs {formatProbability(estimates.playoff_qualification.probability)} · Championship {formatProbability(estimates.championship.probability)}</p>}
+        {compact && estimates && <div className="home-probabilities">
+          <ForecastMetric label="Championship" probability={estimates.championship.probability}/>
+          <ForecastMetric label="Playoff qualification" probability={estimates.playoff_qualification.probability}/>
+        </div>}
+        {compact ? <details><summary>Forecast evidence</summary><RunFacts forecast={forecast}/></details> :
+          <RunFacts forecast={forecast}/>}
+        {!compact && estimates && team && <p>{team.display_name} / Playoffs {formatProbability(estimates.playoff_qualification.probability)} / Championship {formatProbability(estimates.championship.probability)}</p>}
         <button id="home-saved-forecast" className="workspace-action" type="button" onClick={() => openRun(forecast.run.run_id)}>View saved forecast in Playoff Race</button>
       </> : !failed && <p>No compatible saved forecast is available.</p>}
   </section>;
+}
+
+function ForecastMetric({label,probability}:{label:string;probability:number|null}) {
+  return <div className="home-probability">
+    <div><span>{label}</span><strong>{formatProbability(probability)}</strong></div>
+    {probability!==null && <meter min={0} max={1} value={probability} aria-label={label}/>}
+  </div>;
+}
+
+function RunFacts({forecast}:{forecast:NonNullable<ReturnType<typeof useSharedForecast>["forecast"]>}) {
+  return <dl>
+    <div><dt>Forecast completed</dt><dd>{dateTime.format(new Date(forecast.run.finished_at_utc!))}</dd></div>
+    <div><dt>Forecast snapshot</dt><dd>{dateTime.format(new Date(forecast.snapshot.retrieval_finished_at_utc))}</dd></div>
+    <div><dt>Completed paths</dt><dd>{forecast.result.completed_paths.toLocaleString()}</dd></div>
+    <div><dt>Run precision target</dt><dd>{forecast.result.league_wide_precision_reached ? "Met" : "Unmet"}</dd></div>
+  </dl>;
 }
 
 export const formatProbability = (value: number | null) => value === null ? "unavailable" : percentage.format(value);
