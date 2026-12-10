@@ -466,13 +466,13 @@ test("Home automatically prepares one outlook and reuses it in League without st
   const fetch = vi.mocked(globalThis.fetch);
   render(<App/>);
   expect(await screen.findByRole("heading", {name:snapshot.league_name!})).toBeInTheDocument();
-  expect(await screen.findByText(/Projected champion:/)).toBeInTheDocument();
+  expect(await screen.findByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   expect(screen.getByRole("button", {name:"Home"})).toHaveAttribute("aria-current", "page");
   await user.click(screen.getByRole("button", {name:"Playoff Race"}));
   await user.click(screen.getByText("Projected season details",{selector:"summary"}));
   expect(await screen.findByText(/Champion in this projected season/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Home"}));
-  expect(screen.getByText(/Projected champion:/)).toBeInTheDocument();
+  expect(screen.getByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   const submissions = fetch.mock.calls.filter(([,init]) => init?.method === "POST");
   expect(submissions.map(([url])=>String(url))).toEqual(["/api/v1/analyses/projected-baseline"]);
 });
@@ -508,7 +508,7 @@ test.each(["completed", "failed"] as const)("startup observes existing ESPN refr
   });
   render(<App/>);
   expect(await screen.findByText("Sanitized Gridiron League", {selector: "header strong"})).toBeInTheDocument();
-  expect(await screen.findByText(/Projected champion:/)).toBeInTheDocument();
+  expect(await screen.findByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   expect(await screen.findByText(/Retrieving and validating ESPN league data/)).toBeInTheDocument();
   await waitFor(()=>expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/refreshes/startup-existing"))).toBe(true));
   finish(await response({...record,status,stage:status,publication_committed:status==="completed",
@@ -520,7 +520,7 @@ test.each(["completed", "failed"] as const)("startup observes existing ESPN refr
   }else{
     expect(await screen.findByText(/ESPN retrieval failed/)).toBeInTheDocument();
     expect(screen.getByText("Sanitized Gridiron League", {selector: "header strong"})).toBeInTheDocument();
-    expect(screen.getByText(/Projected champion:/)).toBeInTheDocument();
+    expect(screen.getByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   }
   const freshness = within(screen.getByRole("region",{name:"League season"})).getByText(/Last successful ESPN check/);
   expect(freshness.querySelector("time")).toHaveAttribute("datetime", new Date(status==="completed"?finishedCheck:previousCheck).toISOString());
@@ -557,7 +557,7 @@ test("run list failure and retry are independent of the saved snapshot and proje
   render(<App/>);
   await screen.findByText("Run list unavailable");
   expect(screen.queryByText("No active runs")).not.toBeInTheDocument();
-  expect(await screen.findByText(/Projected champion:/)).toBeInTheDocument();
+  expect(await screen.findByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Playoff Race"}));
   expect(screen.getByText(/Retained Monte Carlo results are unavailable\./)).toBeInTheDocument();
   await user.click(screen.getByText("Projected season details",{selector:"summary"}));
@@ -614,7 +614,7 @@ test("a late startup run list cannot replace a newer run-history response", asyn
       fallback(input,init));
 
   render(<App/>);
-  await screen.findByText(/Projected champion:/);
+  await screen.findByRole("region",{name:"Saved forecast"});
   await user.click(screen.getByRole("button",{name:"Open run operations"}));
   await user.click(screen.getByRole("button",{name:"Refresh"}));
   await screen.findByText("No active runs");
@@ -684,23 +684,13 @@ test("Back restores the contextual matchup trigger and active snapshot", async (
 });
 
 
-test("opens with observed and projected league evidence independently of a manager mapping", async () => {
+test("opens the briefing with source freshness and explains a missing manager", async () => {
   mockApi({runs:[]});
-  const fetch = vi.mocked(globalThis.fetch);
-  const original = fetch.getMockImplementation()!;
-  const leader = snapshot.teams[1];
-  fetch.mockImplementation((input,init)=>String(input).endsWith("/analyses/projected-baseline")
-    ? response({...outlook(snapshot),teams:[{team_id:leader.team_id,final_regular_rank:1,
-        final_regular_standing:leader,championship_qualifier:true,postseason_seed:1,final_placement:2}]})
-    : original(input,init));
   render(<App/>);
   const lead = within(await screen.findByRole("region",{name:"League season"}));
   expect(lead.getByRole("heading",{name:snapshot.league_name!,level:1})).toBeVisible();
-  expect(lead.getByText("Observed")).toBeVisible();
-  expect(await lead.findByText("Projected regular-season first place")).toBeVisible();
-  expect(lead.getByText(leader.display_name)).toBeVisible();
-  expect(screen.queryByText(/Your team \/ /)).not.toBeInTheDocument();
-  expect(screen.queryByRole("group",{name:"Forecast mode"})).not.toBeInTheDocument();
+  expect(lead.getByText(/Snapshot retrieved/)).toBeVisible();
+  expect(screen.getByText(/Select a manager to see/)).toBeVisible();
   expect(screen.queryByRole("button",{name:"Configure matching Monte Carlo"})).not.toBeInTheDocument();
 });
 

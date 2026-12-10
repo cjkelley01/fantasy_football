@@ -663,3 +663,6 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 @media (max-width: 760px) {
   .acquisition-comparison-grid { grid-template-columns: 1fr; }
 }
+
+.home-weekly-decisions { margin-block: 1rem; align-items: start; }
+.home-weekly-decisions .card { min-width: 0; }

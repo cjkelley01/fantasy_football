@@ -1,13 +1,20 @@
+import { useEffect, useState } from "react";
+import { WeeklyLineup } from "./TeamOverview";
+import { api } from "./lib/api";
 import { SavedForecast } from "./SavedForecast";
 import { currentMatchupPeriod } from "./LeagueOverviewContext";
 import type { useManagerPerspective } from "./ManagerPerspective";
-import type { ProjectedBaselineResult, SnapshotSummary } from "./types/api";
+import type { BackgroundRunRecord, RecentLeagueResults, ProjectedBaselineResult, SnapshotSummary } from "./types/api";
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast, lastSuccessfulCheck}: {
+export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast, lastSuccessfulCheck}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
+  runs: readonly BackgroundRunRecord[];
+  runListStatus: "loading"|"loaded"|"unavailable";
+  openTransaction: (runId:string)=>void;
+  openSavedAnalyses: ()=>void;
   profileUnavailable: boolean;
   managerState: ReturnType<typeof useManagerPerspective>;
   openTeam: () => void;
@@ -25,10 +32,29 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
     (item.home_team_id === team.team_id || item.away_team_id === team.team_id),
   ) : [];
 
-  const observedLeaders = snapshot.teams.filter(item=>item.standing===1);
-  const projectedLeaders = projected?.teams.filter(item=>item.final_regular_rank===1);
-  const projectedChampion = snapshot.teams.find(team => team.team_id === projected?.champion_team_id);
+  const [scores,setScores] = useState<RecentLeagueResults>();
+  const periodId = period?.matchup_period_id;
+  const snapshotId = snapshot.snapshot_id;
+  useEffect(()=>{
+    if (periodId===undefined) return;
+    const controller = new AbortController();
+    void api.leagueResults(snapshotId,controller.signal).then(value=>{
+      if (!controller.signal.aborted && Array.isArray(value)) setScores(value.find(item=>
+        item.snapshot_id===snapshotId && item.matchup_period_id===periodId && Array.isArray(item.results)));
+    },()=>{ /* The briefing already labels unavailable scores. */ });
+    return ()=>controller.abort();
+  },[periodId,snapshotId]);
+  const analyses = runs.filter(run=>run.snapshot_id===snapshotId && run.run_type==="action_search" &&
+    run.status==="completed" && run.result_available && run.action_search_context?.includes_acquisitions &&
+    run.action_search_context.requesting_team_id===team?.team_id)
+    .sort((a,b)=>(b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc)).slice(0,3);
   const scoringWeek = snapshot.live_scoring?.current_scoring_period;
+  const projectedMatchups = period?.scoring_weeks.length===1 && projected?.status==="complete" &&
+    projected.missing_projection_count===0 && projected.snapshot_id===snapshotId &&
+    projected.canonical_sha256===snapshot.canonical_sha256 &&
+    snapshot.live_scoring?.supported_simulation_week===scoringWeek &&
+    snapshot.live_scoring?.next_fully_unplayed_period===scoringWeek
+    ? projected.weeks.find(week=>week.scoring_week===scoringWeek)?.matchups : undefined;
   const freshness = new Date(snapshot.retrieval_finished_at_utc);
   const checked = lastSuccessfulCheck ? new Date(lastSuccessfulCheck) : null;
 
@@ -45,25 +71,6 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
           : "No verified check since service startup"}</p>}
         {profileUnavailable && <p className="home-freshness" role="status">ESPN connection unavailable. This snapshot has not been verified against the configured league.</p>}
       </div>
-      <dl className="home-season-story">
-        <div>
-          <dt>Observed</dt>
-          <dd>{observedLeaders.length
-            ? observedLeaders.map(item=>item.display_name).join(", ")
-            : "League leader unavailable"}</dd>
-          {observedLeaders.length>0 && <dd className="home-story-caption">
-            {observedLeaders.length===1 ? "Leads the standings" : "Share first in the standings"}
-          </dd>}
-        </div>
-        <div>
-          <dt>Projected season</dt>
-          <dd>{projectedLeaders?.length
-            ? projectedLeaders.map(item=>snapshot.teams.find(candidate=>candidate.team_id===item.team_id)?.display_name).filter(Boolean).join(", ") || "Projected leader unavailable"
-            : "Projected leader unavailable"}</dd>
-          {Boolean(projectedLeaders?.length) && <dd className="home-story-caption">Projected regular-season first place</dd>}
-          {projectedChampion && <dd className="home-story-caption">Projected champion: {projectedChampion.display_name}</dd>}
-        </div>
-      </dl>
     </section>
     {team && <details className="home-personal" open>
       <summary>Your team / {team.display_name}</summary>
@@ -87,9 +94,18 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
             const home = item.home_team_id === team.team_id;
             const opponentId = home ? item.away_team_id : item.home_team_id;
             const opponent = opponentId === null ? undefined : state.teams.get(opponentId);
+            const score = scores?.snapshot_id===snapshotId && scores.matchup_period_id===periodId
+              ? scores.results.find(row=>row.matchup_id===item.matchup_id &&
+                row.home_team_id===item.home_team_id && row.away_team_id===item.away_team_id &&
+                Number.isFinite(row.home_score) && Number.isFinite(row.away_score)) : undefined;
+            const estimate=projectedMatchups?.find(row=>row.matchup_id===item.matchup_id &&
+              row.home_team_id===item.home_team_id && row.away_team_id===item.away_team_id &&
+              Number.isFinite(row.home_score) && Number.isFinite(row.away_score));
             return <li key={item.matchup_id}>
               {opponent ? `${home ? "Home vs." : "Away at"} ${opponent.display_name}` : "Opponent unavailable"}
-              {item.entry_status==="scheduled" && <small className="bracket-context"> / Scheduled pairing</small>}
+              {score ? <span> ? Reconciled score {home?score.home_score:score.away_score}?{home?score.away_score:score.home_score}</span> :
+                estimate ? <span> ? Pregame projection {(home?estimate.home_score:estimate.away_score).toFixed(1)}?{(home?estimate.away_score:estimate.home_score).toFixed(1)}</span> :
+                <small className="bracket-context"> ? Verified matchup score or projection unavailable</small>}
             </li>;
           })}</ul>
         </> : <p>No confirmed pairing for this team in the current scoring period.</p>}
@@ -97,6 +113,23 @@ export function HomeDashboard({snapshot, projected, profileUnavailable, managerS
       </section>
       </div>
     </details>}
+    {!team && <p>Select a manager to see their matchup, lineup and transaction evidence.</p>}
+    {team && <div className="home-briefing home-weekly-decisions">
+      <WeeklyLineup key={`${snapshotId}:${snapshot.canonical_sha256}:${team.team_id}`}
+        compact snapshot={snapshot} teamId={team.team_id} openTeam={openTeam}/>
+      <section className="card" aria-labelledby="home-transactions-title">
+        <h2 id="home-transactions-title">Saved transaction evidence</h2>
+        {runListStatus!=="loaded" ? <p>{runListStatus==="loading"?"Checking saved analyses?":"Saved analyses are unavailable."}</p> :
+          analyses.length ? <><p>Acquisition analyses for this team and snapshot. Check coverage and uncertainty before acting.</p>
+            <ul>{analyses.map(run=><li key={run.run_id}>
+              <button type="button" className="workspace-action" onClick={()=>openTransaction(run.run_id)}>
+                Open acquisition analysis {run.run_id.slice(0,8)}
+              </button>
+              <p>Saved {snapshotTime.format(new Date(run.finished_at_utc??run.created_at_utc))}</p>
+            </li>)}</ul></> : <p>No saved acquisition analysis matches this team and snapshot.</p>}
+        <button type="button" className="workspace-action" onClick={openSavedAnalyses}>Browse saved analyses</button>
+      </section>
+    </div>}
     <SavedForecast snapshot={snapshot} team={team} openRun={openSavedForecast}/>
     <section className="home-detail-links" aria-label="League details">
       <button id="home-league-overview" className="workspace-action" type="button" onClick={openLeague}>View league overview</button>
