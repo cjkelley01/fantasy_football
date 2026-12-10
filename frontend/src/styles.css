@@ -666,3 +666,12 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 
 .home-weekly-decisions { margin-block: 1rem; align-items: start; }
 .home-weekly-decisions .card { min-width: 0; }
+
+.postseason-workspace > details { margin-block: .8rem; }
+.postseason-workspace > details > summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+.postseason-outlook { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: .8rem; }
+.postseason-outlook dd { margin-inline-start: 0; }
+.postseason-outlook dd:first-of-type { font-size: 1.2rem; font-weight: 700; }
+.postseason-charts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap: 1rem; margin-block: 1rem; }
+.postseason-charts > *, .postseason-workspace .analytics-panel { min-width: 0; }
+.postseason-workspace .placement-scroll { max-width: 100%; overflow-x: auto; }
