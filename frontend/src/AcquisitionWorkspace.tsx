@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {PlayerIdentity} from "./PlayerIdentity";
+import {workspacePath} from "./workspaceRoutes";
 import {api} from "./lib/api";
 import {focusedAcquisitionRequest, positionName} from "./SimulationCenter";
 import {CANONICAL_PLAYER_ACQUISITION_STATUSES as statuses} from "./types/api";
@@ -22,10 +23,12 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
   const [availability,setAvailability] = useState("");
   const [picked,setPicked] = useState<number>();
   const [drop,setDrop] = useState("");
-  const [runId,setRunId] = useState<string>();
+  const recoveryKey=`gridironhq-acquisition:${JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256,team])}`;
+  const [runId,setRunId] = useState(()=>sessionStorage.getItem(recoveryKey) ?? undefined);
   const [run,setRun] = useState<BackgroundRunRecord>();
   const [pollAttempt, retryPoll] = useState(0);
   const [busy,setBusy] = useState(false);
+  const [lookupError,setLookupError] = useState<string>();
   const [error,setError] = useState<string>();
   const submission = useRef<AbortController|null>(null);
   useEffect(()=>()=>submission.current?.abort(),[]);
@@ -56,19 +59,20 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
     let timer:ReturnType<typeof setTimeout>|undefined;
     const poll = async () => {
       try {
-        const record = await api.run(runId,controller.signal);
+        const record = await api.run(runId,AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]));
         if (controller.signal.aborted) return;
         if (record.run_id!==runId || record.snapshot_id!==snapshot.snapshot_id || record.run_type!=="action_search")
           throw new Error("The result does not match this acquisition request.");
         setRun(record);
         if (!finished.has(record.status)) timer=setTimeout(()=>void poll(),1000);
+        else if(sessionStorage.getItem(recoveryKey)===runId)sessionStorage.removeItem(recoveryKey);
       } catch (reason) {
-        if (!controller.signal.aborted) setError(reason instanceof Error?reason.message:"The submitted run could not be checked.");
+        if (!controller.signal.aborted) setLookupError(reason instanceof Error?reason.message:"The submitted run could not be checked.");
       }
     };
     void poll();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[runId,snapshot.snapshot_id,pollAttempt]);
+  },[runId,snapshot.snapshot_id,pollAttempt,recoveryKey]);
 
   async function analyze() {
     if (!add || team===undefined || pending || blocker || submission.current) return;
@@ -80,6 +84,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
       const accepted=await api.submitActionSearch(request,controller.signal);
       if (controller.signal.aborted) return;
       if (accepted.run_type!=="action_search") throw new Error("The submitted run has an unexpected analysis type.");
+      sessionStorage.setItem(recoveryKey,accepted.run_id);
       setRunId(accepted.run_id);
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error?reason.message:"Submission could not be confirmed. Check Saved Analyses before repeating it.");
@@ -90,7 +95,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
   }
 
   function clearResult() {
-    setRunId(undefined);setRun(undefined);setError(undefined);
+    setRunId(undefined);setRun(undefined);setError(undefined);setLookupError(undefined);
   }
 
   return <div className="acquisition-layout">
@@ -150,11 +155,20 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
       {drop!=="" && <details className="acquisition-evidence"><summary>Analysis scope</summary>
         <p>The existing search may include a legal add-only path as well as the selected add/drop.</p>
       </details>}
-    {pending && <p role="status">Acquisition analysis {run?.status==="running"?"running":"pending"}.</p>}
-    {run && !finished.has(run.status) &&
-      <button type="button" onClick={()=>openResult(run)}>Open accepted acquisition analysis</button>}
+    {pending && !lookupError && <p role="status">Acquisition analysis {run?.status==="running"?"running":"pending"}.</p>}
+    {runId && (!run || !finished.has(run.status)) && <a className="workspace-action"
+      href={workspacePath({destination:"transactionEvidence",runId})}>Open accepted acquisition analysis</a>}
     {error && <p role="alert">{error}</p>}
-    {error && runId && <button type="button" onClick={()=>{setError(undefined);retryPoll(attempt=>attempt+1);}}>Check submitted analysis</button>}
+    {lookupError && runId && <div className="acquisition-recovery">
+      <p role="alert"><strong>Analysis accepted. Status check interrupted.</strong> {lookupError}</p>
+      <p>Accepted run <code>{runId}</code>. It may still be running.</p>
+      <button type="button" onClick={()=>{setLookupError(undefined);retryPoll(attempt=>attempt+1);}}>Check submitted analysis</button>
+      <button type="button" onClick={()=>{
+        if(sessionStorage.getItem(recoveryKey)===runId)sessionStorage.removeItem(recoveryKey);
+        setPicked(undefined);setDrop("");clearResult();
+      }}>Detach and start a new draft</button>
+      <p className="acquisition-muted">Detaching leaves the accepted run in Saved Analyses.</p>
+    </div>}
     {run && finished.has(run.status) && (run.status==="completed" && run.result_available
       ? <button type="button" onClick={()=>openResult(run)}>View saved acquisition analysis</button>
       : <p role="status">{run.error_message ?? `Analysis ${run.status}. No result is available.`}</p>)}

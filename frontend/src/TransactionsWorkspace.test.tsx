@@ -61,6 +61,7 @@ function mockServer(candidates:ProjectedOpportunityResult["candidates"]=[candida
 afterEach(()=>{
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   window.history.replaceState(null,"","/");
 });
 
@@ -110,9 +111,10 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   await user.click(await screen.findByText("Sanitized Player / Harbor Receiver / Week 9"));
   const comparison=within(screen.getByRole("region",{name:"Projected trade opportunities"}));
   expect(comparison.getByText(/Champion in each projection/)).toHaveTextContent(/North Harbor.*Sunday Union/);
-  const table=within(comparison.getByRole("table",{name:/Trade participants/}));
-  expect(table.getByRole("row",{name:/North Harbor.*811.40.*812.75/})).toBeVisible();
-  expect(table.getByRole("row",{name:/Sunday Union/})).toBeVisible();
+  const sides=within(comparison.getByRole("region",{name:"Participating team projections"}));
+  expect(sides.getByRole("heading",{name:"North Harbor"})).toBeVisible();
+  expect(sides.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
+  expect(sides.getByText("811.40 \u2192 812.75")).toBeVisible();
   expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/projected-scenario"))).toBe(false);
   await user.click(screen.getByRole("button",{name:"Open in Trade Analyzer"}));
   expect(window.location.pathname).toBe("/transactions/evaluate");
@@ -345,4 +347,36 @@ test("lands on waivers, stages and replaces a filtered acquisition, and clears t
   expect(await screen.findByRole("heading",{name:"Choose a roster decision"})).toBeVisible();
   expect(window.location.pathname).toBe("/transactions/overview");
   expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && /runs\/action-search|analyses\/projected-baseline|refreshes/.test(String(url)))).toEqual([]);
+});
+
+test.each(["retry","detach"])("recovers the original accepted acquisition after remount and can %s without another submission",async action=>{
+  const eligible={...live,live_scoring:undefined};
+  const accepted={...activeRun,run_id:"accepted-acquisition",snapshot_id:eligible.snapshot_id,run_type:"action_search" as const};
+  const saved={...accepted,status:"completed",result_available:true};
+  let recover=false;
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation((_,init)=>init?.method==="POST" ? reply(accepted)
+    : recover ? reply(saved) : Promise.reject(new Error("Connection interrupted")));
+  const openResult=vi.fn(),user=userEvent.setup();
+  const view=render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Analyze this move"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Status check interrupted");
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(screen.getByRole("link",{name:"Open accepted acquisition analysis"})).toHaveAttribute("href","/transactions/evidence/accepted-acquisition");
+  view.unmount();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Status check interrupted");
+  expect(screen.getByText("accepted-acquisition")).toBeVisible();
+  if(action==="retry"){
+    recover=true;
+    await user.click(screen.getByRole("button",{name:"Check submitted analysis"}));
+    await user.click(await screen.findByRole("button",{name:"View saved acquisition analysis"}));
+    expect(openResult).toHaveBeenCalledWith(saved);
+  }else{
+    await user.click(screen.getByRole("button",{name:"Detach and start a new draft"}));
+    expect(screen.getByRole("button",{name:/Available Receiver/})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  }
+  expect(fetch.mock.calls.filter(([,init])=>init?.method==="POST")).toHaveLength(1);
 });

@@ -1020,3 +1020,32 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .acquisition-filters input[type=search] { padding:8px 10px; min-height:38px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); }
 .acquisition-draft-slot { padding:8px 10px; }
 .acquisition-builder > p { margin-block:6px; }
+.acquisition-recovery { border-top:1px solid var(--line); margin-top:8px; padding-top:12px; }
+.acquisition-recovery code { overflow-wrap:anywhere; }
+.acquisition-recovery button { margin:0 6px 6px 0; }
+.trade-finder { padding:18px; }
+.trade-finder h2 { margin:0 0 6px; }
+.trade-finder-roster h3 { margin:0 0 8px; font-size:14px; }
+.trade-finder .transaction-search { align-items:end; }
+.trade-candidate-sides { margin:10px 0; }
+.trade-candidate-sides h4, .trade-paired-comparison h4 { margin:0 0 8px; }
+.trade-paired-comparison dd { margin:4px 0 10px; }
+.trade-paired-comparison small { display:block; color:var(--muted); }
+.trade-staged-sides { display:grid; gap:8px; padding-inline:6px; }
+.trade-staged-sides span, .trade-staged-sides b { display:block; }
+.trade-builder { grid-template-columns:minmax(0,1fr) minmax(130px,.52fr) minmax(0,1fr); }
+.trade-builder .roster-panel > header { gap:6px; padding:10px; }
+.trade-builder .roster-panel select { min-width:0; max-width:75%; }
+.trade-builder .roster-tools { grid-template-columns:minmax(0,1fr) minmax(75px,.65fr); padding:8px; }
+.trade-builder .roster-tools select { max-width:100%; }
+.trade-builder .roster-list { height:320px; }
+.trade-builder .roster-list button { padding:5px; gap:4px; }
+.trade-builder .roster-list .player-identity { text-align:start; }
+@media(max-width:920px) { .trade-builder { display:flex; flex-direction:column; } }
+.transactions-mast .transaction-freshness { font-size:12px; }
+.trade-paired-comparison > article { padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+.trade-paired-comparison dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.trade-paired-comparison dt { color:var(--muted); }
+.trade-paired-comparison dd { text-align:start; }
+.trade-paired-comparison dd small { margin-top:3px; line-height:1.35; }
+@media(max-width:620px) { .trade-paired-comparison dl { grid-template-columns:1fr; } }
