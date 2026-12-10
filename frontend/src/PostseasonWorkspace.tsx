@@ -1,3 +1,4 @@
+import {SavedChampionshipBracket} from "./SavedChampionshipBracket";
 import {useEffect,useState,type ReactNode} from "react";
 import {PlacementHeatmap,PlayoffBands,PrecisionNotice,ProbabilityPlot,RunDisclosure} from "./LeagueOverview";
 import {ProjectedBracket} from "./ProjectedBracket";
@@ -14,7 +15,7 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
   snapshot:SnapshotSummary;teamId?:number;projection:ProjectedSeasonState;prepareProjection:()=>void;
   openEvidence:(runId:string)=>void;openSimulation:()=>void;advanced:ReactNode;
 }) {
-  const {forecast,status,loading,failed,retry}=useSharedForecast(snapshot);
+  const {forecast,status,loading,failed,incompatible,retry}=useSharedForecast(snapshot);
   const [advancedOpen,setAdvancedOpen]=useState(false);
   const [projectionOpen,setProjectionOpen]=useState(false);
   const projected=projection.state.status==="available" && projection.state.result.status==="complete"?projection.state.result:null;
@@ -23,7 +24,10 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
   return <div className="postseason-workspace">
     <nav className="transaction-views" aria-label="Playoff Race sections">
       <a href="#postseason-overview">Overview</a>
+      <a href="#postseason-paths">Season Paths</a>
       <a href="#postseason-bracket">Playoff bracket</a>
+      <a href="#postseason-scenarios">Scenarios</a>
+      <a href="#postseason-history">Forecast History</a>
     </nav>
     <section id="postseason-overview" aria-label="Shared postseason forecast" className="race-overview">
       <header className="race-overview-heading">
@@ -33,14 +37,14 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
       </header>
       {status && !forecast && <p role="status">{status}</p>}
       {loading && <p role="status">Checking for a saved forecast...</p>}
-      {failed && <p role="status">Saved forecasts could not be checked. <button type="button" onClick={retry}>Retry forecast lookup</button></p>}
+      {failed && <p role="status">{incompatible?"Saved forecasts could not be checked. The returned forecast is incompatible with this view.":"Saved forecasts could not be checked."} <button type="button" onClick={retry}>Retry forecast lookup</button></p>}
       {!loading && !failed && !forecast && <p>No compatible saved forecast is available.</p>}
       {forecast ? <ForecastViews key={JSON.stringify([forecast.run.run_id,teamId])} active={snapshot}
         forecast={forecast} teamId={teamId} openEvidence={openEvidence}/> : <HeadlineMetrics/>}
     </section>
     <section id="postseason-bracket" className="card race-bracket" aria-labelledby="race-bracket-heading">
       <h2 id="race-bracket-heading">Playoff bracket</h2>
-      <SavedBracket key={JSON.stringify([snapshot.snapshot_id,teamId])} snapshot={snapshot} teamId={teamId}/>
+      <SavedChampionshipBracket key={JSON.stringify([snapshot.snapshot_id,teamId])} snapshot={snapshot} teamId={teamId}/>
       <details onToggle={event=>setProjectionOpen(event.currentTarget.open)}>
         <summary>Projected season details</summary>
         {projectionOpen && <>
@@ -56,9 +60,24 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
         </>}
       </details>
     </section>
-    <details className="race-future"><summary>Season Paths, Scenarios and Forecast History</summary>
-      <p>Season paths and conditional scenarios require retained joint outcomes. Comparable forecast history and replay require saved checkpoints.</p>
-    </details>
+    <div className="race-evidence-navigation">
+      <section id="postseason-paths" className="card" aria-labelledby="race-paths-heading">
+        <h2 id="race-paths-heading">Season Paths</h2>
+        <p>Week-by-week probability paths require retained joint outcomes. The shared forecast provides final placements.</p>
+        {forecast && <a href="#postseason-placement">View final placement distribution</a>}
+      </section>
+      <section id="postseason-scenarios" className="card" aria-labelledby="race-scenarios-heading">
+        <h2 id="race-scenarios-heading">Scenarios</h2>
+        <p>Conditional probabilities and potential opponents require linked postseason outcomes and valid sample coverage.</p>
+        <a href="#postseason-bracket">Inspect saved and projected bracket evidence</a>
+      </section>
+      <section id="postseason-history" className="card" aria-labelledby="race-history-heading">
+        <h2 id="race-history-heading">Forecast History</h2>
+        <p>Comparable forecasts over time and replay require compatible saved checkpoints.</p>
+        {forecast && <><p>Available forecast source {dateTime.format(new Date(forecast.snapshot.retrieval_finished_at_utc))}</p>
+          <button type="button" className="workspace-action" onClick={()=>openEvidence(forecast.run.run_id)}>Open this retained run</button></>}
+      </section>
+    </div>
     <details onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary>Advanced forecast tools</summary>
       <button className="workspace-action" type="button" onClick={openSimulation}>Open Simulation Center</button>
       {advancedOpen && advanced}
@@ -73,40 +92,6 @@ function HeadlineMetrics({qualification,title}:{qualification?:ProbabilityValue;
     <div><dt>No. 1 seed</dt><dd>Unavailable</dd><dd className="race-note">No saved probability</dd></div>
     <OutlookMetric label="Championship" estimate={title}/>
   </dl></section>;
-}
-
-function SavedBracket({snapshot,teamId}:{snapshot:SnapshotSummary;teamId?:number}) {
-  const [focus,setFocus]=useState(teamId);
-  const [period,setPeriod]=useState<number>();
-  const postseason=snapshot.matchup_periods.filter(row=>row.phase==="postseason").sort((a,b)=>a.scoring_weeks[0]-b.scoring_weeks[0]);
-  const teams=new Map(snapshot.teams.map(team=>[team.team_id,team]));
-  const fixtures=snapshot.matchups.filter(row=>row.bracket_type==="championship" &&
-    postseason.some(round=>round.matchup_period_id===row.matchup_period_id) &&
-    (row.entry_status==="bye" ? (row.home_team_id===null || row.away_team_id===null) && teams.has(row.home_team_id ?? row.away_team_id ?? -1) :
-      row.entry_status==="scheduled" && row.home_team_id!==row.away_team_id && teams.has(row.home_team_id ?? -1) && teams.has(row.away_team_id ?? -1)));
-  const confirmed=postseason.filter(row=>fixtures.some(match=>match.matchup_period_id===row.matchup_period_id));
-  const current=confirmed.find(round=>round.matchup_period_id===period) ?? confirmed[0];
-  const rows=fixtures.filter(row=>row.matchup_period_id===current?.matchup_period_id);
-  const field=snapshot.league_structure;
-  const leader=focus===undefined ? undefined : teams.get(focus);
-  return <>
-    <p className="race-bracket-context">Saved league structure{field?.championship_qualifier_count!=null && ` / ${field.championship_qualifier_count} championship qualifiers`}
-      {field && ` / ${field.championship_round_count} championship rounds`}</p>
-    {leader && <p>{leader.display_name}{leader.standing===null ? "" : ` / Observed standing #${leader.standing}`}
-      {leader.playoff_seed==null ? "" : ` / Saved seed #${leader.playoff_seed}`}</p>}
-    {current ? <section aria-label="Saved championship pairings">
-      <h3>Observed championship pairings</h3>
-      <p>Pairings and byes from the saved snapshot. Settled scores and advancement are unavailable in this view.</p>
-      <label>Bracket period <select value={current.matchup_period_id} onChange={e=>setPeriod(Number(e.target.value))}>
-        {confirmed.map(row=><option key={row.matchup_period_id} value={row.matchup_period_id}>Week {row.scoring_weeks.join("/")}</option>)}
-      </select></label>
-      <ul className="race-observed-pairings">{rows.map(row=><li key={row.matchup_id}>
-        {[row.home_team_id,row.away_team_id].filter((id):id is number=>id!==null && teams.has(id)).map(id=>
-          <button type="button" key={id} aria-pressed={focus===id} onClick={()=>setFocus(id)}>{teams.get(id)?.display_name}</button>)}
-        {row.entry_status==="bye" && <span>Saved bye</span>}
-      </li>)}</ul>
-    </section> : <p>No confirmed championship pairings are available in this snapshot.</p>}
-  </>;
 }
 
 function ForecastViews({active,forecast,teamId,openEvidence}:{
@@ -156,7 +141,7 @@ function ForecastViews({active,forecast,teamId,openEvidence}:{
           <PlayoffBands {...charts}/>
         </section>
       </div>
-      <section className="card" aria-label="Final placement distribution">
+      <section id="postseason-placement" className="card" aria-label="Final placement distribution">
         <h3>Final placement distribution</h3>
         <PlacementHeatmap {...charts} compact/>
       </section>

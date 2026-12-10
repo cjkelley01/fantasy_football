@@ -1084,3 +1084,18 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .postseason-workspace .transaction-views a:hover { background:var(--panel-2); }
 .race-overview .race-headline .race-note { font-size:12px; color:var(--muted); font-weight:400; margin-top:3px; }
 .race-overview .race-headline .race-note.race-preliminary { color:var(--uncertainty); }
+.postseason-workspace [id^=postseason-] { scroll-margin-top:80px; }
+.race-round-picker { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block:6px; }
+.race-round-grid { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(205px,1fr); gap:12px; list-style:none; padding:4px 2px 10px; margin:0; min-width:min-content; }
+.race-round { padding:12px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; min-width:0; }
+.race-round :is(h4,h5,p) { margin:0 0 6px; }
+.race-slot-list { display:grid; gap:6px; padding:0; list-style:none; margin:8px 0; }
+.race-slot-list > li { padding:6px; border:1px solid var(--line); border-radius:5px; background:var(--bg); }
+.race-slot-list ul { margin:3px 0; padding-inline-start:16px; }
+.race-slot-list small, .race-observed-pairings li small { color:var(--muted); }
+.race-round .race-observed-pairings { grid-template-columns:minmax(0,1fr); }
+.race-round .race-observed-pairings li { background:var(--panel); }
+.race-evidence-navigation { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; }
+.race-evidence-navigation .card { margin:0; min-width:0; }
+.race-evidence-navigation h2 { margin-top:0; }
+.race-evidence-navigation a { color:var(--primary); }

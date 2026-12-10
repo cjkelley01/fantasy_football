@@ -774,11 +774,37 @@ test("saved bracket supports period and keyboard team focus without requesting a
     prepareProjection={prepare} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
   const pairings=within(screen.getByRole("region",{name:"Saved championship pairings"}));
   expect(pairings.getByText("Saved bye")).toBeVisible();
+  expect(pairings.getByText(/Bracket routing unavailable/)).toBeVisible();
+  expect(pairings.getByText("Week 16/17",{selector:"p"})).toBeVisible();
   await user.selectOptions(pairings.getByLabelText("Bracket period"),"16");
   pairings.getByRole("button",{name:"Sunday Union"}).focus();
   await user.keyboard("{Enter}");
   expect(pairings.getByRole("button",{name:"Sunday Union"})).toHaveAttribute("aria-pressed","true");
   await user.click(screen.getByText("Projected season details",{selector:"summary"}));
   expect(screen.getByText("Projected postseason matchups are unavailable.")).toBeVisible();
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+test("the saved bracket presents configured routing without assigning saved pairings to slots",async()=>{
+  vi.spyOn(api,"sharedForecast").mockResolvedValue(null);
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  const prepare=vi.fn();
+  const detail={...snapshot,championship_structure:{routing:"fixed" as const,rounds:[
+    {round_number:1,matchup_period_id:15,scoring_weeks:[15],nodes:[
+      {node_id:"bye",position:0,sources:[{seed:1,matchup_id:null,outcome:null}]},
+    ]},
+    {round_number:2,matchup_period_id:16,scoring_weeks:[16,17],nodes:[
+      {node_id:"final",position:0,sources:[{seed:null,matchup_id:"bye",outcome:"winner"}]},
+    ]},
+  ]}};
+  render(<PostseasonWorkspace snapshot={detail} teamId={1} projection={{state:{status:"not_requested"},retry:vi.fn()}}
+    prepareProjection={prepare} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
+  const rounds=within(screen.getByRole("region",{name:"Saved championship rounds"}));
+  expect(rounds.getByRole("heading",{name:"Semifinals"})).toBeVisible();
+  expect(rounds.getByRole("heading",{name:"Championship"})).toBeVisible();
+  expect(rounds.getByText("Configured bye slot")).toBeVisible();
+  expect(rounds.getByText("Winner of Round 1, match 1")).toBeVisible();
+  expect(rounds.getByText("Entrants unresolved in routing slot")).toBeVisible();
+  expect(screen.getByRole("link",{name:"Forecast History"})).toHaveAttribute("href","#postseason-history");
   expect(prepare).not.toHaveBeenCalled();
 });

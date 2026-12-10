@@ -5,7 +5,7 @@ import type {BackgroundRunRecord,SharedForecast,SnapshotSummary} from "./types/a
 const statusPollMs = 4000;
 
 export function useSharedForecast(snapshot:SnapshotSummary) {
-  const [state, setState] = useState<{ source: SnapshotSummary; value: SharedForecast | null; failed?: boolean }>();
+  const [state, setState] = useState<{ source: SnapshotSummary; value: SharedForecast | null; failed?: boolean; incompatible?: boolean }>();
   const [lookup, setLookup] = useState(0);
   const [baseline, setBaseline] = useState<{ snapshotId: string; run: BackgroundRunRecord | null; failed?: boolean }>();
   const snapshotId = snapshot.snapshot_id;
@@ -51,7 +51,7 @@ export function useSharedForecast(snapshot:SnapshotSummary) {
         value.result.provenance.canonical_sha256 !== value.snapshot.canonical_sha256 ||
         !Array.isArray(value.result.teams)
       )) {
-        setState({ source: snapshot, value: null, failed: true });
+        setState({ source: snapshot, value: null, failed: true, incompatible: true });
         return;
       }
       setState({ source: snapshot, value });
@@ -79,5 +79,5 @@ export function useSharedForecast(snapshot:SnapshotSummary) {
     : currentBaseline?.run?.status === "failed" ? "The latest baseline for this snapshot failed"
     : forecast?.snapshot.snapshot_id === snapshotId ? "Saved forecast ready for this snapshot"
     : null;
-  return {forecast, status, loading:!active, failed:active?.failed, retry:()=>setLookup(current=>current+1)};
+  return {forecast, status, loading:!active, failed:active?.failed, incompatible:active?.incompatible, retry:()=>setLookup(current=>current+1)};
 }

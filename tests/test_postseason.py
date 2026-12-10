@@ -997,3 +997,33 @@ def test_canonical_first_round_schedule_must_reconcile() -> None:
         initialize_postseason(
             replace(snapshot, fantasy_matchups=(conflicting,)), _standings(snapshot)
         )
+
+
+@pytest.mark.parametrize("reseed", [True, False, None])
+def test_saved_championship_structure_uses_imported_rounds_without_seeding_teams(reseed):
+    from fantasy_football.app.service import _saved_championship_structure
+
+    snapshot = _snapshot()
+    rules = replace(snapshot.rules, championship=replace(snapshot.rules.championship, reseed=reseed))
+    structure = _saved_championship_structure(replace(snapshot, rules=rules))
+    assert structure is not None
+    assert [(round_.matchup_period_id, round_.scoring_weeks) for round_ in structure.rounds] == [
+        (2, (15,)), (3, (16,)), (4, (17, 18)),
+    ]
+    assert structure.routing == ("fixed" if reseed is False else "unavailable")
+    if reseed is False:
+        assert [len(round_.nodes) for round_ in structure.rounds] == [4, 2, 1]
+        assert sum(len(node.sources) == 1 for node in structure.rounds[0].nodes) == 2
+        assert all(source.outcome == "winner" for source in structure.rounds[-1].nodes[0].sources)
+    else:
+        assert all(not round_.nodes for round_ in structure.rounds)
+
+
+def test_saved_championship_structure_withholds_routing_without_verified_round_period():
+    from fantasy_football.app.service import _saved_championship_structure
+
+    snapshot = _snapshot()
+    structure = _saved_championship_structure(replace(snapshot, matchup_periods=snapshot.matchup_periods[:-1]))
+    assert structure is not None and structure.routing == "unavailable"
+    assert structure.rounds[-1].scoring_weeks == ()
+    assert all(not round_.nodes for round_ in structure.rounds)
