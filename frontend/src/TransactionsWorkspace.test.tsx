@@ -264,3 +264,57 @@ test("does not offer acquisition submission for an unsupported partial week",asy
   expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+test("reopens an accepted job after reload and follows it without another submission",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const run={...activeRun,run_type:"manual_scenario" as const};
+  let failed=false;
+  fetch.mockImplementation((input,init)=>{
+    const path=String(input);
+    if(path.endsWith("/runs/"+run.run_id))return reply(failed?{
+      ...run,status:"failed",error_message:"The roster cannot support this trade.",
+    }:run);
+    if(path.includes("/runs?"))return reply([run]);
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/transactions/prior-analyses");
+  const user=userEvent.setup();
+  const view=render(<App/>);
+  await user.click(await screen.findByRole("button",{name:"Open trade comparison"}));
+  expect(await screen.findByText(/Analysis running/)).toBeVisible();
+  const exactUrl=window.location.pathname;
+  view.unmount();
+  window.history.replaceState(null,"",exactUrl);
+  render(<App/>);
+  expect(await screen.findByText(/Analysis running/)).toBeVisible();
+  failed=true;
+  expect(await screen.findByText("The roster cannot support this trade.",{},{timeout:4000})).toBeVisible();
+  expect(fetch.mock.calls.some(([url,init])=>String(url).includes("/runs") && init?.method==="POST")).toBe(false);
+});
+
+test("compares two supported projected exchanges against one unchanged season without another request",async()=>{
+  const fetch=mockServer([candidate,{...candidate,candidate_id:"trade-2"}]);
+  window.history.replaceState(null,"","/transactions/discover");
+  const user=userEvent.setup();
+  render(<App/>);
+  await user.click(await screen.findByRole("button",{name:"Find projected trades"}));
+  for(const row of await screen.findAllByText("Sanitized Player / Harbor Receiver / Week 9"))await user.click(row);
+  for(const box of screen.getAllByRole("checkbox",{name:"Compare this projected exchange"}))await user.click(box);
+  const comparison=screen.getByRole("region",{name:"Projected trade comparison"});
+  expect(within(comparison).getByText(/share the same evaluated outcome/)).toBeVisible();
+  expect(within(comparison).getByRole("row",{name:/Unchanged roster/})).toBeVisible();
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/projected-opportunities"))).toHaveLength(1);
+  await user.selectOptions(screen.getByLabelText("Counterparty"),"3");
+  expect(comparison).not.toBeInTheDocument();
+});
+
+test("filters available players by position independently of the name search",async()=>{
+  const eligible={...live,live_scoring:undefined,players:[...live.players,
+    {...live.players.at(-1)!,player_id:402,display_name:"Available Quarterback",default_position_id:1}]};
+  const user=userEvent.setup();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={vi.fn()}/>);
+  await user.type(screen.getByRole("searchbox"),"available");
+  await user.selectOptions(screen.getByLabelText("Position"),"QB");
+  expect(screen.getByRole("button",{name:/Available Quarterback/})).toBeVisible();
+  expect(screen.queryByRole("button",{name:/Available Receiver/})).not.toBeInTheDocument();
+});

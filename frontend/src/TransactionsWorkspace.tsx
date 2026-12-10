@@ -23,6 +23,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   openResult: (run: BackgroundRunRecord) => void;
 }) {
   const [tradeTeams, setTradeTeams] = useState<ReadonlyMap<string, readonly number[]>>(()=>new Map());
+  const [snapshotFilter,setSnapshotFilter] = useState("all");
   const [onlyManagerAcquisitions, setOnlyManagerAcquisitions] = useState(false);
   const rememberTrade = ({run,result}: BackgroundManualScenarioResultSummary) =>
     setTradeTeams(current=>new Map(current).set(run.run_id,result.affected_team_ids));
@@ -56,10 +57,12 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
     run.action_search_context.requesting_team_id === manager.team_id,
   );
   const prior = runs.filter(run=>
-    (run.run_type==="manual_scenario" || run.run_type==="action_search") && run.status==="completed")
+    (run.run_type==="manual_scenario" || run.run_type==="action_search"))
     .sort((a,b)=>Number(b.snapshot_id===snapshot.snapshot_id)-Number(a.snapshot_id===snapshot.snapshot_id) || Number(isManagerAcquisition(b))-Number(isManagerAcquisition(a)) ||
       (b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc));
-  const visiblePrior = manager && onlyManagerAcquisitions ? prior.filter(isManagerAcquisition) : prior;
+  const visiblePrior = prior.filter(run=>
+    (!manager || !onlyManagerAcquisitions || isManagerAcquisition(run)) &&
+    (snapshotFilter==="all" || (snapshotFilter==="active")===(run.snapshot_id===snapshot.snapshot_id)));
   return <article className="transactions-workspace">
     <header className="transactions-mast">
       <div>
@@ -107,16 +110,22 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
     </div>
     {view==="prior" && <section aria-labelledby="prior-title" className="transaction-prior">
       <h2 id="prior-title">Saved Analyses</h2>
-      {manager && runListStatus==="loaded" && <label>
+      <p>Check accepted jobs or reopen results from the available run history.</p>
+      <label>Snapshot scope<select value={snapshotFilter} onChange={event=>{setSnapshotFilter(event.target.value);if(event.target.value==="earlier")setOnlyManagerAcquisitions(false);}}>
+        <option value="all">All snapshots</option><option value="active">Active snapshot</option>
+        <option value="earlier">Earlier snapshots</option>
+      </select></label>
+      {manager && snapshotFilter!=="earlier" && runListStatus==="loaded" && <label>
         <input type="checkbox" checked={onlyManagerAcquisitions}
           onChange={event=>setOnlyManagerAcquisitions(event.target.checked)}/>
         {" "}Only acquisition searches for {manager.display_name}
       </label>}
+      {snapshotFilter==="earlier" && <p>Open an earlier run to see its original team context.</p>}
       {runListStatus==="loading" ? <p role="status">Loading prior analyses.</p> :
         runListStatus==="unavailable" ? <p role="status">Prior analyses are unavailable. Use Retry run list to check again.</p> :
         visiblePrior.length===0 ? <p>{manager && onlyManagerAcquisitions
-          ? "No completed acquisition searches for this manager in the available history."
-          : "No completed transaction analyses in the available history."}</p> :
+          ? "No acquisition searches for this manager in the available history."
+          : "No transaction analyses in the available history."}</p> :
         <ul>{visiblePrior.map(run=>{
           const context=run.action_search_context;
           const title=run.run_type==="manual_scenario"?"Trade comparison":
@@ -134,7 +143,8 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
               <p>{currentSnapshot?"Active snapshot evidence":"Earlier snapshot evidence. Current roster and availability may differ."}</p>
               {context?.includes_acquisitions && <p>Open for search coverage and uncertainty.</p>}
               {Boolean(teams?.length) && <p>Affected teams: {teams!.join(", ")}</p>}</div>
-            {run.result_available ? <button type="button" className="workspace-action"
+            {run.status!=="completed" && <p>Status: {run.status.replaceAll("_"," ")}</p>}
+            {run.status!=="completed" || run.result_available ? <button type="button" className="workspace-action"
               onClick={()=>openResult(run)}>Open {title.toLowerCase()}</button> : <span>Result unavailable</span>}
           </li>;
         })}</ul>}

@@ -54,7 +54,7 @@ function AcquisitionComparison({snapshot, runId, first, second}: {
 
   return <section className="acquisition-comparison" aria-label="Standalone acquisition comparison">
     <h3>Compare add/drop options</h3>
-    <p>Each option is compared with the unchanged roster from its retained run.</p>
+    <p>Each option is compared with the same unchanged roster. These intervals do not compare the two moves directly.</p>
     {first.completed_state_sha256===second.completed_state_sha256 &&
       <p>Both paths lead to the same completed state and share its evaluation evidence.</p>}
     <div className="acquisition-comparison-grid">
@@ -92,11 +92,12 @@ function acquisitionEvidence(snapshot: SnapshotSummary, detail: CandidateDetail,
       <li>Add {playerName(action.acquired_player_id)}</li>
       <li>{action.dropped_player_id === null ? "No drop in this path" : `Drop ${playerName(action.dropped_player_id)}`}</li>
     </ul>
+    <p>These are roster moves. This result does not report week-by-week starters.</p>
     {conditional && <p>Season impact assumes the claim succeeds. Claim success odds are unavailable.</p>}
     {candidate.evaluated_paths === 0 ? <p>Season impact was not evaluated for this path.</p>
       : impact ? <div className="table-wrap"><table>
         <caption>Modeled season impact for {team}</caption>
-        <thead><tr><th scope="col">Outcome</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change (pp)</th><th scope="col">Interval (pp)</th></tr></thead>
+        <thead><tr><th scope="col">Outcome</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change (pp)</th><th scope="col">Paired interval (pp)</th></tr></thead>
         <tbody>{([
           ["Playoffs", impact.playoff_qualification],
           ["Championship", impact.championship],
@@ -107,7 +108,12 @@ function acquisitionEvidence(snapshot: SnapshotSummary, detail: CandidateDetail,
           <td>{formatPairedProbabilityPoints(metric.difference_probability_points)}</td>
           <td>{formatPairedProbabilityPoints(metric.interval_lower_probability_points)} to {formatPairedProbabilityPoints(metric.interval_upper_probability_points)}</td>
         </tr>)}</tbody>
-      </table></div> : !stateLoading && <p>Completed-state impact evidence is unavailable for this path.</p>}
+      </table><p>Changes are in percentage points. The interval reflects simulation sampling uncertainty.</p>
+        {[impact.playoff_qualification,impact.championship].some(metric=>
+          metric.interval_lower_probability_points<=0 && metric.interval_upper_probability_points>=0) &&
+          <p>An interval that includes zero leaves the direction of that change inconclusive.</p>}
+        {!candidate.precision_reached && <p>This analysis did not reach its precision target.</p>}
+      </div> : !stateLoading && <p>Completed-state impact evidence is unavailable for this path.</p>}
   </section>;
 }
 
