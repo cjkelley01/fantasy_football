@@ -2,12 +2,11 @@ import { RecordsLeaderboards } from "./RecordsLeaderboards";
 import { SavedForecastEvidence } from "./SavedForecast";
 import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
 import {useProjectedSeason} from "./useProjectedSeason";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Activity, CalendarDays, Database, FlaskConical, History, Menu, Moon, RefreshCw, Settings, ShieldCheck, Sun, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./types/api";
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
-import { ObservedLineupProjection, ProjectedBaseline } from "./ProjectedBaseline";
 import { LeagueMatchups } from "./LeagueMatchups";
 import {SavedTransactionEvidence} from "./SavedTransactionEvidence";
 import { TransactionsWorkspace } from "./TransactionsWorkspace";
@@ -19,6 +18,8 @@ import { HomeDashboard } from "./HomeDashboard";
 import type { SnapshotRefreshResult } from "./types/api";
 
 import { readWorkspaceRoute, workspacePath, type Destination, type WorkspaceRoute } from "./workspaceRoutes";
+const PostseasonWorkspace = lazy(() => import("./PostseasonWorkspace"));
+
 type Theme = "dark" | "light";
 function initialTheme(): Theme {
   const stored = localStorage.getItem("war-room-theme");
@@ -153,7 +154,7 @@ export function App() {
     const previous = focusedRoute.current;
     focusedRoute.current = route;
     const target = returnFocus.current ??
-      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "command-race" : undefined);
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -191,7 +192,10 @@ export function App() {
     }
     return submission;
   };
-  const projection=useProjectedSeason(selected);
+  const [projectionRequest,setProjectionRequest]=useState<{route:WorkspaceRoute;snapshotId:string}>();
+  const viewUsesProjection=destination!=="playoffs" && destination!=="baselineEvidence";
+  const projectionOpened=projectionRequest?.route===route && projectionRequest.snapshotId===selected?.snapshot_id;
+  const projection=useProjectedSeason(viewUsesProjection || projectionOpened ? selected : undefined);
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
@@ -236,17 +240,18 @@ export function App() {
         <button id="home-past-seasons" className="workspace-action" type="button" onClick={()=>navigate("history")}>Past seasons</button>
       </div>
     </div>:destination==="playoffs"?<div className="surface workspace-page">
-      <header className="hero workspace-page-heading"><h1>Playoff Race</h1></header>
-      <CommandCenter key={forecastSnapshotKey} snapshot={selected} projection={projection} runs={runs}
+      <header className="hero workspace-page-heading"><h1 id="playoff-race-heading" tabIndex={-1}>Playoff Race</h1></header>
+      <Suspense fallback={<p role="status">Opening Playoff Race?</p>}><PostseasonWorkspace key={forecastSnapshotKey}
+      snapshot={selected} teamId={managerState.team?.team_id} projection={projection}
+      prepareProjection={()=>setProjectionRequest({route,snapshotId:selected.snapshot_id})}
+      openEvidence={runId=>go({destination:"baselineEvidence",runId})}
+      openSimulation={()=>navigate("simulation")}
+      advanced={<CommandCenter key={forecastSnapshotKey} snapshot={selected} projection={projection} runs={runs}
         runListStatus={runListStatus} loadRuns={readRuns} forecastRequests={forecastRequests} layered
         modePreference={{choice:forecastMode?.snapshotKey===forecastSnapshotKey?forecastMode.mode:undefined,select:mode=>setForecastMode({snapshotKey:forecastSnapshotKey,mode})}}
         openCompatibleSimulation={()=>{navigate("simulation");setMatchProjectionInitially(true)}}
-        openBaselineEvidence={runId=>runId ? go({destination:"baselineEvidence",runId}) : navigate("baselineEvidence")}/>
-      <details><summary>Projected season details</summary>
-        {projection.state.status==="available" && <ProjectedBaseline snapshot={selected} projection={projection}/>}
-      </details>
-      <ObservedLineupProjection key={forecastSnapshotKey} snapshot={selected}/>
-    </div>:(["transactions","waivers","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
+        openBaselineEvidence={runId=>runId ? go({destination:"baselineEvidence",runId}) : navigate("baselineEvidence")}/>}/></Suspense></div>
+:(["transactions","waivers","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
       <p role="status" className="runtime-caveat">Loading Transactions context...</p>:<TransactionsWorkspace
       key={`${forecastSnapshotKey}:${managerState.selected}`} snapshot={selected}
       managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="waivers"?"waivers":destination==="transactions"?"overview":"discover"} advancedInitially={actionSearch}

@@ -123,6 +123,10 @@ The dedicated Playoff Race route contains the **League Command Center**. Playoff
 and Season Journey share a canvas that stacks on narrow screens. Postseason Outlook
 sits below. Projected season details and retained forecast evidence remain available.
 
+The ordinary Playoff Race workspace uses the same read-only shared forecast lookup as Home. It leads with the selected team?s qualification and championship estimates, supplied sampling intervals and observed seed at the source snapshot. Bye and seed probabilities are unavailable. League title and qualification charts and the final-placement distribution reuse the retained-result components, including the accessible exact placement table. Earlier-snapshot results use their own team and source context. The workspace labels completed paths, precision and source age, and links to exact retained evidence.
+
+Projected season details are a separate, explicitly opened deterministic view with the existing postseason bracket. Its seeds and matchups describe one projected season. The observed-lineup projection keeps its separate admission boundary. Opening the ordinary Playoff Race route does not submit a simulation. **Advanced forecast tools** exposes the existing Command Center and links to Simulation Center.
+
 The Command Center starts with the automatically prepared projected season.
 Automatic promotion uses the newest compatible completed baseline requested in
 the current browser session. The submitted request must match the projection's

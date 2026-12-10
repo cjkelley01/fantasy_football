@@ -46,6 +46,7 @@ test.each([true, false])("Playoff Race uses a separate on-demand observed projec
     }, 422)
     : fallback(input, init));
   render(<App/>);
+  await userEvent.click(await screen.findByText("Projected season details",{selector:"summary"}));
   const button = await screen.findByRole("button",{name:"Project from saved lineup"});
   expect(fetch.mock.calls.some(([url])=>String(url)===path)).toBe(false);
   await userEvent.click(button);
@@ -469,7 +470,7 @@ test("Home automatically prepares one outlook and reuses it in League without st
   expect(await screen.findByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   expect(screen.getByRole("button", {name:"Home"})).toHaveAttribute("aria-current", "page");
   await user.click(screen.getByRole("button", {name:"Playoff Race"}));
-  await user.click(screen.getByText("Projected season details",{selector:"summary"}));
+  await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
   expect(await screen.findByText(/Champion in this projected season/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Home"}));
   expect(screen.getByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
@@ -539,6 +540,7 @@ test("unsupported projected scoring leaves saved Home information available", as
   });
   window.history.replaceState(null, "", "/league/playoff-race");
   render(<App/>);
+  await userEvent.click(await screen.findByText("Projected season details",{selector:"summary"}));
   expect(await screen.findByText(/Projected season unsupported.*Current scoring evidence is unresolved/)).toBeInTheDocument();
   expect(screen.getByRole("heading", {name:"Playoff Race",level:1})).toBeInTheDocument();
   expect(screen.getByText(snapshot.league_name!, {selector:"header strong"})).toBeInTheDocument();
@@ -559,10 +561,11 @@ test("run list failure and retry are independent of the saved snapshot and proje
   expect(screen.queryByText("No active runs")).not.toBeInTheDocument();
   expect(await screen.findByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Playoff Race"}));
-  expect(screen.getByText(/Retained Monte Carlo results are unavailable\./)).toBeInTheDocument();
-  await user.click(screen.getByText("Projected season details",{selector:"summary"}));
+  expect(await screen.findByText(/No compatible saved forecast is available/)).toBeInTheDocument();
+  await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
   expect(screen.getByText(/Champion in this projected season/)).toBeInTheDocument();
-  await user.click(screen.getByText("Forecast details",{selector:"summary"}));
+  await user.click(await screen.findByText("Advanced forecast tools",{selector:"summary"}));
+  await user.click(await screen.findByText("Forecast details",{selector:"summary"}));
   await user.click(screen.getByRole("button", {name:"Retained forecast evidence"}));
   expect(window.location.pathname).toBe("/league/baseline-evidence");
   expect(screen.getByRole("heading", {name:"Retained forecast evidence"})).toBeInTheDocument();
@@ -590,6 +593,7 @@ test("a failed run-history reload withdraws previously loaded run information", 
       response([completed])) : fallback(input,init));
   window.history.replaceState(null, "", "/league/playoff-race");
   render(<App/>);
+  await user.click(await screen.findByText("Advanced forecast tools",{selector:"summary"}));
   expect(await screen.findByText(/retained runs have different or unverified forecast policies/)).toBeInTheDocument();
   await user.click(screen.getByRole("button",{name:"Open run operations"}));
   fail=true;
@@ -597,8 +601,9 @@ test("a failed run-history reload withdraws previously loaded run information", 
   await screen.findByText("Run list unavailable");
   await user.click(screen.getByRole("button",{name:"Playoff Race"}));
   expect(screen.queryByText(/retained runs have different or unverified forecast policies/)).not.toBeInTheDocument();
-  expect(screen.getByText(/Retained Monte Carlo results are unavailable\./)).toBeInTheDocument();
-  expect(screen.getByText(/Projected champion:/)).toBeInTheDocument();
+  expect(await screen.findByText(/No compatible saved forecast is available/)).toBeInTheDocument();
+  await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  expect(await screen.findByText(/Champion in this projected season/)).toBeInTheDocument();
 });
 
 test("a late startup run list cannot replace a newer run-history response", async () => {
@@ -638,7 +643,8 @@ test("League opens existing baseline setup with matching policies and waits for 
   render(<App/>);
   await screen.findByRole("heading", {name:snapshot.league_name!});
   await user.click(screen.getByRole("button",{name:"Playoff Race"}));
-  await user.click(screen.getByRole("button",{name:"Monte Carlo"}));
+  await user.click(await screen.findByText("Advanced forecast tools",{selector:"summary"}));
+  await user.click(await screen.findByRole("button",{name:"Monte Carlo"}));
   expect(screen.getByRole("button",{name:"Monte Carlo"})).toHaveAttribute("aria-pressed","true");
   expect(screen.getByText("Showing the projected season.")).toBeVisible();
   await user.click(screen.getByRole("button",{name:"Configure matching Monte Carlo"}));
@@ -655,7 +661,7 @@ test("League opens existing baseline setup with matching policies and waits for 
 
 test.each([
   ["/league/overview", "league-overview-heading", "League Overview"],
-  ["/league/playoff-race", "command-race", "Playoff Race"],
+  ["/league/playoff-race", "playoff-race-heading", "Playoff Race"],
 ])("opens the dedicated league workspace from %s", async (path, target, heading) => {
   window.history.replaceState(null, "", path);
   mockApi({runs: []});
@@ -666,7 +672,9 @@ test.each([
     expect(screen.getByRole("region",{name:"Current league standings"})).toBeVisible();
     expect(screen.queryByRole("region",{name:"League Command Center"})).not.toBeInTheDocument();
   } else {
-    expect(screen.getByRole("region",{name:"League Command Center"})).toBeVisible();
+    expect(await screen.findByRole("region",{name:"Shared postseason forecast"})).toBeVisible();
+    expect(screen.queryByRole("region",{name:"League Command Center"})).not.toBeInTheDocument();
+    expect(vi.mocked(globalThis.fetch).mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
   }
 });
 

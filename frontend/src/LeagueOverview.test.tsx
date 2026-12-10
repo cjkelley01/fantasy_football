@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { CommandCenter, LeagueOverview, PlayoffRace, type ForecastRequest } from "./LeagueOverview";
+import PostseasonWorkspace from "./PostseasonWorkspace";
 import { SavedForecast, SavedForecastEvidence } from "./SavedForecast";
 import type {ProjectedSeasonState} from "./useProjectedSeason";
 import { api } from "./lib/api";
@@ -700,4 +701,52 @@ test("keeps Journey week controls available without inventing a snapshot boundar
   const shortcuts=within(screen.getByRole("group",{name:"Journey week shortcuts"}));
   expect(shortcuts.queryByRole("button",{name:"Snapshot boundary"})).not.toBeInTheDocument();
   expect(shortcuts.getAllByRole("button")).toHaveLength(2);
+});
+
+test("the ordinary postseason page leads with the manager and uses only shared result evidence",async()=>{
+  const record={...run("shared-postseason","2026-10-23T00:00:00Z"),expires_at_utc:"2099-01-01T00:00:00Z"};
+  const raw=result(record,true);
+  vi.spyOn(api,"sharedForecast").mockResolvedValue({...raw,snapshot:{...snapshot,teams:[]}});
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  const submit=vi.spyOn(api,"submitBaseline"),prepare=vi.fn();
+  const user=userEvent.setup();
+  const {container}=render(<PostseasonWorkspace snapshot={snapshot} teamId={2}
+    projection={{state:{status:"not_requested"},retry:vi.fn()}} prepareProjection={prepare}
+    openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={<p>Advanced run configuration</p>}/>);
+  const outlook=within(await screen.findByRole("region",{name:"Your postseason outlook"}));
+  expect(outlook.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
+  expect(outlook.getByText("76%")).toBeVisible();
+  expect(outlook.getByText("29%")).toBeVisible();
+  expect(outlook.getByText(/73% to 79% sampling interval/)).toBeVisible();
+  expect(screen.getByText(/league-wide precision target was not reached/)).toBeVisible();
+  expect(screen.getByRole("region",{name:"Placement probabilities by team"})).toHaveAttribute("tabindex","0");
+  await user.click(screen.getByText("Accessible exact placement table"));
+  expect(within(screen.getByRole("region",{name:"Exact placement values by team"})).getByRole("row",{name:/Sunday Union.*40%/})).toBeVisible();
+  expect((await axe.run(container)).violations).toEqual([]);
+  expect(prepare).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test.each(["earlier","wrong digest","wrong run"] as const)("shared fallback is labeled and incompatible evidence is withheld: %s",async kind=>{
+  const prior={...snapshot,snapshot_id:"prior",canonical_sha256:"9".repeat(64)};
+  const source=kind==="earlier"?prior:snapshot;
+  const record={...run("candidate","2026-10-23T00:00:00Z"),snapshot_id:source.snapshot_id,
+    expires_at_utc:"2099-01-01T00:00:00Z",run_type:kind==="wrong run"?"manual_scenario" as const:"baseline" as const};
+  const raw=result(record);
+  vi.spyOn(api,"snapshot").mockResolvedValue(source);
+  vi.spyOn(api,"sharedForecast").mockResolvedValue({snapshot:{...source,teams:[]},run:record,result:{...raw.result,provenance:{
+    ...raw.result.provenance,snapshot_id:source.snapshot_id,
+    canonical_sha256:kind==="wrong digest"?prior.canonical_sha256:source.canonical_sha256,
+  }}});
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  render(<PostseasonWorkspace snapshot={snapshot} teamId={1} projection={{state:{status:"not_requested"},retry:vi.fn()}}
+    prepareProjection={vi.fn()} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
+  if(kind==="earlier") {
+    expect(await screen.findByText(/Earlier snapshot forecast/)).toBeVisible();
+    expect(await screen.findByRole("heading",{name:"North Harbor"})).toBeVisible();
+  }
+  else {
+    expect(await screen.findByText(/Saved forecasts could not be checked/)).toBeVisible();
+    expect(screen.queryByRole("region",{name:"Title race"})).not.toBeInTheDocument();
+  }
 });
