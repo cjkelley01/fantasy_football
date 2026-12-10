@@ -1,7 +1,5 @@
 import { Archive, SearchX } from "lucide-react";
-import { useEffect, useState } from "react";
 import { WeeklyLineup } from "./TeamOverview";
-import { api } from "./lib/api";
 import { SavedForecastSummary, formatProbability } from "./SavedForecast";
 import {useSharedForecast} from "./useSharedForecast";
 import { currentMatchupPeriod } from "./LeagueOverviewContext";
@@ -13,7 +11,7 @@ const standing = (rank:number|null) => rank===null?"Unavailable":`#${rank}`;
 const record = (team:TeamSummary) => `${team.wins}-${team.losses}-${team.ties}`;
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openSavedForecast, lastSuccessfulCheck, viewingPeriod}: {
+export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openSavedForecast, lastSuccessfulCheck, viewingPeriod,reconciled}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   runs: readonly BackgroundRunRecord[];
@@ -28,34 +26,25 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   openSavedForecast: (runId: string) => void;
   lastSuccessfulCheck?: string;
   viewingPeriod?: number;
+  reconciled: readonly RecentLeagueResults[];
 }) {
   const state = managerState;
   const currentPeriod = currentMatchupPeriod(snapshot);
   const period = viewingPeriod===undefined ? currentPeriod :
-    snapshot.matchup_periods.find(row=>row.matchup_period_id===viewingPeriod);
+    snapshot.matchup_periods.find(row=>row.matchup_period_id===viewingPeriod) ??
+    reconciled.find(row=>row.matchup_period_id===viewingPeriod);
   const scoringWeek = snapshot.live_scoring?.current_scoring_period;
   const selectedWeek = period?.scoring_weeks[0];
   const context = period?.matchup_period_id===currentPeriod?.matchup_period_id && currentPeriod ? "Current" :
     selectedWeek!==undefined && scoringWeek!==undefined ? (selectedWeek<scoringWeek ? "Past" : "Upcoming") : "Selected";
   const currentView=viewingPeriod===undefined || context==="Current";
   const team = state.team;
-  const matchups = period && team ? snapshot.matchups.filter(item =>
-    item.matchup_period_id === period.matchup_period_id &&
-    (item.home_team_id === team.team_id || item.away_team_id === team.team_id),
-  ) : [];
-
-  const [scores,setScores] = useState<RecentLeagueResults>();
-  const periodId = period?.matchup_period_id;
-  const snapshotId = snapshot.snapshot_id;
-  useEffect(()=>{
-    if (periodId===undefined) return;
-    const controller = new AbortController();
-    void api.leagueResults(snapshotId,controller.signal).then(value=>{
-      if (!controller.signal.aborted && Array.isArray(value)) setScores(value.find(item=>
-        item.snapshot_id===snapshotId && item.matchup_period_id===periodId && Array.isArray(item.results)));
-    },()=>{ /* The briefing already labels unavailable scores. */ });
-    return ()=>controller.abort();
-  },[periodId,snapshotId]);
+  const periodId=period?.matchup_period_id;
+  const snapshotId=snapshot.snapshot_id;
+  const scores=reconciled.find(row=>row.matchup_period_id===periodId && row.snapshot_id===snapshotId);
+  const schedule=snapshot.matchups.filter(item=>item.matchup_period_id===periodId);
+  const pairings=schedule.length ? schedule : (scores?.results ?? []).map(row=>({...row,entry_status:"reconciled"}));
+  const matchups=period && team ? pairings.filter(item=>item.home_team_id===team.team_id || item.away_team_id===team.team_id) : [];
   const analyses = runs.filter(run=>run.snapshot_id===snapshotId && run.run_type==="action_search" &&
     run.status==="completed" && run.result_available && run.action_search_context?.includes_acquisitions &&
     run.action_search_context.requesting_team_id===team?.team_id)

@@ -11,7 +11,7 @@ export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, op
   changeScope: (myTeam: boolean) => void;
   openTransactions: () => void;
   viewingPeriod?:number;
-  selectViewingPeriod?:(id:number)=>void;
+  selectViewingPeriod?:(id:number)=>boolean;
 }) {
   const team = managerState.team;
   const [selected, setSelected] = useState<number>();
@@ -60,10 +60,8 @@ export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, op
         <span>Matchup period</span>
         <select aria-label="Matchup period" value={periodId} onChange={event=>{
           const id=Number(event.target.value);
-          if (selectViewingPeriod && snapshot.matchup_periods.some(period=>period.matchup_period_id===id)) {
-            setSelected(undefined);
-            selectViewingPeriod(id);
-          } else setSelected(id);
+          if (selectViewingPeriod?.(id)) setSelected(undefined);
+          else setSelected(id);
         }}>
           {ordered.map(([id, weeks]) => <option key={id} value={id}>
             {weeks.length === 1 ? "Week" : "Weeks"} {weeks.join("–")}

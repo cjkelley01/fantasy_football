@@ -180,7 +180,7 @@ test("browses verified results and scheduled pairings without mixing their score
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
   expect(picker).toHaveValue("8");
   expect(screen.getByRole("table", { name: "Scheduled pairings" })).toBeInTheDocument();
-  await user.selectOptions(picker, await screen.findByRole("option", { name: "Week 7" }));
+  await user.selectOptions(picker, await within(picker).findByRole("option", { name: "Week 7" }));
   expect(within(screen.getByRole("table", { name: "Reconciled scores" })).getByText("North Harbor · 0")).toBeInTheDocument();
   await user.selectOptions(picker, "8");
   expect(screen.queryByText("Sunday Union · 20.25")).not.toBeInTheDocument();
@@ -253,7 +253,7 @@ test("a reopened personal matchup view filters verified scores as the manager ch
   const user = userEvent.setup();
   render(<App />);
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
-  await user.selectOptions(picker, await screen.findByRole("option", { name: "Week 7" }));
+  await user.selectOptions(picker, await within(picker).findByRole("option", { name: "Week 7" }));
   const region = screen.getByRole("region", {name: "My team matchups"});
   expect(await within(region).findByText("North Harbor · 0")).toBeVisible();
   expect(within(region).queryByText("Sunday Union · 30")).not.toBeInTheDocument();
@@ -822,17 +822,20 @@ test("a successful publication replaces the remembered league and season on relo
 
 test("Home respects the viewing week and withholds incompatible lineup guidance",async()=>{
   const detail={...snapshot,live_scoring:{current_scoring_period:8},matchup_periods:[
-    ...snapshot.matchup_periods,{matchup_period_id:7,scoring_weeks:[7],phase:"regular_season"},
+    ...snapshot.matchup_periods,
     {matchup_period_id:9,scoring_weeks:[9],phase:"regular_season"},
   ]};
-  mockApi({detail,managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
+  mockApi({detail,leagueResults:[{snapshot_id:snapshot.snapshot_id,source_id:"fixture",
+    matchup_period_id:7,scoring_weeks:[7],results:[
+      {matchup_id:7,home_team_id:1,away_team_id:4,home_score:100,away_score:90,winner:"HOME"},
+    ]}],managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
     {manager_id:"manager",display_name:"Manager",team_id:1,is_primary:true},
   ]}});
   const user=userEvent.setup();
   render(<App/>);
   const picker=await screen.findByRole("combobox",{name:"Viewing week"});
-  await user.selectOptions(picker,"7");
-  expect(await screen.findByRole("region",{name:"Past matchup"})).toBeVisible();
+  await user.selectOptions(picker,await within(picker).findByRole("option",{name:"Week 7"}));
+  expect(within(await screen.findByRole("region",{name:"Past matchup"})).getByText("Reconciled score")).toBeVisible();
   expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
   const checks=vi.mocked(fetch).mock.calls.length;
   await user.selectOptions(picker,"9");
