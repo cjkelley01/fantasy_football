@@ -412,9 +412,17 @@ class ApplicationService:
         nfl_teams = {team.nfl_team_id: team.abbreviation for team in snapshot.nfl_teams}
         week_games = tuple(game for game in snapshot.nfl_games if game.scoring_week == week)
         player_context = []
+        roster_ids = {row.player_id for row in roster}
         for player in sorted(snapshot.players, key=lambda row: row.player_id):
-            if player.player_id not in ordinary:
+            if player.player_id not in roster_ids:
                 continue
+            score = players[player.player_id]
+            reserve_projection = None
+            if player.player_id not in ordinary:
+                if score.score_state is PlayerScoreState.UNSTARTED:
+                    reserve_projection = score.full_game_projection
+                elif score.score_state is PlayerScoreState.NONPARTICIPATING:
+                    reserve_projection = 0.0
             nfl_team = player.nfl_team_id
             games = tuple(game for game in week_games if nfl_team in (game.home_nfl_team_id, game.away_nfl_team_id))
             game = games[0] if len(games) == 1 else None
@@ -423,6 +431,8 @@ class ApplicationService:
                 player_id=player.player_id, nfl_team=nfl_teams.get(nfl_team),
                 nfl_opponent=nfl_teams.get(opponent) if opponent is not None else None,
                 kickoff_utc=game.kickoff_utc if game else None,
+                nfl_home=game.home_nfl_team_id == nfl_team if game else None,
+                reserve_projected_points=reserve_projection,
             ))
         if len(optimized) != len(starters):
             raise unavailable("The optimizer could not fill every starting slot with a supported player.")

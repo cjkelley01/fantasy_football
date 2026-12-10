@@ -73,11 +73,12 @@ test("shows the verified improvement, one recommended lineup and the saved roste
 test("keeps observed assignments, verified bench projections and a vacant starter in their configured groups",async()=>{
   vi.spyOn(api,"weeklyLineup").mockResolvedValue({...lineup,
     saved_bench:[{player_id:102,lineup_slot_id:20,projected_points:13}],
-    player_context:[{player_id:102,nfl_team:"CAR",nfl_opponent:"ATL",kickoff_utc:"2026-12-13T18:00:00Z"}],
+    player_context:[{player_id:102,nfl_team:"CAR",nfl_opponent:"ATL",nfl_home:true,kickoff_utc:"2026-12-13T18:00:00Z"},
+      {player_id:103,nfl_team:"DET",nfl_opponent:"CHI",nfl_home:false,kickoff_utc:"2026-12-13T21:00:00Z",reserve_projected_points:6}],
   });
   const player=snapshot.players[0];
   const detail={...snapshot,league_structure:{...snapshot.league_structure!,
-    lineup_slot_capacities:[[2,1,"starter"],[6,1,"starter"],[20,1,"bench"],[21,1,"reserve"]] as const},
+    lineup_slot_capacities:[[2,1,"starter"],[6,1,"starter"],[20,2,"bench"],[21,2,"reserve"]] as const},
     players:[player,{...player,player_id:102,display_name:"Saved Bench"},{...player,player_id:103,display_name:"Saved Reserve"}],
     roster_assignments:[...snapshot.roster_assignments,{team_id:1,player_id:102,lineup_slot_id:20},{team_id:1,player_id:103,lineup_slot_id:21}],
   };
@@ -85,16 +86,24 @@ test("keeps observed assignments, verified bench projections and a vacant starte
   expect(screen.getByRole("row",{name:/TE Vacant in saved lineup/})).toBeVisible();
   const bench=screen.getByRole("table",{name:"Bench"});
   expect(await within(bench).findByText("13.00")).toBeVisible();
-  expect(within(bench).getByText("ATL")).toBeVisible();
+  expect(within(bench).getByText("vs ATL")).toBeVisible();
   expect(within(bench).getByText(/CAR \/ RB/)).toBeVisible();
-  expect(screen.getByRole("table",{name:"IR"})).toHaveTextContent("Saved Reserve");
+  const ir=screen.getByRole("table",{name:"IR"});
+  expect(ir).toHaveTextContent("Saved Reserve");
+  expect(within(ir).getByText("@ CHI")).toBeVisible();
+  expect(within(ir).getByText("6.00")).toBeVisible();
+  expect(ir.querySelector("time")).toHaveAttribute("datetime","2026-12-13T21:00:00.000Z");
+  expect(ir.querySelector("time")).toHaveAttribute("aria-label");
+  expect(within(ir).getByText("Vacant in saved lineup")).toBeVisible();
+  expect(within(bench).getByText("Vacant in saved lineup")).toBeVisible();
 });
 
 test("performance preserves ties, multiweek totals and partial coverage",async()=>{
   vi.spyOn(api,"weeklyLineup").mockResolvedValue(lineup);
   vi.spyOn(api,"leagueResults").mockResolvedValue([
     {snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:5,scoring_weeks:[5,6],
-      results:[{matchup_id:15,home_team_id:1,away_team_id:3,home_score:140,away_score:140,winner:"TIE"}]},
+      results:[{matchup_id:15,home_team_id:1,away_team_id:3,home_score:140,away_score:140,winner:"TIE"},
+        {matchup_id:16,home_team_id:2,away_team_id:4,home_score:100,away_score:100,winner:"TIE"}]},
     {snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:7,scoring_weeks:[7],
       results:[{matchup_id:17,home_team_id:2,away_team_id:1,home_score:130,away_score:140,winner:"AWAY"}]},
   ]);
@@ -107,10 +116,16 @@ test("performance preserves ties, multiweek totals and partial coverage",async()
   await user.click(screen.getByRole("button",{name:"Scoring margin"}));
   expect(screen.getByRole("img",{name:"Scoring margin across reconciled matchups"})).toBeVisible();
   await user.click(screen.getByRole("button",{name:"Scoring trend"}));
-  expect(screen.getByText(/Dashed line: season average/)).toBeVisible();
+  expect(screen.getByRole("checkbox",{name:"Manager season average (unavailable)"})).toBeDisabled();
+  expect(screen.getByRole("checkbox",{name:"Weekly league average"})).toBeChecked();
+  const opponent=screen.getByRole("checkbox",{name:"Opponent scoring"});
+  expect(opponent).not.toBeChecked();
+  await user.click(opponent);
+  expect(opponent).toBeChecked();
+  expect(screen.getByText(/League average unavailable/)).toBeVisible();
   await user.tab();
   expect(screen.getByRole("button",{name:/W5\/6 Tie/})).toHaveFocus();
-  expect(screen.getByText(/140.0 PF \/ 140.0 PA \/ 0.0 margin/)).toBeVisible();
+  expect(screen.getByText(/140.0 PF \/ 140.0 PA \/ 0.0 margin \/ 120.0 league average/)).toBeVisible();
   await user.click(screen.getByText("View all results"));
   expect(screen.getByRole("row",{name:"5, 6 T 140.0 140.0"})).toBeVisible();
   expect(screen.getByRole("row",{name:"7 W 140.0 130.0"})).toBeVisible();

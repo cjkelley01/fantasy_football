@@ -964,7 +964,19 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .score-against { fill: var(--muted); }
 .score-win { fill: var(--positive); }
 .score-loss { fill: var(--negative); }
-.score-trend { fill: none; stroke: var(--primary); stroke-width: 2; }
+.score-trend-options, .team-position-summary { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.score-trend-options { border: 0; margin: 0 0 8px; padding: 0; }
+.score-trend-options legend { color: var(--muted); margin-bottom: 4px; }
+.score-trend-options label { color: var(--muted); }
+.score-trend-options input { margin-inline-end: 4px; }
+.score-trend-options [data-series=manager], .score-series-manager { color: var(--primary); }
+.score-trend-options [data-series=league], .score-series-league { color: var(--positive); }
+.score-trend-options [data-series=opponent], .score-series-opponent { color: var(--analytics); }
+[class^=score-series-] line { stroke: currentColor; stroke-width: 2; }
+[class^=score-series-] circle { fill: currentColor; }
+.team-position-summary { list-style: none; padding: 0; }
+.team-position-summary li { background: var(--panel-2); color: var(--muted); padding: 3px 7px; border-radius: 4px; }
+.team-position-summary b { color: var(--text); }
 .score-chart-periods { display: grid; padding-block: 2px 6px; }
 .score-chart-periods button { display: grid; justify-items: center; gap: 2px; background: transparent; border: 1px solid transparent; color: var(--muted); font-size: 10px; padding: 2px; }
 .score-chart-periods button[aria-pressed=true] { background: var(--panel-2); border-color: var(--line); }

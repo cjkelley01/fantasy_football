@@ -177,6 +177,8 @@ export interface WeeklyPlayerContext {
   readonly nfl_team: string | null;
   readonly nfl_opponent: string | null;
   readonly kickoff_utc: string | null;
+  readonly nfl_home?: boolean | null;
+  readonly reserve_projected_points?: number | null;
 }
 
 export interface WeeklyLineupDecision {

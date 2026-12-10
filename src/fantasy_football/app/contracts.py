@@ -81,6 +81,8 @@ class WeeklyPlayerContext(ContractModel):
     nfl_team: str | None
     nfl_opponent: str | None
     kickoff_utc: datetime | None
+    nfl_home: bool | None = None
+    reserve_projected_points: float | None = None
 
 
 class WeeklyLineupDecision(ContractModel):

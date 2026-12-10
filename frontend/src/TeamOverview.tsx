@@ -11,6 +11,9 @@ import type { ProjectedBaselineResult, RecentLeagueResults, SnapshotSummary, Wee
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+const kickoffTime = new Intl.DateTimeFormat(undefined, {weekday:"short", hour:"numeric", minute:"2-digit"});
+const fullKickoffTime = new Intl.DateTimeFormat(undefined, {dateStyle:"full", timeStyle:"long"});
+
 type TeamProps = {
   snapshot: SnapshotSummary; managerState: ReturnType<typeof useManagerPerspective>;
   projected?: ProjectedBaselineResult; openTransactions?: () => void;
@@ -121,17 +124,28 @@ function TeamPerformance({snapshot,team,openMatchup}:{snapshot:SnapshotSummary;t
     },()=>{if(!controller.signal.aborted)setPeriods(null);});
     return ()=>controller.abort();
   },[snapshotId]);
-  const scores=(periods ?? []).flatMap(period=>period.results.flatMap(match=>{
-    const home=match.home_team_id===team.team_id;
-    if((!home && match.away_team_id!==team.team_id) || !Number.isFinite(match.home_score) || !Number.isFinite(match.away_score))return [];
-    const opponent = snapshot.teams.find(row=>row.team_id===(home?match.away_team_id:match.home_team_id));
-    const outcome = match.winner==="TIE" ? "T" : (match.winner==="HOME")===home ? "W" : "L";
-    return [{weeks:period.scoring_weeks,period:period.matchup_period_id,match,
-      opponent:opponent?.display_name ?? "Unavailable opponent",outcome,
-      points:home?match.home_score:match.away_score,against:home?match.away_score:match.home_score}] as const;
-  })).sort((a,b)=>a.weeks[0]-b.weeks[0]);
+  const teamIds=new Set(snapshot.teams.map(row=>row.team_id));
+  const scores=(periods ?? []).flatMap(period=>{
+    const entries=period.results.flatMap(match=>[
+      [match.home_team_id,match.home_score] as const, [match.away_team_id,match.away_score] as const,
+    ]);
+    const complete=teamIds.size>0 && entries.length===teamIds.size &&
+      new Set(entries.map(([id])=>id)).size===teamIds.size &&
+      entries.every(([id,score])=>teamIds.has(id) && Number.isFinite(score));
+    const leagueAverage=complete ? entries.reduce((mean,[,score])=>mean+score/entries.length,0) : undefined;
+    return period.results.flatMap(match=>{
+      const home=match.home_team_id===team.team_id;
+      if((!home && match.away_team_id!==team.team_id) || !Number.isFinite(match.home_score) || !Number.isFinite(match.away_score))return [];
+      const opponent = snapshot.teams.find(row=>row.team_id===(home?match.away_team_id:match.home_team_id));
+      const outcome = match.winner==="TIE" ? "T" : (match.winner==="HOME")===home ? "W" : "L";
+      return [{weeks:period.scoring_weeks,period:period.matchup_period_id,match,
+        opponent:opponent?.display_name ?? "Unavailable opponent",outcome,leagueAverage,
+        points:home?match.home_score:match.away_score,against:home?match.away_score:match.home_score}] as const;
+    });
+  }).sort((a,b)=>a.weeks[0]-b.weeks[0]);
   const games=team.wins+team.losses+team.ties;
   const coverage=games>0 && scores.length===games;
+  const comparableSeason=coverage && scores.every(row=>row.weeks.length===scores[0].weeks.length);
   const avg=(values:typeof scores)=>values.length
     ? (values.reduce((sum,row)=>sum+row.points,0)/values.length).toFixed(1) : "Unavailable";
   const extremes=(value:number)=>scores.filter(row=>row.points===value)
@@ -151,7 +165,7 @@ function TeamPerformance({snapshot,team,openMatchup}:{snapshot:SnapshotSummary;t
     {periods===undefined ? <p role="status">Checking saved matchup results...</p> : scores.length ? <>
       <p className="home-freshness">{coverage?`${scores.length} reconciled regular-season matchups`:
         `Partial coverage: ${scores.length} reconciled matchups / ${games} recorded standings results`}. Multiweek matchups use a single combined total.</p>
-      <MatchupScoreChart scores={scores} average={games>0 ? team.points_for/games : undefined} openMatchup={openMatchup}/>
+      <MatchupScoreChart scores={scores} average={games>0 && comparableSeason ? team.points_for/games : undefined} openMatchup={openMatchup}/>
       <details><summary>View all results</summary>
       <div className="table-wrap workspace-table"><table aria-label="Reconciled scoring by matchup">
         <thead><tr><th scope="col">Week</th><th scope="col">Result</th><th scope="col">Points for</th><th scope="col">Points against</th></tr></thead>
@@ -171,10 +185,10 @@ function RosterIntelligence({snapshot,teamId}:{snapshot:SnapshotSummary;teamId:n
   const vacancies=slots?.filter(row=>row[2]==="starter")
     .reduce((sum,[id,capacity])=>sum+Math.max(0,capacity-count(id)),0);
   const assigned=new Set(roster.map(row=>row.player_id));
-  const composition = new Map<string, number>();
+  const composition = new Map<number, number>();
   for (const player of snapshot.players) {
     if (!assigned.has(player.player_id)) continue;
-    const position = positionName(player.default_position_id);
+    const position = player.default_position_id;
     composition.set(position, (composition.get(position) ?? 0) + 1);
   }
   const starters=new Set(roster.filter(row=>slots?.some(([id,,kind])=>id===row.lineup_slot_id && kind==="starter")).map(row=>row.player_id));
@@ -183,7 +197,8 @@ function RosterIntelligence({snapshot,teamId}:{snapshot:SnapshotSummary;teamId:n
     <h2>Saved roster context</h2>
     {vacancies!==undefined ? <p>{vacancies} vacant starter slots / {tally("bench")} on bench / {tally("reserve")} on IR</p> :
       <p>Roster slot configuration is unavailable.</p>}
-    {composition.size>0 && <p aria-label="Roster composition">{Array.from(composition, ([position,count])=>`${position} ${count}`).join(" / ")}</p>}
+    {composition.size>0 && <ul className="team-position-summary" aria-label="Roster composition">{[...composition].sort(([a],[b])=>a-b).map(([position,count])=>
+      <li key={position}>{positionName(position)} <b>{count}</b></li>)}</ul>}
     {concerns.length>0 && <><h3>Saved availability concerns</h3><ul className="team-injury-list">{concerns.map(player=><li key={player.player_id}>
       {player.display_name ?? `Player ${player.player_id}`} <InjuryBadge status={player.injury_status}/> {starters.has(player.player_id) && <small>Starter</small>}
     </li>)}</ul></>}
@@ -308,49 +323,54 @@ export function ObservedTeam({ snapshot, team, lineup }: {
       <h2>{team.display_name}</h2>
       <p>Record {team.wins}–{team.losses}–{team.ties} · Standing {team.standing ?? "Unavailable"} · {team.points_for.toFixed(1)} PF</p>
     </div></div>
-    {roster.length ? <>
-      {(["Starters","Bench","IR","Other assignments"] as const).map(group=>{
-        const assigned = roster.filter(({lineup_slot_id:id})=>{
+    {(["Starters","Bench","IR","Other assignments"] as const).map(group=>{
+        const groupForSlot = (id:number) => {
           const kind=slots.get(id)?.toLowerCase();
-          const category=kind==="bench"?"Bench":kind==="reserve"?"IR":
+          return kind==="bench"?"Bench":kind==="reserve"?"IR":
             kind===undefined || kind==="other"?"Other assignments":"Starters";
-          return group===category;
-        });
-        const vacancies = group==="Starters" ? (snapshot.league_structure?.lineup_slot_capacities ?? [])
-          .flatMap(([id,capacity,kind])=>kind==="starter" ? Array.from({
+        };
+        const assigned=roster.filter(row=>group===groupForSlot(row.lineup_slot_id));
+        const vacancies=group==="Other assignments" ? [] : (snapshot.league_structure?.lineup_slot_capacities ?? [])
+          .flatMap(([id,capacity])=>group===groupForSlot(id) ? Array.from({
             length:Math.max(0,capacity-assigned.filter(row=>row.lineup_slot_id===id).length),
-          },()=>({lineup_slot_id:id,player_id:null})) : []) : [];
+          },()=>({lineup_slot_id:id,player_id:null})) : []);
         const slotsToShow = [...assigned,...vacancies].sort((a,b)=>a.lineup_slot_id-b.lineup_slot_id);
         if (!slotsToShow.length && group==="Other assignments") return null;
         return <div key={group}>
           <h3 className="team-roster-section">{group} <small>{assigned.length}{group==="Starters" && lineup ? ` / ${lineup.saved_projected_points.toFixed(2)} projected pts` : ""}</small></h3>
           {slotsToShow.length ? <div className="table-wrap workspace-table"><table aria-label={group==="Starters"?"Snapshot roster":group}>
-            <thead><tr><th scope="col">Slot</th><th scope="col">Player</th>{lineup && group!=="IR" && <>
+            <thead><tr><th scope="col">Slot</th><th scope="col">Player</th>
               <th scope="col">NFL opponent</th><th scope="col">Projection</th><th scope="col">Kickoff / lock</th>
-            </>}</tr></thead>
+            </tr></thead>
             <tbody>{slotsToShow.map(({player_id,lineup_slot_id},index)=>{
               if (player_id===null) return <tr key={`vacancy-${index}`}>
-                <td>{lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))}</td><td colSpan={lineup ? 4 : 1}>Vacant in saved lineup</td>
+                <td>{lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))}</td><td colSpan={4}>Vacant in saved lineup</td>
               </tr>;
               const player=players.get(player_id);
               const game=context.get(player_id);
               const projection=projections.get(player_id);
               const verified=projection?.lineup_slot_id===lineup_slot_id;
               const kickoff=game?.kickoff_utc ? new Date(game.kickoff_utc) : undefined;
+              const points=group==="IR" ? game?.reserve_projected_points : verified ? projection.projected_points : undefined;
+              const opponent=game?.nfl_opponent ? [game.nfl_home==null?null:game.nfl_home?"vs":"@",game.nfl_opponent].filter(Boolean).join(" ") : undefined;
               return <tr key={player_id}><td>{lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))}</td>
                 <th scope="row"><PlayerIdentity name={player?.display_name ?? `Player ${player_id}`}
                   nflTeam={game?.nfl_team ?? player?.nfl_team_abbreviation} position={player && positionName(player.default_position_id)}
                   injuryStatus={player?.injury_status ?? null}/></th>
-                {lineup && group!=="IR" && <><td>{game?.nfl_opponent ?? "—"}</td>
-                  <td>{verified ? projection.projected_points.toFixed(2) : "?"}</td>
-                  <td>{kickoff && Number.isFinite(kickoff.getTime()) ? <time dateTime={kickoff.toISOString()}>{snapshotTime.format(kickoff)}</time> :
-                    verified ? "Changeable when saved" : "—"}</td></>}</tr>;
+                <td>{opponent ?? <UnavailableCell/>}</td>
+                <td>{points==null ? <UnavailableCell/> : points.toFixed(2)}</td>
+                <td>{kickoff && Number.isFinite(kickoff.getTime()) ? <time dateTime={kickoff.toISOString()}
+                  title={fullKickoffTime.format(kickoff)} aria-label={fullKickoffTime.format(kickoff)}>{kickoffTime.format(kickoff)}</time> :
+                  verified ? "Changeable when saved" : <UnavailableCell/>}</td></tr>;
             })}</tbody>
           </table></div> : <p>No saved assignments.</p>}
         </div>;
       })}
-    </> : <p>No roster assignments are available for this team.</p>}
   </section>;
+}
+
+function UnavailableCell() {
+  return <span title="Unavailable" aria-label="Unavailable">{"\u2014"}</span>;
 }
 
 function lineupSlotName(id:number, kind?:string) {
