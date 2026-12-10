@@ -76,7 +76,7 @@ def test_action_search_reports_observed_overflow_without_publishing(observed, tm
 
 
 @pytest.mark.parametrize("source_state", ["unverified", "locked", "unlocked"])
-def test_standalone_acquisition_with_observed_overflow(
+def test_pregame_acquisition_and_baseline_with_observed_overflow(
     observed, tmp_path, monkeypatch, source_state,
 ):
     import json
@@ -87,8 +87,11 @@ def test_standalone_acquisition_with_observed_overflow(
         BackgroundRunCoordinator,
         BackgroundRunStore,
     )
-    from fantasy_football.app.contracts import UnifiedCandidateConfiguration
-    from fantasy_football.app.service import ApplicationDependencies, ApplicationService
+    from fantasy_football.app.contracts import BaselineAnalysisRequest, UnifiedCandidateConfiguration
+    from fantasy_football.app.service import (
+        ApplicationDependencies, ApplicationService, ApplicationServiceError,
+    )
+    from fantasy_football.app.shared_forecast import shared_forecast
     from fantasy_football.canonical.model import (
         InterpretationStatus,
         JsonArray,
@@ -97,9 +100,10 @@ def test_standalone_acquisition_with_observed_overflow(
     )
     from fantasy_football.espn_adapter import capture_response
     from fantasy_football.live_scoring import NFLGameStatus, resolve_live_scoring_state
+    from fantasy_football.monte_carlo import simulation_configuration_fingerprint
     from fantasy_football.partial_week import LockState
     from fantasy_football.snapshot_store import StoredRawResponse
-    from tests.test_app_service import FixtureStore, _action_request
+    from tests.test_app_service import FixtureStore, _action_request, _precision
     from tests.test_background_runs import _wait
 
     snapshot, _ = observed
@@ -150,6 +154,10 @@ def test_standalone_acquisition_with_observed_overflow(
     })
     store = BackgroundRunStore(tmp_path / "runs.sqlite3")
     coordinator = BackgroundRunCoordinator(service, store)
+    baseline = BaselineAnalysisRequest(
+        snapshot=request.snapshot, simulation=request.simulation,
+        precision=_precision(), outcome_model=request.outcome_model,
+    )
     try:
         submitted = coordinator.submit("action_search", request)
         terminal = _wait(store, submitted.run_id)
@@ -159,6 +167,15 @@ def test_standalone_acquisition_with_observed_overflow(
             expected = "capture disagrees" if source_state == "unverified" else "locked or unverified player"
             assert expected in terminal.error_message
             assert not terminal.result_available
+            for admit in (
+                lambda: service.run_baseline(baseline),
+                lambda: coordinator.submit("baseline", baseline),
+                lambda: coordinator.ensure_baseline(baseline, automatic=True),
+            ):
+                with pytest.raises(ApplicationServiceError, match=expected) as error:
+                    admit()
+                assert error.value.code == "baseline_observed_overflow_unverified"
+            assert store.list() == (terminal,)
             return
         assert terminal.status == "completed", terminal.error_message
         retained = store.result(submitted.run_id).result
@@ -171,6 +188,29 @@ def test_standalone_acquisition_with_observed_overflow(
         assert "source_verified_initial_bench_overflow_v1" in detail.required_assumptions
         impact = store.state_detail(submitted.run_id, candidate["completed_state_sha256"])
         assert impact.evaluated_paths == 1
+
+        state = service.baseline_overflow_initial_state(fixtures.loaded, baseline)
+        assert set(state.roster_entries) == set(snapshot.roster_entries)
+        assert has_overflow_permission(state, 2)
+        submitted_baseline = coordinator.ensure_baseline(baseline, automatic=True)
+        assert _wait(store, submitted_baseline.run_id).status == "completed"
+        forecast = shared_forecast(service, store, baseline.snapshot)
+        assert forecast is not None and forecast.run.run_id == submitted_baseline.run_id
+        assert forecast.result.provenance.canonical_sha256 == fixtures.loaded.metadata.canonical_sha256
+
+        strict_config = service._simulation(baseline.simulation, loaded=fixtures.loaded)
+        strict_digest = simulation_configuration_fingerprint(
+            snapshot, strict_config, service._model(baseline.outcome_model),
+        )
+        assert strict_digest != forecast.result.provenance.simulation_config_sha256
+        stale = forecast.result.model_dump(mode="json")
+        stale["provenance"]["simulation_config_sha256"] = strict_digest
+        with store._connection() as connection:
+            connection.execute("UPDATE runs SET result_json=? WHERE run_id=?", (
+                json.dumps(stale), submitted_baseline.run_id,
+            ))
+        assert shared_forecast(service, store, baseline.snapshot) is None
+        assert not coordinator.ensure_baseline(baseline, automatic=True).reused
     finally:
         assert coordinator.close()
 

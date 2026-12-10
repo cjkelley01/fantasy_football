@@ -1217,6 +1217,18 @@ standalone acquisitions and their ordinary drop path. Trade and combined searche
 on overflow snapshots, partial-week initial edits, and unverified evidence still
 fail closed. Official shared baseline admission is separately governed.
 
+Projection-aligned baselines on pregame overflow snapshots derive the same
+verified initial state from immutable roster and lock evidence. Direct execution,
+queued submission and automatic ensure all verify the boundary. The request
+has no initial-state override. The snapshot source digests and exact admitted
+state bind the simulation configuration and engine run identity. Checkpoint
+compatibility uses those existing identities. Shared forecast reads and
+completed-run reuse verify the derived overflow configuration, run and
+precision fingerprints. Home and the current-snapshot Playoff Race read the
+same eligible retained result. A complete eligible run keeps its actual
+precision status. Existing observed-lineup scoring policies and the strict
+ordinary capacity of changed teams continue to apply.
+
 Browser refresh preserves the ESPN current period without asserting an ordinary V1 safe boundary. Snapshot preservation and execution permission remain separate. The diagnostic/CLI strict explicit-week behavior is unchanged. Refresh failures distinguish configuration, authentication, transport, translation, canonical validation, storage and inspection using safe codes/messages without logging private exception text. Publication remains immutable. Before ESPN retrieval, refresh checks the existing configured database and schema. Missing or inaccessible stores return a storage diagnostic. Restore the configured file or restart with its correct path, then retry.
 
 `WAR_ROOM_AUTO_REFRESH=true` explicitly enables startup retrieval; default false displays the newest cached snapshot for the configured league/season. Startup submissions require that persistent authorization and reuse process-local active/recent attempts for five minutes; manual retries remain explicit. This is not a durable cross-process scheduler. Saved historical snapshots remain available in league context. No private configured database is opened by credential-free verification.

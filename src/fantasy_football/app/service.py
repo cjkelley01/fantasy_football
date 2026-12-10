@@ -69,6 +69,7 @@ from fantasy_football.effective_trades import (
     prepare_trade_timeline,
 )
 from fantasy_football.evolving_state import (
+    EvolvingLeagueState,
     AcquisitionAvailability,
     IRPolicy,
     initialize_evolving_state,
@@ -845,7 +846,8 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
     ) -> BaselineAnalysisResult:
         loaded = self._load(request.snapshot)
         self.validate_baseline_scoring_boundary(request, loaded.snapshot)
-        simulation = self._simulation(request.simulation, loaded=loaded)
+        initial_state = self.baseline_overflow_initial_state(loaded, request)
+        simulation = self._simulation(request.simulation, loaded=loaded, initial_state=initial_state)
         precision = self._precision(request.precision)
         self._validate_precision_paths(simulation, precision)
         model = self._model(request.outcome_model)
@@ -1134,26 +1136,21 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         )
 
     @staticmethod
-    def _verify_overflow_acquisition_boundary(loaded, request: ActionSearchRequest) -> None:
+    def _verified_pregame_overflow_state(
+        loaded: LoadedSnapshot, ir_policy: IRPolicy,
+    ) -> EvolvingLeagueState:
         from fantasy_football.current_week import (
             CurrentWeekEvidenceError,
             build_current_week_input,
         )
+        from fantasy_football.observed_overflow import VERIFIED_PREGAME_OVERFLOW
         from fantasy_football.partial_week import LockState
 
         snapshot = loaded.snapshot
-        candidate = request.candidate_search
-        reason = None
         if (
-            set(candidate.action_families) != {"acquisition"}
-            or set(candidate.action_orderings) != {"standalone_acquisition"}
-        ):
-            reason = "Only standalone acquisitions are supported for this snapshot."
-        elif (
             snapshot.live_scoring is None
             or snapshot.live_scoring.current_scoring_period != snapshot.first_simulation_week
             or snapshot.live_scoring.partial_week_simulation_required
-            or request.simulation.use_observed_current_week_lineup
             or not has_safe_v1_boundary(
                 snapshot.live_scoring,
                 authoritative_current_matchup_period_scoring_weeks=(
@@ -1161,22 +1158,60 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
                 ),
             )
         ):
-            reason = "The search requires a verified, unlocked pregame boundary."
-        else:
-            try:
-                current = build_current_week_input(
-                    snapshot, tuple(source.response for source in loaded.raw_sources)
-                )
-                if any(row.lock_state is not LockState.VERIFIED_CHANGEABLE
-                       for row in current.evidence.lineups):
-                    reason = "At least one observed roster assignment has a locked or unverified player."
-            except CurrentWeekEvidenceError as error:
-                reason = str(error)
-        if reason is not None:
+            raise CurrentWeekEvidenceError("The analysis requires a verified, unlocked pregame boundary.")
+        current = build_current_week_input(
+            snapshot, tuple(source.response for source in loaded.raw_sources)
+        )
+        if any(row.lock_state is not LockState.VERIFIED_CHANGEABLE for row in current.evidence.lineups):
+            raise CurrentWeekEvidenceError("At least one observed roster assignment has a locked or unverified player.")
+        state = initialize_evolving_state(
+            snapshot, scoring_week=snapshot.first_simulation_week,
+            ir_policy=ir_policy, _allow_observed_bench_overflow=True,
+        )
+        return replace(state, assumption_ids=state.assumption_ids + (VERIFIED_PREGAME_OVERFLOW,))
+
+    def baseline_overflow_initial_state(
+        self, loaded: LoadedSnapshot, request: BaselineAnalysisRequest,
+    ) -> EvolvingLeagueState | None:
+        from fantasy_football.current_week import CurrentWeekEvidenceError
+        from fantasy_football.observed_overflow import observed_bench_overflow_teams
+
+        snapshot = loaded.snapshot
+        live = snapshot.live_scoring
+        if (
+            request.simulation.use_observed_current_week_lineup
+            or (live is not None and live.partial_week_simulation_required)
+            or not observed_bench_overflow_teams(snapshot)
+        ):
+            return None
+        try:
+            return self._verified_pregame_overflow_state(loaded, IRPolicy(request.simulation.ir_policy))
+        except CurrentWeekEvidenceError as exc:
             raise ApplicationServiceError(
-                "action_search_observed_overflow_unsupported", "unsupported_configuration",
-                f"This snapshot preserves an ESPN-observed bench overflow. {reason}",
+                "baseline_observed_overflow_unverified", "unsupported_configuration",
+                f"This snapshot preserves an ESPN-observed bench overflow. {exc}",
                 snapshot_id=request.snapshot.snapshot_id,
+            ) from exc
+
+    def baseline_overflow_identity(
+        self, loaded: LoadedSnapshot, request: BaselineAnalysisRequest,
+        state: EvolvingLeagueState | None,
+    ) -> tuple[str, str, str] | None:
+        from fantasy_football.monte_carlo import (
+            monte_carlo_run_identity,
+            simulation_configuration_fingerprint,
+        )
+        from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
+
+        if state is None:
+            return None
+        simulation = self._simulation(request.simulation, loaded=loaded, initial_state=state)
+        model = self._model(request.outcome_model)
+        with baseline_configuration_fingerprint_scope(loaded.snapshot, simulation, model):
+            return (
+                simulation_configuration_fingerprint(loaded.snapshot, simulation, model),
+                monte_carlo_run_identity(loaded.snapshot, simulation, model),
+                precision_configuration_fingerprint(self._precision(request.precision)),
             )
 
     def run_action_search(
@@ -1192,22 +1227,35 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             self._validate_synchronous_search_resources(request)
         loaded = self._load(request.snapshot)
         from fantasy_football.observed_overflow import (
-            VERIFIED_PREGAME_OVERFLOW,
             observed_bench_overflow_teams,
             overflow_scoring_scope,
         )
 
         overflow_teams = observed_bench_overflow_teams(loaded.snapshot)
-        if overflow_teams:
-            self._verify_overflow_acquisition_boundary(loaded, request)
-        state = initialize_evolving_state(
-            loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
-            ir_policy=IRPolicy(request.simulation.ir_policy),
-            _allow_observed_bench_overflow=bool(overflow_teams),
-        )
-        if overflow_teams:
-            state = replace(state, assumption_ids=state.assumption_ids + (VERIFIED_PREGAME_OVERFLOW,))
         candidate = request.candidate_search
+        if overflow_teams:
+            from fantasy_football.current_week import CurrentWeekEvidenceError
+
+            try:
+                if (
+                    set(candidate.action_families) != {"acquisition"}
+                    or set(candidate.action_orderings) != {"standalone_acquisition"}
+                ):
+                    raise CurrentWeekEvidenceError("Only standalone acquisitions are supported for this snapshot.")
+                if request.simulation.use_observed_current_week_lineup:
+                    raise CurrentWeekEvidenceError("The search requires a verified, unlocked pregame boundary.")
+                state = self._verified_pregame_overflow_state(loaded, IRPolicy(request.simulation.ir_policy))
+            except CurrentWeekEvidenceError as exc:
+                raise ApplicationServiceError(
+                    "action_search_observed_overflow_unsupported", "unsupported_configuration",
+                    f"This snapshot preserves an ESPN-observed bench overflow. {exc}",
+                    snapshot_id=request.snapshot.snapshot_id,
+                ) from exc
+        else:
+            state = initialize_evolving_state(
+                loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
+                ir_policy=IRPolicy(request.simulation.ir_policy),
+            )
         candidate_config = UnifiedActionSearchConfiguration(
             requesting_team_id=candidate.requesting_team_id,
             action_families=tuple(ActionFamily(item) for item in candidate.action_families),

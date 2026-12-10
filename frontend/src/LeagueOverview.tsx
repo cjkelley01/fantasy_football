@@ -19,7 +19,7 @@ type OverviewProps = {
   snapshot: SnapshotSummary; projection?: ProjectedSeasonState; openSimulation?: () => void;
   openArchive?: (year: number) => void; openPlayoffRace?: () => void;
   openCompatibleSimulation?: () => void;
-  openBaselineEvidence?: () => void;
+  openBaselineEvidence?: (runId?: string) => void;
   runs?: readonly BackgroundRunRecord[];
   runListStatus?: "loading" | "loaded" | "unavailable";
   loadRuns?: typeof api.runs;
@@ -166,8 +166,60 @@ type Focus = { selected: number | undefined; onSelect: (id: number) => void };
 
 const noRequests: ReadonlyMap<string,ForecastRequest> = new Map();
 
+function hasObservedBenchOverflow(snapshot: SnapshotSummary) {
+  const bench = new Map(snapshot.league_structure?.lineup_slot_capacities
+    .filter(([, , kind]) => kind === "bench").map(([slot, capacity]) => [slot, capacity]));
+  const counts = new Map<string, number>();
+  return snapshot.roster_assignments.some(row => {
+    const capacity = bench.get(row.lineup_slot_id);
+    if (capacity === undefined) return false;
+    const key = `${row.team_id}:${row.lineup_slot_id}`;
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
+    return count > capacity;
+  });
+}
+
+function useVerifiedOverflowForecast(snapshot: SnapshotSummary, enabled: boolean, completionKey: string) {
+  const [read, setRead] = useState<{
+    snapshot: SnapshotSummary; completionKey: string;
+    summary: BackgroundBaselineResultSummary | null; error?: string;
+  }>();
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let expiration: ReturnType<typeof setTimeout> | undefined;
+    void api.sharedForecast(snapshot, controller.signal).then(value => {
+      if (controller.signal.aborted) return;
+      const summary = value?.snapshot.snapshot_id === snapshot.snapshot_id
+        ? {api_schema_version: "1.0" as const, run: value.run, result: value.result}
+        : null;
+      if (summary && validateResult(summary, snapshot, summary.run.run_id, summary.run.request_sha256)) {
+        throw new Error("The shared forecast identity does not match the active snapshot.");
+      }
+      const remaining = summary ? Date.parse(summary.run.expires_at_utc) - Date.now() : 0;
+      const clear = () => setRead({snapshot, completionKey, summary: null});
+      if (remaining > 0) {
+        setRead({snapshot, completionKey, summary});
+        expiration = setTimeout(clear, Math.min(remaining, 2_147_483_647));
+      } else clear();
+    }).catch(() => {
+      if (!controller.signal.aborted) setRead({snapshot, completionKey, summary: null,
+        error: "The verified shared forecast could not be loaded."});
+    });
+    return () => { controller.abort(); clearTimeout(expiration); };
+  }, [snapshot, enabled, completionKey]);
+  return read?.snapshot === snapshot && read.completionKey === completionKey ? read : undefined;
+}
+
 export function CommandCenter({layered=false, snapshot, projection, runs=noRuns, runListStatus="loaded", loadRuns, openCompatibleSimulation, openBaselineEvidence, modePreference, forecastRequests=noRequests}: OverviewProps) {
-  const forecast = useBaselineForecast(snapshot, runs, runListStatus, undefined, forecastRequests);
+  const overflow = useMemo(() => layered && hasObservedBenchOverflow(snapshot), [layered, snapshot]);
+  const forecast = useBaselineForecast(snapshot, runs, runListStatus, undefined, overflow ? noRequests : forecastRequests);
+  const completionKey = overflow ? forecast.matching.filter(run => run.status==="completed" && run.result_available)
+    .map(run => run.run_id).sort().join(",") : "";
+  const verified = useVerifiedOverflowForecast(snapshot, overflow, completionKey);
+  const forecastLoading = overflow ? !verified : forecast.loading;
+  const forecastError = overflow ? verified?.error : forecast.error;
   const projected = projection?.state.status==="available" &&
     projection.state.result.snapshot_id===snapshot.snapshot_id &&
     projection.state.result.canonical_sha256===snapshot.canonical_sha256 ? projection.state.result : null;
@@ -212,7 +264,7 @@ export function CommandCenter({layered=false, snapshot, projection, runs=noRuns,
     return ()=>{ controller.abort(); window.clearTimeout(timer); };
   },[running,loadRuns]);
 
-  const summary = choice!=="projected" ? forecast.activeSummary : null;
+  const summary = choice!=="projected" ? (overflow ? verified?.summary : forecast.activeSummary) : null;
   const mode = summary && !layered ? "monte_carlo" : "projected";
   const probabilities = new Map(summary?.result.teams.map(row=>[row.team_id,row]));
   const ranks = new Map(projected?.teams.map(row=>[row.team_id,row]));
@@ -247,14 +299,14 @@ export function CommandCenter({layered=false, snapshot, projection, runs=noRuns,
     </div>
     <div className="command-evidence">
       <p role="status">Showing {summary ? layered && projected ? "the projected season with Monte Carlo evidence" : "Monte Carlo" : projected ? "the projected season" : "no forecast"}.</p>
-      {openCompatibleSimulation && (!layered || (choice==="monte_carlo" && !summary && !running && !forecast.loading)) &&
+      {openCompatibleSimulation && (!layered || (choice==="monte_carlo" && !summary && !running && !forecastLoading)) &&
         <button className="workspace-action" type="button" id="home-forecast-configure"
           onClick={openCompatibleSimulation}>Configure matching Monte Carlo</button>}
       {layered && <details className="home-forecast-details">
         <summary>Forecast details</summary>
         {runPicker}
         {openBaselineEvidence && <button id="home-baseline-evidence" className="workspace-action" type="button"
-          onClick={openBaselineEvidence}>Retained forecast evidence</button>}
+          onClick={()=>openBaselineEvidence(overflow ? summary?.run.run_id : undefined)}>Retained forecast evidence</button>}
         {openCompatibleSimulation && summary && <button className="workspace-action" type="button"
           id="home-forecast-configure" onClick={openCompatibleSimulation}>Configure matching Monte Carlo</button>}
       </details>}
@@ -272,10 +324,10 @@ export function CommandCenter({layered=false, snapshot, projection, runs=noRuns,
         </div>
       </div>}
     {running && <p role="status">A baseline simulation is active. The available season outlook remains visible.</p>}
-    {runListStatus==="loaded" && forecast.unverified && <p>Some retained runs have different or unverified forecast policies. Inspect them in retained forecast evidence.</p>}
-    {forecast.loading && choice!=="projected" && <p role="status">Checking retained Monte Carlo evidence.</p>}
-    {(forecast.error || (choice==="monte_carlo" && !summary && !forecast.loading)) &&
-      <p role="status">{summary ? "Retained run issue." : "Monte Carlo forecast unavailable."} {forecast.error??"Select or request a compatible baseline."}</p>}
+    {!overflow && runListStatus==="loaded" && forecast.unverified && <p>Some retained runs have different or unverified forecast policies. Inspect them in retained forecast evidence.</p>}
+    {forecastLoading && choice!=="projected" && <p role="status">Checking retained Monte Carlo evidence.</p>}
+    {(forecastError || (choice==="monte_carlo" && !summary && !forecastLoading)) &&
+      <p role="status">{summary ? "Retained run issue." : "Monte Carlo forecast unavailable."} {forecastError??"Select or request a compatible baseline."}</p>}
     <div className="command-canvas" role="group" aria-label="League forecast canvas">
       <section className="command-journey" aria-labelledby="command-journey">
         <h3 id="command-journey">Season Journey</h3>

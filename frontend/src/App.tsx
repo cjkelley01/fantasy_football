@@ -238,7 +238,7 @@ export function App() {
         runListStatus={runListStatus} loadRuns={readRuns} forecastRequests={forecastRequests} layered
         modePreference={{choice:forecastMode?.snapshotKey===forecastSnapshotKey?forecastMode.mode:undefined,select:mode=>setForecastMode({snapshotKey:forecastSnapshotKey,mode})}}
         openCompatibleSimulation={()=>{navigate("simulation");setMatchProjectionInitially(true)}}
-        openBaselineEvidence={()=>navigate("baselineEvidence")}/>
+        openBaselineEvidence={runId=>runId ? go({destination:"baselineEvidence",runId}) : navigate("baselineEvidence")}/>
       <details><summary>Projected season details</summary>
         {projection.state.status==="available" && <ProjectedBaseline snapshot={selected} projection={projection}/>}
       </details>

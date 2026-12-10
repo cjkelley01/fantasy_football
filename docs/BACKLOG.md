@@ -71,6 +71,11 @@ current-week locks, carry, unrelated acquisitions, corrective drops, trades,
 reacquisition, ownership, and path/worker parity before acceptance.
 See [modeled state legality](METHODOLOGY.md#legal-state-and-explicit-model-conventions).
 
+Standalone pregame acquisition support merged in [PR #242](https://github.com/tdkelley2001/fantasy_football/pull/242).
+Projection-aligned shared baseline admission on the verified Week 14 snapshot
+is in independent review. Keep automatic forecast delivery, representative
+performance, precision and release acceptance open.
+
 ## CGL integration follow-up
 
 WR-027 retains repeatable history generation as a later, separately scoped follow-up. Replace the local versioned input with a reproducible refresh that supports month-to-month updates, new seasons and corrections. Preserve the last validated archive on failure, record provenance and keep the existing public refresh recoverable until the replacement is accepted. Cadence, publication and access policy require agreement. See [refresh ownership](CGL_PRODUCT_PLAN.md#114-refresh-ownership).
