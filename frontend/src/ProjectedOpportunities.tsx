@@ -55,6 +55,7 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
 }) {
   const [team, setTeam] = useState(managerTeamId ?? snapshot.teams[0]?.team_id ?? 0);
   const [counterparty, setCounterparty] = useState(snapshot.teams.find(row=>row.team_id!==team)?.team_id ?? 0);
+  const [selected,setSelected] = useState<readonly string[]>([]);
   const [result, setResult] = useState<ProjectedOpportunityResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,6 +64,7 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
   const clear = () => {
     active.current?.abort();
     setResult(null);
+    setSelected([]);
     setError(null);
     setBusy(false);
   };
@@ -89,6 +91,9 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
   const player = (id: number) => snapshot.players.find(row => row.player_id === id)?.display_name ?? String(id);
   const rank = (season: NonNullable<ProjectedOpportunityResult["baseline"]>, id: number) =>
     season.season.teams.find(row=>row.team_id===id)?.final_regular_rank ?? "Unavailable";
+  const compared = result?.candidates.filter(row=>selected.includes(row.candidate_id)) ?? [];
+  const points = (season: NonNullable<ProjectedOpportunityResult["baseline"]>, id:number) =>
+    season.season.teams.find(row=>row.team_id===id)?.final_regular_standing.points_for.toFixed(1) ?? "Unavailable";
   return <section className="analytics-panel" aria-labelledby="projected-opportunities-title">
     <h2 id="projected-opportunities-title">Projected trade opportunities</h2>
     <p>Compare up to six one-for-one exchanges against the unchanged season.</p>
@@ -109,6 +114,25 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
         {!result.evaluation_coverage_complete && " Evaluation coverage incomplete."}
       </p>
       <p>Each comparison shows one projected outcome. No probability ranking is calculated.</p>
+      {compared.length===2 && result.baseline && <section aria-label="Projected trade comparison">
+        <h3>Compare two projected exchanges</h3>
+        <p>Both options use this search?s unchanged season. This deterministic projection has no probability intervals.</p>
+        {compared[0].evaluation_index===compared[1].evaluation_index &&
+          <p>Both paths share the same evaluated outcome.</p>}
+        <div className="table-wrap"><table>
+          <caption>Regular-season results for the requesting team</caption>
+          <thead><tr><th scope="col">Option</th><th scope="col">Projected rank</th><th scope="col">Projected points</th></tr></thead>
+          <tbody><tr><th scope="row">Unchanged roster</th><td>{rank(result.baseline,team)}</td><td>{points(result.baseline,team)}</td></tr>
+            {compared.map(option=>{
+              const season = result.evaluations[option.evaluation_index!];
+              return <tr key={option.candidate_id}><th scope="row">
+                {option.explicit_changes.map(move=>player(move.player_id)).join(" / ")}
+                {option.timeline.map(trade=>` / Week ${trade.scoring_week}`)}
+              </th><td>{rank(season,team)}</td><td>{points(season,team)}</td></tr>;
+            })}
+          </tbody>
+        </table></div>
+      </section>}
       {result.candidates.map(candidate => {
         const season = candidate.evaluation_index === null ? null : result.evaluations[candidate.evaluation_index];
         const draft = result.baseline && season ? discoveryDraft(snapshot,candidate,team,counterparty) :
@@ -119,6 +143,13 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
             {result.baseline && season && <small>Requester rank {rank(result.baseline,team)} to {rank(season,team)} / Counterparty rank {rank(result.baseline,counterparty)} to {rank(season,counterparty)}</small>}
             {!season && <small>Unevaluated</small>}
           </summary>
+          {typeof draft!=="string" && <label><input type="checkbox"
+            checked={selected.includes(candidate.candidate_id)}
+            disabled={selected.length===2 && !selected.includes(candidate.candidate_id)}
+            onChange={event=>setSelected(ids=>event.target.checked
+              ? [...ids,candidate.candidate_id] : ids.filter(id=>id!==candidate.candidate_id))}/>
+            Compare this projected exchange
+          </label>}
           {candidate.limitation && <p>{candidate.limitation}</p>}
           {candidate.caveats.length > 0 && <ul>{candidate.caveats.map(text =>
             <li key={text}>{text.replaceAll("_", " ")}</li>)}</ul>}
