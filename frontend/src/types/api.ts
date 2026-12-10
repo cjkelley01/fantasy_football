@@ -58,6 +58,7 @@ export interface PlayerSummary {
   readonly default_position_id: number;
   readonly eligible_lineup_slot_ids: readonly number[];
   readonly nfl_team_id: number;
+  readonly nfl_team_abbreviation?: string | null;
   readonly injury_status: string | null;
   readonly acquisition_status: string;
   readonly is_undroppable: boolean | null;
@@ -171,6 +172,13 @@ export interface WeeklyStarter {
   readonly projected_points: number;
 }
 
+export interface WeeklyPlayerContext {
+  readonly player_id: number;
+  readonly nfl_team: string | null;
+  readonly nfl_opponent: string | null;
+  readonly kickoff_utc: string | null;
+}
+
 export interface WeeklyLineupDecision {
   readonly snapshot_id: string;
   readonly canonical_sha256: string;
@@ -179,6 +187,8 @@ export interface WeeklyLineupDecision {
   readonly retrieval_finished_at_utc: string;
   readonly saved_starters: readonly WeeklyStarter[];
   readonly projected_starters: readonly WeeklyStarter[];
+  readonly saved_bench?: readonly WeeklyStarter[];
+  readonly player_context?: readonly WeeklyPlayerContext[];
   readonly saved_projected_points: number;
   readonly optimized_projected_points: number;
 }

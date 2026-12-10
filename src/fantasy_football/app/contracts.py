@@ -61,6 +61,7 @@ class PlayerSummary(ContractModel):
     injury_status: str | None
     acquisition_status: str
     is_undroppable: bool | None
+    nfl_team_abbreviation: str | None = None
 
 
 class RosterAssignment(ContractModel):
@@ -75,6 +76,13 @@ class WeeklyStarter(ContractModel):
     projected_points: float
 
 
+class WeeklyPlayerContext(ContractModel):
+    player_id: int
+    nfl_team: str | None
+    nfl_opponent: str | None
+    kickoff_utc: datetime | None
+
+
 class WeeklyLineupDecision(ContractModel):
     snapshot_id: str
     canonical_sha256: str
@@ -85,6 +93,8 @@ class WeeklyLineupDecision(ContractModel):
     projected_starters: tuple[WeeklyStarter, ...]
     saved_projected_points: float
     optimized_projected_points: float
+    saved_bench: tuple[WeeklyStarter, ...] = ()
+    player_context: tuple[WeeklyPlayerContext, ...] = ()
 
 
 class MatchupPeriodSummary(ContractModel):

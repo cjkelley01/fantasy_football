@@ -81,10 +81,11 @@ test.each([true, false])("My Team compares saved and legal projected starters wh
   });
   render(<App/>);
   const lineup = within(await screen.findByRole("region", {name: "Weekly lineup decision"}));
-  expect(lineup.getByText(/Snapshot retrieved/)).toBeVisible();
+  expect(screen.getByText(/Snapshot retrieved/)).toBeVisible();
   if (supported) {
     expect(await lineup.findByText("Projected starts: Player 202.")).toBeVisible();
     expect(lineup.getByText("Projected sits: Sanitized Player.")).toBeVisible();
+    await userEvent.click(lineup.getByText("Legal lineup comparison and evidence"));
     expect(lineup.getByRole("table", {name: /Legal projected lineup.*14.00/})).toBeVisible();
   } else {
     expect(await lineup.findByText(/Lineup guidance unavailable.*Lineup lock evidence/)).toBeVisible();

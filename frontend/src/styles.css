@@ -918,7 +918,6 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .team-lineup-grid {
   display: grid; align-items: start; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 16px;
 }
-.team-lineup-grid[hidden] { display: none; }
 .team-lineup-grid .card { margin: 0; min-width: 0; }
 .team-intelligence { display: grid; gap: 12px; min-width: 0; }
 .team-intelligence .card h2, .team-season-view h2 { margin: 0 0 8px; }
@@ -934,23 +933,46 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .home-action-label { display: flex; align-items: center; gap: 6px; }
 .home-action-label svg { width: 14px; height: 14px; color: var(--primary); }
 .team-roster-section { padding-top: 10px; color: var(--text); font-weight: 680; font-size: 14px; }
-.team-position-badge, .team-injury-badge { display: inline-block; border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; font-size: 11px; }
-.team-position-badge { background: var(--panel-2); color: var(--primary); }
+.team-injury-badge { display: inline-block; border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; font-size: 11px; }
 .team-injury-badge[data-tone=out] { color: var(--negative); }
 .team-injury-badge[data-tone=watch] { color: var(--uncertainty); }
 .team-injury-list { padding-inline-start: 16px; }
 .team-injury-list li { margin-bottom: 4px; }
-.team-result-timeline { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
-.team-result-timeline li { border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; }
-.team-result-timeline [data-outcome=W] b { color: var(--positive); }
-.team-result-timeline [data-outcome=L] b { color: var(--negative); }
-.team-score-legend { display: flex; gap: 10px; }
-.team-score-legend :first-child { color: var(--primary); }
-.team-score-legend :last-child { color: var(--analytics); }
-.team-score-plot { display: grid; gap: 6px; margin: 8px 0 18px; }
-.team-score-plot-row { display: grid; grid-template-columns: 54px minmax(0,1fr) 112px; align-items: center; gap: 8px; }
-.team-score-track { height: 20px; position: relative; background: var(--bg); border-radius: 4px; }
-.team-score-track::before { content: ""; position: absolute; left: var(--score-zero); inset-block: 0; border-left: 1px solid var(--line); }
-.team-score-bar { position: absolute; height: 6px; border-radius: 3px; }
-.team-score-bar.score-for { top: 3px; background: var(--primary); }
-.team-score-bar.score-against { bottom: 3px; background: var(--analytics); }
+.player-identity { display: inline-flex; align-items: center; gap: 8px; }
+.player-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; overflow: hidden; background: var(--panel-2); color: var(--muted); }
+.player-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.player-identity-copy { display: grid; gap: 1px; color: var(--text); text-transform: none; letter-spacing: normal; }
+.player-identity-copy small, .team-roster-section small, .score-matchup-detail small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.team-roster-section small { margin-inline-start: 6px; }
+.team-lineup-grid .workspace-table :is(td,th) { padding-block: 5px; }
+.team-lineup-grid .workspace-table table { width: 100%; }
+.team-lineup-grid .workspace-table th[scope=row] { white-space: normal; }
+.team-season-view details { margin-block: 12px; }
+.team-season-view summary, .team-intelligence summary { color: var(--primary); cursor: pointer; }
+.score-chart-key { display: flex; gap: 14px; min-height: 18px; color: var(--muted); }
+.score-chart-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--primary); border-radius: 2px; margin-inline-end: 5px; }
+.score-chart-key span+span::before { background: var(--muted); }
+.score-chart-scroll { overflow-x: auto; }
+.score-chart-canvas svg { width: 100%; height: auto; display: block; }
+.score-chart-canvas text { fill: var(--muted); font-size: 10px; }
+.score-axis { stroke: var(--line); }
+.score-axis-zero { stroke: var(--muted); }
+.score-average { stroke: var(--muted); stroke-dasharray: 4 3; }
+.score-hit { fill: transparent; }
+.score-selected { fill: var(--panel-2); opacity: 0.45; }
+.score-for { fill: var(--primary); }
+.score-against { fill: var(--muted); }
+.score-win { fill: var(--positive); }
+.score-loss { fill: var(--negative); }
+.score-trend { fill: none; stroke: var(--primary); stroke-width: 2; }
+.score-chart-periods { display: grid; padding-block: 2px 6px; }
+.score-chart-periods button { display: grid; justify-items: center; gap: 2px; background: transparent; border: 1px solid transparent; color: var(--muted); font-size: 10px; padding: 2px; }
+.score-chart-periods button[aria-pressed=true] { background: var(--panel-2); border-color: var(--line); }
+.score-chart-periods [data-outcome=W] b { color: var(--positive); }
+.score-chart-periods [data-outcome=L] b { color: var(--negative); }
+.score-matchup-detail { border-top: 1px solid var(--line); padding-block: 10px; }
+.score-matchup-detail h3, .score-matchup-detail p { margin: 0 0 6px; }
+
+.team-observed-roster > .card-head { padding: 0 0 8px; }
+.team-observed-roster > .card-head p { margin-block: 4px 0; color: var(--muted); }
+.team-observed-roster .workspace-table td:nth-last-child(1) { font-size: 12px; }

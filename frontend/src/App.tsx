@@ -349,7 +349,10 @@ export function App() {
       navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactions"})}
       loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
       projected={projection.state.status==="available"?projection.state.result:undefined}
-      projectionStatus={projection.state} viewingPeriod={viewingPeriod} openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
+      projectionStatus={projection.state} viewingPeriod={viewingPeriod}
+      openPlayoffRace={()=>navigate("playoffs")}
+      openMatchup={period=>{if(selectViewingPeriod(period))go({destination:"matchups",myTeam:true});}}
+      openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
       </div>
     </div>
     {(menuOpen||contextOpen)&&<div className="scrim" aria-hidden="true" onClick={()=>{setMenuOpen(false);setContextOpen(false);}}/>}

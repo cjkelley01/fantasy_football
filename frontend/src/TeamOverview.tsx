@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { ManagerSelectionStatus, type useManagerPerspective } from "./ManagerPerspective";
+import { InjuryBadge, injuryTone, PlayerIdentity } from "./PlayerIdentity";
+import { MatchupScoreChart } from "./MatchupScoreChart";
 import { positionName } from "./SimulationCenter";
 import { CircleCheck, CircleHelp, TriangleAlert } from "lucide-react";
 import type {ProjectedSeasonState} from "./useProjectedSeason";
@@ -12,6 +14,7 @@ const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", t
 type TeamProps = {
   snapshot: SnapshotSummary; managerState: ReturnType<typeof useManagerPerspective>;
   projected?: ProjectedBaselineResult; openTransactions?: () => void;
+  openPlayoffRace?:()=>void; openMatchup?:(period:number)=>void;
   projectionStatus?:ProjectedSeasonState["state"]; viewingPeriod?:number;
 };
 
@@ -27,33 +30,29 @@ export function TeamOverview(props:TeamProps) {
   </div>;
 }
 
-function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,openTransactions}: TeamProps & {team:SnapshotSummary["teams"][number]}) {
+function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,openTransactions,openPlayoffRace,openMatchup}: TeamProps & {team:SnapshotSummary["teams"][number]}) {
   const [view,setView] = useState("Lineup");
   const currentPeriod=currentMatchupPeriod(snapshot);
   const eligibleView=viewingPeriod===undefined || viewingPeriod===currentPeriod?.matchup_period_id;
   const lineup=useWeeklyLineup(snapshot,team.team_id,eligibleView);
-  const {result,error,requested,blocked}=lineup;
-  const lineupStatus=error?(blocked?"Blocked":"Unavailable"):requested?"Checking...":"Not requested";
+  const {result}=lineup;
   const outlook = projected?.status==="complete" && projected.snapshot_id===snapshot.snapshot_id &&
     projected.canonical_sha256===snapshot.canonical_sha256 ? projected.teams.find(row=>row.team_id===team.team_id) : undefined;
   const gain=result ? result.optimized_projected_points-result.saved_projected_points : undefined;
 
   return <>
-    <dl className="home-headline-metrics team-headline-metrics" role="region" aria-label="Lineup and season metrics">
-      <div><dt>Saved lineup</dt><dd>{result?.saved_projected_points.toFixed(2) ?? lineupStatus}</dd><small>Projected points</small></div>
-      <div><dt>Legal optimal lineup</dt><dd>{result?.optimized_projected_points.toFixed(2) ?? lineupStatus}</dd>
-        <small>{gain===undefined?"Projected points":gain<0.005?"No projected gain":`+${gain.toFixed(2)} projected points`}</small></div>
-      <div><dt>Rest of season rank</dt><dd>{outlook?.final_regular_rank==null?"Unavailable":`#${outlook.final_regular_rank}`}</dd><small>Deterministic projection</small></div>
-      <div className={error?"home-title-preliminary":undefined}><dt>Lineup evidence</dt>
-        <dd>{result?"Verified":lineupStatus}</dd>
-        <small>{result?`Week ${result.scoring_week} pregame`:eligibleView?"Uses saved roster and permissions":"Viewing a different matchup period"}</small></div>
-    </dl>
     <nav className="transaction-views" aria-label="My Team views">
       {["Lineup","Rest of Season","Performance"].map(label=><button key={label} type="button"
         aria-current={view===label?"page":undefined} onClick={()=>setView(label)}>{label}</button>)}
     </nav>
-    <div className="team-lineup-grid" hidden={view!=="Lineup"}>
-      <ObservedTeam snapshot={snapshot} team={team} verifiedStarters={result?.saved_starters}/>
+    {view==="Lineup" && result && <dl className="home-headline-metrics team-headline-metrics" role="region" aria-label="Lineup metrics">
+      <div><dt>Saved lineup</dt><dd>{result.saved_projected_points.toFixed(2)}</dd><small>Projected points</small></div>
+      <div><dt>Legal optimal lineup</dt><dd>{result.optimized_projected_points.toFixed(2)}</dd><small>Projected points</small></div>
+      <div><dt>Potential gain</dt><dd>{gain?.toFixed(2)}</dd><small>Projected points</small></div>
+      <div><dt>Lineup evidence</dt><dd>Week {result.scoring_week}</dd><small>Verified pregame snapshot</small></div>
+    </dl>}
+    {view==="Lineup" && <div className="team-lineup-grid">
+      <ObservedTeam snapshot={snapshot} team={team} lineup={result}/>
       <aside className="team-intelligence" aria-label="Lineup intelligence">
         <LineupFinding snapshot={snapshot} lineup={lineup}/>
         <RosterIntelligence snapshot={snapshot} teamId={team.team_id}/>
@@ -61,8 +60,8 @@ function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,o
           <button type="button" className="workspace-action" onClick={openTransactions}>Explore roster improvements</button>
         </section>}
       </aside>
-    </div>
-    {view==="Rest of Season" && <section className="card team-season-view" aria-label="Rest of Season">
+    </div>}
+    {view==="Rest of Season" && <div className="team-lineup-grid"><section className="card team-season-view" aria-label="Rest of Season">
       <h2>Rest of Season</h2>
       {outlook ? <><p>Deterministic projection from the saved snapshot.</p>
         <dl className="team-season-facts">
@@ -70,52 +69,66 @@ function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,o
           <div><dt>Projected record</dt><dd>{outlook.final_regular_standing.wins}-{outlook.final_regular_standing.losses}-{outlook.final_regular_standing.ties}</dd></div>
           <div><dt>Projected points for</dt><dd>{outlook.final_regular_standing.points_for.toFixed(1)}</dd></div>
         </dl></> : <>
-        <p>A supported season projection is unavailable for this snapshot.</p>
+        <p>{projectionStatus?.status==="preparing"?"Checking the saved season projection...":"A supported season projection is unavailable for this snapshot."}</p>
         {projectionStatus && "message" in projectionStatus && <details><summary>Projection limitation</summary><p>{projectionStatus.message}</p></details>}
       </>}
       <RemainingSchedule snapshot={snapshot} teamId={team.team_id}/>
-    </section>}
-    {view==="Performance" && <TeamPerformance snapshot={snapshot} team={team}/>}
+      {openPlayoffRace && <button type="button" className="workspace-action" onClick={openPlayoffRace}>View Playoff Race</button>}
+    </section><aside className="team-intelligence">
+      <RosterIntelligence snapshot={snapshot} teamId={team.team_id}/>
+      {openTransactions && <button type="button" className="workspace-action" onClick={openTransactions}>Explore roster improvements</button>}
+    </aside></div>}
+    {view==="Performance" && <TeamPerformance snapshot={snapshot} team={team} openMatchup={openMatchup}/>}
   </>;
 }
 
 function RemainingSchedule({snapshot,teamId}:{snapshot:SnapshotSummary;teamId:number}) {
-  const periods=new Map(snapshot.matchup_periods.map(period=>[period.matchup_period_id,period.scoring_weeks]));
-  const schedule=snapshot.matchups.flatMap(match=>{
+  const periods=new Map(snapshot.matchup_periods.map(period=>[period.matchup_period_id,period]));
+  const remaining=snapshot.matchups.flatMap(match=>{
     if(match.home_team_id!==teamId && match.away_team_id!==teamId)return [];
-    const weeks=periods.get(match.matchup_period_id);
-    if(!weeks?.some(week=>week>=snapshot.first_simulation_week))return [];
-    return [{match,weeks}];
+    const period=periods.get(match.matchup_period_id);
+    if(!period?.scoring_weeks.some(week=>week>=snapshot.first_simulation_week))return [];
+    return [{match,weeks:period.scoring_weeks,phase:period.phase}];
   }).sort((a,b)=>a.weeks[0]-b.weeks[0]);
+  const schedule=remaining.filter(({match})=>match.entry_status==="scheduled" &&
+    match.home_team_id!==null && match.away_team_id!==null);
+  const byes=remaining.filter(({match})=>match.entry_status==="bye");
+  const postseasonPeriods=snapshot.matchup_periods.filter(period=>period.phase==="postseason" &&
+    period.scoring_weeks.some(week=>week>=snapshot.first_simulation_week));
   return <>
-    <h3>Remaining saved schedule</h3>
+    <h3>Remaining confirmed schedule</h3>
     {schedule.length ? <div className="table-wrap workspace-table"><table aria-label="Remaining saved schedule">
-      <thead><tr><th scope="col">Week</th><th scope="col">Opponent</th></tr></thead>
-      <tbody>{schedule.map(({match,weeks})=>{
+      <thead><tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Competition</th></tr></thead>
+      <tbody>{schedule.map(({match,weeks,phase})=>{
         const opponentId=match.home_team_id===teamId?match.away_team_id:match.home_team_id;
         return <tr key={match.matchup_id}><td>{weeks.join(", ")}</td><th scope="row">
-          {match.entry_status==="bye"?"Bye":snapshot.teams.find(row=>row.team_id===opponentId)?.display_name ?? "Unavailable"}
-        </th></tr>;
+          {snapshot.teams.find(row=>row.team_id===opponentId)?.display_name ?? "Unavailable"}
+        </th><td>{phase==="postseason"?"Postseason":"Regular season"}</td></tr>;
       })}</tbody>
     </table></div> : <p>No remaining pairings are verified for this team.</p>}
+    {byes.length>0 && <p>Saved bye: {byes.map(({weeks})=>weeks.join("/")).join(", ")}.</p>}
+    {postseasonPeriods.length>0 && <p>Remaining league postseason periods: {postseasonPeriods.map(period=>period.scoring_weeks.join("/")).join(", ")}. Unconfirmed opponents depend on bracket results.</p>}
   </>;
 }
 
-function TeamPerformance({snapshot,team}:{snapshot:SnapshotSummary;team:SnapshotSummary["teams"][number]}) {
+function TeamPerformance({snapshot,team,openMatchup}:{snapshot:SnapshotSummary;team:SnapshotSummary["teams"][number];openMatchup?:TeamProps["openMatchup"]}) {
   const [periods,setPeriods]=useState<readonly RecentLeagueResults[]|null>();
   const snapshotId=snapshot.snapshot_id;
   useEffect(()=>{
     const controller=new AbortController();
     void api.leagueResults(snapshotId,controller.signal).then(value=>{
-      if(!controller.signal.aborted)setPeriods(Array.isArray(value)?value.filter(period=>period.snapshot_id===snapshotId && Array.isArray(period.scoring_weeks) && Array.isArray(period.results)):null);
+      if(!controller.signal.aborted)setPeriods(Array.isArray(value)?value.filter(period=>period.snapshot_id===snapshotId && Array.isArray(period.scoring_weeks) && period.scoring_weeks.length>0 && Array.isArray(period.results)):null);
     },()=>{if(!controller.signal.aborted)setPeriods(null);});
     return ()=>controller.abort();
   },[snapshotId]);
   const scores=(periods ?? []).flatMap(period=>period.results.flatMap(match=>{
     const home=match.home_team_id===team.team_id;
     if((!home && match.away_team_id!==team.team_id) || !Number.isFinite(match.home_score) || !Number.isFinite(match.away_score))return [];
-    return [{weeks:period.scoring_weeks,match,points:home?match.home_score:match.away_score,
-      against:home?match.away_score:match.home_score}];
+    const opponent = snapshot.teams.find(row=>row.team_id===(home?match.away_team_id:match.home_team_id));
+    const outcome = match.winner==="TIE" ? "T" : (match.winner==="HOME")===home ? "W" : "L";
+    return [{weeks:period.scoring_weeks,period:period.matchup_period_id,match,
+      opponent:opponent?.display_name ?? "Unavailable opponent",outcome,
+      points:home?match.home_score:match.away_score,against:home?match.away_score:match.home_score}] as const;
   })).sort((a,b)=>a.weeks[0]-b.weeks[0]);
   const games=team.wins+team.losses+team.ties;
   const coverage=games>0 && scores.length===games;
@@ -126,16 +139,6 @@ function TeamPerformance({snapshot,team}:{snapshot:SnapshotSummary;team:Snapshot
   const high=Math.max(...scores.map(row=>row.points));
   const low=Math.min(...scores.map(row=>row.points));
   const recent=scores.slice(-4);
-  const scaleMin=Math.min(0,...scores.flatMap(row=>[row.points,row.against]));
-  const scaleMax=Math.max(1,...scores.flatMap(row=>[row.points,row.against]));
-  const position=(value:number)=>(value-scaleMin)/(scaleMax-scaleMin)*100;
-  const outcome=(row:typeof scores[number])=>row.match.winner==="TIE"?"T":
-    (row.match.winner==="HOME")===(row.match.home_team_id===team.team_id)?"W":"L";
-  function scoreBar(value:number,type:"for"|"against") {
-    return <span className={`team-score-bar score-${type}`} style={{
-      left:`${Math.min(position(0),position(value))}%`,width:`${Math.abs(position(value)-position(0))}%`,
-    }}/>;
-  }
   return <section className="card team-season-view" aria-label="Performance">
     <h2>Performance</h2>
     <dl className="team-season-facts">
@@ -148,29 +151,13 @@ function TeamPerformance({snapshot,team}:{snapshot:SnapshotSummary;team:Snapshot
     {periods===undefined ? <p role="status">Checking saved matchup results...</p> : scores.length ? <>
       <p className="home-freshness">{coverage?`${scores.length} reconciled regular-season matchups`:
         `Partial coverage: ${scores.length} reconciled matchups / ${games} recorded standings results`}. Multiweek matchups use a single combined total.</p>
-      <h3>Points for and against</h3>
-      <p className="team-score-legend"><span>Points for</span><span>Points against</span></p>
-      <figure className="team-score-plot" aria-label="Observed matchup scores. Exact values are in the results table.">
-        {scores.map(row=><div key={row.match.matchup_id} className="team-score-plot-row">
-          <span>W{row.weeks.join("/")}</span>
-          <div className="team-score-track" aria-hidden="true" style={{"--score-zero":`${position(0)}%`} as React.CSSProperties}>
-            {scoreBar(row.points,"for")}{scoreBar(row.against,"against")}
-          </div>
-          <span>{row.points.toFixed(1)} / {row.against.toFixed(1)}</span>
-        </div>)}
-      </figure>
-      <h3>Results timeline</h3>
-      <ol className="team-result-timeline" aria-label="Reconciled regular-season win, loss and tie timeline">
-        {scores.map(row=><li key={row.match.matchup_id} data-outcome={outcome(row)}>
-          <b>{outcome(row)}</b> W{row.weeks.join("/")}
-        </li>)}
-      </ol>
-      <h3>Reconciled scoring by matchup</h3>
+      <MatchupScoreChart scores={scores} average={games>0 ? team.points_for/games : undefined} openMatchup={openMatchup}/>
+      <details><summary>View all results</summary>
       <div className="table-wrap workspace-table"><table aria-label="Reconciled scoring by matchup">
         <thead><tr><th scope="col">Week</th><th scope="col">Result</th><th scope="col">Points for</th><th scope="col">Points against</th></tr></thead>
         <tbody>{scores.map(row=><tr key={row.match.matchup_id}><th scope="row">{row.weeks.join(", ")}</th>
-          <td>{outcome(row)}</td><td>{row.points.toFixed(1)}</td><td>{row.against.toFixed(1)}</td></tr>)}</tbody>
-      </table></div>
+          <td>{row.outcome}</td><td>{row.points.toFixed(1)}</td><td>{row.against.toFixed(1)}</td></tr>)}</tbody>
+      </table></div></details>
     </> : <p>No reconciled matchup scores are available for this team.</p>}
     <p className="home-freshness">Observed results only. Historical lineup efficiency is unavailable.</p>
   </section>;
@@ -184,26 +171,24 @@ function RosterIntelligence({snapshot,teamId}:{snapshot:SnapshotSummary;teamId:n
   const vacancies=slots?.filter(row=>row[2]==="starter")
     .reduce((sum,[id,capacity])=>sum+Math.max(0,capacity-count(id)),0);
   const assigned=new Set(roster.map(row=>row.player_id));
+  const composition = new Map<string, number>();
+  for (const player of snapshot.players) {
+    if (!assigned.has(player.player_id)) continue;
+    const position = positionName(player.default_position_id);
+    composition.set(position, (composition.get(position) ?? 0) + 1);
+  }
+  const starters=new Set(roster.filter(row=>slots?.some(([id,,kind])=>id===row.lineup_slot_id && kind==="starter")).map(row=>row.player_id));
   const concerns=snapshot.players.filter(player=>assigned.has(player.player_id) && injuryTone(player.injury_status));
   return <section className="card" aria-label="Saved roster context">
     <h2>Saved roster context</h2>
     {vacancies!==undefined ? <p>{vacancies} vacant starter slots / {tally("bench")} on bench / {tally("reserve")} on IR</p> :
       <p>Roster slot configuration is unavailable.</p>}
-    {concerns.length>0 && <ul className="team-injury-list">{concerns.map(player=><li key={player.player_id}>
-      {player.display_name ?? `Player ${player.player_id}`} <InjuryBadge status={player.injury_status}/>
-    </li>)}</ul>}
+    {composition.size>0 && <p aria-label="Roster composition">{Array.from(composition, ([position,count])=>`${position} ${count}`).join(" / ")}</p>}
+    {concerns.length>0 && <><h3>Saved availability concerns</h3><ul className="team-injury-list">{concerns.map(player=><li key={player.player_id}>
+      {player.display_name ?? `Player ${player.player_id}`} <InjuryBadge status={player.injury_status}/> {starters.has(player.player_id) && <small>Starter</small>}
+    </li>)}</ul></>}
     <p className="home-freshness">Injury tags are from the saved snapshot. Check ESPN for current availability.</p>
   </section>;
-}
-
-function injuryTone(status:string|null) {
-  if(status==="OUT" || status==="IR") return "out";
-  if(status==="QUESTIONABLE" || status==="DOUBTFUL" || status==="DAY_TO_DAY") return "watch";
-  return undefined;
-}
-
-function InjuryBadge({status}:{status:string|null}) {
-  return <span className="team-injury-badge" data-tone={injuryTone(status)}>{status?.replaceAll("_"," ") ?? "Unavailable"}</span>;
 }
 
 export function WeeklyLineup({snapshot, teamId, compact=false, openTeam, enabled=true}: {
@@ -279,7 +264,7 @@ function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
       {compact && (result?<CircleCheck aria-hidden="true"/>:error?<TriangleAlert aria-hidden="true"/>:<CircleHelp aria-hidden="true"/>)}
       Weekly lineup decision
     </h2>
-    {!compact && Number.isFinite(date.getTime()) && <p>Snapshot retrieved <time dateTime={date.toISOString()}>{snapshotTime.format(date)}</time></p>}
+
     {!requested && <p>Lineup guidance uses the saved pregame week. It was not requested for this viewing period.</p>}
     {requested && !result && !error && <p role="status">Checking saved lineup and permissions…</p>}
     {error && <p role="status">{blocked?"Lineup guidance blocked.":"Lineup guidance unavailable."} {error} {!blocked && <button type="button" onClick={retry}>Retry lineup check</button>}</p>}
@@ -288,34 +273,37 @@ function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
         : compact?"No projected gain from a lineup change.":"The projection shows no points gain from changing the saved lineup."}</strong></p>
       {gain >= 0.005 && starts.length > 0 && <p>Projected starts: {starts.map(row => name(row.player_id)).join(", ")}.</p>}
       {gain >= 0.005 && sits.length > 0 && <p>Projected sits: {sits.map(row => name(row.player_id)).join(", ")}.</p>}
-      {!compact && starts.length === 0 && sits.length === 0 && <p>The projected lineup uses the same starters.</p>}
+      {!compact && reassignments.length > 0 && starts.length === 0 && sits.length === 0 && <p>The projected lineup uses the same starters.</p>}
       {reassignments.length > 0 && <>
         <h3>Starter slot reassignments</h3>
         <ul>{reassignments.map(({row, from}) => <li key={row.player_id}>
           {name(row.player_id)} moves from {slotName(from)} to {slotName(row.lineup_slot_id)}.
         </li>)}</ul>
       </>}
-      <p>{compact
-        ? `Week ${result.scoring_week} pregame. Check ESPN locks before acting.`
-        : `Week ${result.scoring_week} pregame projection from the saved snapshot. Check current locks in ESPN before acting.`}</p>
-      {!compact && <p>Saved lineup {result.saved_projected_points.toFixed(2)} points / Recommended {result.optimized_projected_points.toFixed(2)} points.</p>}
-      {!compact && gain>=0.005 && table("Legal projected lineup", result.projected_starters, result.optimized_projected_points)}
+      {compact && <p>Week {result.scoring_week} pregame. Check ESPN locks before acting.</p>}
+      {!compact && <details><summary>{gain>=0.005?"Legal lineup comparison and evidence":"Lineup evidence"}</summary>
+        <p>Week {result.scoring_week} pregame. Check current locks in ESPN before acting.</p>
+        {Number.isFinite(date.getTime()) && <p>Snapshot retrieved <time dateTime={date.toISOString()}>{snapshotTime.format(date)}</time></p>}
+        {gain>=0.005 && table("Legal projected lineup", result.projected_starters, result.optimized_projected_points)}
+      </details>}
     </>}
     {openTeam && <button id={compact?"home-roster":undefined} type="button" className="workspace-action" onClick={openTeam}>View team roster</button>}
   </section>;
 }
 
-export function ObservedTeam({ snapshot, team, verifiedStarters }: {
+export function ObservedTeam({ snapshot, team, lineup }: {
   snapshot: SnapshotSummary;
   team: SnapshotSummary["teams"][number];
-  verifiedStarters?:readonly WeeklyStarter[];
+  lineup?:WeeklyLineupDecision;
 }) {
+  const projections = new Map([...(lineup?.saved_starters ?? []), ...(lineup?.saved_bench ?? [])].map(row=>[row.player_id,row]));
+  const context = new Map(lineup?.player_context?.map(row=>[row.player_id,row]));
   const roster = snapshot.roster_assignments.filter(assignment => assignment.team_id === team.team_id);
   const players = new Map(snapshot.players.map(player => [player.player_id, player]));
   const slots = new Map(snapshot.league_structure?.lineup_slot_capacities.map(
     ([id, , label]) => [id, label],
   ));
-  return <section className="card">
+  return <section className="card team-observed-roster">
     <div className="card-head"><div>
       <h2>{team.display_name}</h2>
       <p>Record {team.wins}–{team.losses}–{team.ties} · Standing {team.standing ?? "Unavailable"} · {team.points_for.toFixed(1)} PF</p>
@@ -335,21 +323,28 @@ export function ObservedTeam({ snapshot, team, verifiedStarters }: {
         const slotsToShow = [...assigned,...vacancies].sort((a,b)=>a.lineup_slot_id-b.lineup_slot_id);
         if (!slotsToShow.length && group==="Other assignments") return null;
         return <div key={group}>
-          <h3 className="team-roster-section">{group}</h3>
+          <h3 className="team-roster-section">{group} <small>{assigned.length}{group==="Starters" && lineup ? ` / ${lineup.saved_projected_points.toFixed(2)} projected pts` : ""}</small></h3>
           {slotsToShow.length ? <div className="table-wrap workspace-table"><table aria-label={group==="Starters"?"Snapshot roster":group}>
-            <thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col">Position</th><th scope="col">Injury status</th>{group==="Starters" && verifiedStarters && <th scope="col">Projection</th>}</tr></thead>
+            <thead><tr><th scope="col">Slot</th><th scope="col">Player</th>{lineup && group!=="IR" && <>
+              <th scope="col">NFL opponent</th><th scope="col">Projection</th><th scope="col">Kickoff / lock</th>
+            </>}</tr></thead>
             <tbody>{slotsToShow.map(({player_id,lineup_slot_id},index)=>{
               if (player_id===null) return <tr key={`vacancy-${index}`}>
-                <td>{lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))}</td><td colSpan={group==="Starters" && verifiedStarters ? 4 : 3}>Vacant in saved lineup</td>
+                <td>{lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))}</td><td colSpan={lineup ? 4 : 1}>Vacant in saved lineup</td>
               </tr>;
               const player=players.get(player_id);
+              const game=context.get(player_id);
+              const projection=projections.get(player_id);
+              const verified=projection?.lineup_slot_id===lineup_slot_id;
+              const kickoff=game?.kickoff_utc ? new Date(game.kickoff_utc) : undefined;
               return <tr key={player_id}><td>{lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))}</td>
-                <th scope="row">{player?.display_name ?? `Player ${player_id}`}</th>
-                <td>{player && positionName(player.default_position_id)!==lineupSlotName(lineup_slot_id,slots.get(lineup_slot_id))
-                  ? <span className="team-position-badge">{positionName(player.default_position_id)}</span> : <span aria-label={player?"Same as slot":"Position unavailable"}>-</span>}</td>
-                <td><InjuryBadge status={player?.injury_status ?? null}/></td>
-                {group==="Starters" && verifiedStarters && <td>{verifiedStarters.find(row=>row.player_id===player_id &&
-                  row.lineup_slot_id===lineup_slot_id)?.projected_points.toFixed(2) ?? "Unavailable"}</td>}</tr>;
+                <th scope="row"><PlayerIdentity name={player?.display_name ?? `Player ${player_id}`}
+                  nflTeam={game?.nfl_team ?? player?.nfl_team_abbreviation} position={player && positionName(player.default_position_id)}
+                  injuryStatus={player?.injury_status ?? null}/></th>
+                {lineup && group!=="IR" && <><td>{game?.nfl_opponent ?? "—"}</td>
+                  <td>{verified ? projection.projected_points.toFixed(2) : "?"}</td>
+                  <td>{kickoff && Number.isFinite(kickoff.getTime()) ? <time dateTime={kickoff.toISOString()}>{snapshotTime.format(kickoff)}</time> :
+                    verified ? "Changeable when saved" : "—"}</td></>}</tr>;
             })}</tbody>
           </table></div> : <p>No saved assignments.</p>}
         </div>;

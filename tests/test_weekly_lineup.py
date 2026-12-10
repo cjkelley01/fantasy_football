@@ -70,4 +70,6 @@ def test_weekly_lineup_for_saved_snapshot(tmp_path, case):
     assert body["projected_starters"] == [
         {"player_id": 5, "lineup_slot_id": 0, "projected_points": 42.0},
     ]
+    assert body["saved_bench"] == [{"player_id": 5, "lineup_slot_id": 20, "projected_points": 42.0}]
+    assert {row["player_id"] for row in body["player_context"]} == {2, 5}
     assert body["optimized_projected_points"] > body["saved_projected_points"]
