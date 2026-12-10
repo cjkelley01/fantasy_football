@@ -53,7 +53,7 @@ The [GridironHQ design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual
 |---|---|---|
 | 0 | Documentation consolidation | Incorporate the detailed designs and visual references, map requirements to current evidence, and obtain product-lead review. |
 | 1 | Brand, shell and shared components | Merged in #251 after independent technical and visual review. The shared shell, navigation, typography and evidence styles are the baseline for page redesign. |
-| 2 | Home and My Team | [Proposed implementation scope](#package-2--home-and-my-team). Reuse the verified weekly journey and exact transaction and forecast links. Product approval precedes development. |
+| 2 | Home and My Team | [Proposed implementation scope](#package-2-home-and-my-team-plan). Reuse the verified weekly journey and exact transaction and forecast links. Product approval precedes development. |
 | 3 | Transactions | Reuse existing search, comparison and retained jobs. Preserve advanced tools and fail-closed admission. |
 | 4 | Playoff Race | Reuse the eligible shared run, probability displays and separate deterministic bracket. |
 | 5 | League Overview and Matchups | Use shared standings and matchup components. Live and settlement additions retain WR-009 and WR-010 gates. |
@@ -69,7 +69,9 @@ Preserve [WR-008](BACKLOG.md#simulation-performance-evaluation),
 [WR-025](BACKLOG.md#progressive-inference-coverage), [WR-019 and projection research](PROJECTION_ENGINE_PLAN.md),
 [WR-021](BACKLOG.md#release-acceptance), and live scoring and settlement gates.
 
-## Package 2 ? Home and My Team
+<a id="package-2-home-and-my-team-plan"></a>
+
+## Package 2 - Home and My Team
 
 This plan starts at upstream `9221865c719253a6deb47fd9af437759b143096f` (#251). The [Home and My Team specifications](gridironhq/PAGE_SPECIFICATIONS.md#home) govern scope and the [schematic](gridironhq/visual-reference.html) guides hierarchy. Review this plan before starting frontend changes.
 
@@ -91,6 +93,12 @@ This plan starts at upstream `9221865c719253a6deb47fd9af437759b143096f` (#251). 
 - Extract the existing weekly lineup request/validation and the change summary from `TeamOverview.tsx` only where the Home and My Team views share behavior. Use the current endpoint and permission gates. Adapt `frontend/src/App.tsx` only for wiring and contextual focus. Prefer existing routes in `frontend/src/workspaceRoutes.ts` and established manager state in `frontend/src/ManagerPerspective.tsx`.
 - Use `frontend/src/styles.css` for page layout and existing shell primitives. Preserve the approved typography and density, differentiated card hierarchy, direct actions, accessible evidence status, stable scroll and responsive reflow. Avoid parallel chart or roster systems. Update current behavior in [INTERFACE](INTERFACE.md) after implementation. Focus regression coverage in `frontend/src/App.test.tsx`, `frontend/src/TeamOverview.test.tsx` and existing forecast tests where contracts are affected.
 - Keep the active league/snapshot and archive season independent. Preserve the selected manager, valid viewing week, exact run routes and legacy links through Back/Forward and reload. Viewing week never overrides the analysis horizon or permissions. Existing deterministic reads remain bounded. Page visits and week changes submit no expensive simulation or source refresh. Keep unsupported and historical evidence separate from actionable current projections.
+
+### Interactive product checkpoints
+
+- **A: Home.** Preview the functional Home layout at the Package 2 revision in an isolated worktree and port. Share the URL, revision, evidence mode and both desktop screenshots. Stop for product feedback before implementing My Team.
+- **B: My Team.** After Home approval, preview the lineup workspace and supported tab states on the same isolated preview. Stop for product feedback before final integration.
+- **C: Integration.** After both approvals, complete the saved CGL walkthrough, responsive checks and regression suite. Open the implementation PR for independent review before merge.
 
 ### Acceptance and authentic evidence
 
