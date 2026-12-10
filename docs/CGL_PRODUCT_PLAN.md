@@ -1,6 +1,6 @@
 # CGL War Room: Master Product Plan
 
-> The [Master Plan](MASTER_PLAN.md) owns current strategy and sequencing. This November outline remains a migration reference for detailed capability scope, public replacement, and outstanding acceptance requirements while their transfer is verified. Its historical phases and proposed forecast comparisons do not change current local War Room forecast authority or authorize public replacement.
+> The [Master Plan](MASTER_PLAN.md) owns current strategy and sequencing. The manager experience specification below records the December product direction and links its phased roadmap. The November outline remains a migration reference for detailed scope, public replacement and outstanding acceptance requirements. Where the navigation or phasing differs, use the December specification and roadmap for manager experience planning.
 
 > Repository transcription of the November 20, 2026 product outline. The [backlog](BACKLOG.md#cgl-record-book-integration) owns work status and use of this outline. The owning domain references retain technical authority.
 
@@ -17,6 +17,81 @@ Base repository: tdkelley2001/fantasy_football (War Room)
 Source project to integrate: cjkelley01/CGL-Record-Book
 
 Initial operating model: Local, trusted CGL application with no user accounts
+
+## Manager experience specification
+
+The ordinary manager experience centers on choosing a lineup, improving a roster
+and understanding the postseason outlook. Keep the navy and gold visual
+identity. Use shared standings, bracket, matchup, player and evidence components.
+Each statistic has one owning source. Keep the selected manager's perspective
+while scouting other teams and make the active team, period, snapshot and result
+clear. Differentiate source check, snapshot time and result time. Pair each
+forecast or recommendation with eligibility, precision or uncertainty where
+applicable, and explain unsupported cases at the point of use. Keep analytical
+controls and technical provenance available through maintainer and advanced
+flows. These requirements preserve the existing data, scoring, deterministic
+identity, access and fail-closed transaction rules.
+
+### Weekly decisions
+
+- **Home** opens a personalized briefing with compact roster context, featured
+  matchup, legal lineup guidance, eligible transaction recommendations,
+  playoff and championship outlook, and relevant league activity. Link to
+  the evidence behind each decision and label earlier retained results.
+- **My Team** groups Lineup, Rest of Season and Performance. Lead with specific
+  supported starter changes, then show actual positional slots and starters,
+  bench and IR with relevant verified NFL context, projections and locks.
+  Combine duplicate tables into a single reading flow. A later hypothetical
+  comparison needs its own supported evidence and legality contract.
+- **Transactions** groups Overview, Waivers & Free Agents, Trade Finder, Trade
+  Analyzer and Saved Analyses. Overview explains roster needs and the evidence
+  behind prioritized options. Waivers & Free Agents shows legal add/drop
+  options with availability, claim conditions and paired impact. Trade Finder
+  leads to a simple construction flow in Trade Analyzer, with before/after
+  differences for the affected teams and comparable retained alternatives.
+  Saved Analyses retains manager, snapshot, action and run context. Background
+  work is visibly pending, complete or unavailable. Preserve multi-step
+  scenarios through advanced controls and show uncertainty and incomplete
+  coverage without implying ESPN execution or claim success.
+
+### League and postseason
+
+- **League Overview** provides full-width sortable standings, traditional and
+  advanced statistics, recent form, playoff/bye boundaries, a league scoreboard
+  and team scouting. Define the final column set and each metric before adding
+  derived fields. Scouting preserves the selected manager's perspective.
+- **Playoff Race** leads with eligible probabilistic forecasts and reuses
+  championship charts, qualification bars, confidence intervals and the
+  placement heatmap from Retained Forecast Evidence. Keep deterministic
+  projection distinct. Phase in seed distributions, visual brackets, likely
+  opponents, clinching scenarios, rooting guides, what-if views and forecast
+  trends as their contracts, history and verification become available.
+- **League Matchups** is a weekly scoreboard with a featured personal matchup,
+  projected or actual scoring, win probabilities where supported, matchup
+  detail, My Schedule and a personalized Rooting Guide when evidence permits.
+  Present pregame, active and completed games with distinct lifecycle
+  evidence. Advanced live analytics follow their separate research gates.
+- **Simulation Center** supports maintainers with advanced request controls,
+  history, diagnostics, precision, provenance and reproducibility. Routine
+  manager workflows use eligible retained results or bounded background jobs
+  and disclose fallback, cancellation or unavailability according to approved
+  delivery rules.
+
+### League history
+
+- **Season Archive** is a season yearbook with champion summary, historical
+  standings, actual postseason bracket, weekly results, My Season and
+  supported trends. Preserve season rules, evidence coverage and manager
+  identity. Reuse standings, bracket and matchup components.
+- **Records & Leaderboards** expands the existing CGL work into categorized
+  records, career profiles, head-to-head rivalries, comparisons and Record
+  Watch. Resolve stable manager identity across changing team names and
+  label historical and current-season coverage explicitly. Continue the
+  public Record Book until its existing migration and publication gates pass.
+
+The [manager experience roadmap](MANAGER_EXPERIENCE_ROADMAP.md) inventories the
+merged capabilities, proposes implementation packages and records their
+acceptance evidence. The review and approval process remains in force.
 
 ## 1. Purpose of this document
 

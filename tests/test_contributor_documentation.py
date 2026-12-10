@@ -28,7 +28,7 @@ def _validate_work_rows(rows: list[list[str]]) -> None:
     assert rows
     anchors = [re.search(r'id="([^"]+)"', row[0]).group(1) for row in rows]
     assert len(set(anchors)) == len(anchors)
-    expected_legacy = {f"WR-{number:03d}" for number in (*range(4, 22), 23, 24, 25, 27)}
+    expected_legacy = {f"WR-{number:03d}" for number in (*range(4, 22), 25, 27)}
     legacy = [row[6] for row in rows if row[6].startswith("WR-")]
     assert expected_legacy <= set(legacy) and len(legacy) == len(set(legacy))
     assert {
@@ -51,7 +51,7 @@ def _validate_work_rows(rows: list[list[str]]) -> None:
     integration = rows[anchors.index("cgl-record-book-integration")]
     assert integration[3] == "Backlog"
     assert (
-        "Implementation is not authorized beyond the separately agreed Phase 1 slices"
+        "Review the December package sequence before authorizing implementation"
         in integration[4]
     )
 

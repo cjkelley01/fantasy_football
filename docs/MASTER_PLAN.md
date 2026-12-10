@@ -6,6 +6,8 @@ War Room is the foundation for a single fantasy football manager application wit
 
 This plan owns strategy, product scope and delivery sequencing. [BACKLOG](BACKLOG.md) owns actionable work, status and approval gates. [AGENTS](../AGENTS.md#authority-and-precedence) and [CONTRIBUTING](../CONTRIBUTING.md) govern development. Existing analytical, source, interface, security, scientific and release contracts remain binding in their owning references. Roadmap placement grants no implementation or integration authorization.
 
+The December [manager experience specification](CGL_PRODUCT_PLAN.md#manager-experience-specification) and [phased roadmap](MANAGER_EXPERIENCE_ROADMAP.md) refine the product work within this delivery sequence. Start roadmap review with Transactions, followed by the weekly briefing and lineup, postseason forecast, league scoreboard and historical expansion. Keep delivery, research and release gates in their existing work packages.
+
 ### Minimum private beta and broader 2027 objectives
 
 The initial product acceptance milestone is one complete weekly manager journey:
@@ -64,7 +66,7 @@ Retire superseded planning material only after verifying every still-binding req
 
 ## Decisions still open
 
-- Approve the first integration candidate, the disposition of local fixes and PRs, and any separately scoped testing or credentialed evidence.
+- Review the manager experience roadmap and authorize its first implementation package. Preserve local experiments until their disposition is approved. Scope any additional testing or credentialed evidence separately.
 - Approve official forecast scoring-mode compatibility, eligibility, precision, freshness, exact reuse and durable publication rules.
 - Approve the historical benchmark’s cutoff, population and evidence scope before research execution. Scope prospective collection only for a demonstrated gap.
 - Decide host, operator, private access, authorization and analysis privacy before broader deployment.
