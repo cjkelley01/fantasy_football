@@ -928,3 +928,29 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .team-season-facts dd { margin: 0; font-size: 1.25rem; font-weight: 650; }
 .team-season-view table { width: 100%; }
 @media (max-width: 920px) { .team-lineup-grid { grid-template-columns: minmax(0,1fr); } }
+
+.home-standing-preview th[scope=row] { font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--text); }
+.home-standing-preview .home-standing-selected th[scope=row] { color: var(--primary); }
+.home-action-label { display: flex; align-items: center; gap: 6px; }
+.home-action-label svg { width: 14px; height: 14px; color: var(--primary); }
+.team-roster-section { padding-top: 10px; color: var(--text); font-weight: 680; font-size: 14px; }
+.team-position-badge, .team-injury-badge { display: inline-block; border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; font-size: 11px; }
+.team-position-badge { background: var(--panel-2); color: var(--primary); }
+.team-injury-badge[data-tone=out] { color: var(--negative); }
+.team-injury-badge[data-tone=watch] { color: var(--uncertainty); }
+.team-injury-list { padding-inline-start: 16px; }
+.team-injury-list li { margin-bottom: 4px; }
+.team-result-timeline { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
+.team-result-timeline li { border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; }
+.team-result-timeline [data-outcome=W] b { color: var(--positive); }
+.team-result-timeline [data-outcome=L] b { color: var(--negative); }
+.team-score-legend { display: flex; gap: 10px; }
+.team-score-legend :first-child { color: var(--primary); }
+.team-score-legend :last-child { color: var(--analytics); }
+.team-score-plot { display: grid; gap: 6px; margin: 8px 0 18px; }
+.team-score-plot-row { display: grid; grid-template-columns: 54px minmax(0,1fr) 112px; align-items: center; gap: 8px; }
+.team-score-track { height: 20px; position: relative; background: var(--bg); border-radius: 4px; }
+.team-score-track::before { content: ""; position: absolute; left: var(--score-zero); inset-block: 0; border-left: 1px solid var(--line); }
+.team-score-bar { position: absolute; height: 6px; border-radius: 3px; }
+.team-score-bar.score-for { top: 3px; background: var(--primary); }
+.team-score-bar.score-against { bottom: 3px; background: var(--analytics); }

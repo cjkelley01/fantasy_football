@@ -30,7 +30,7 @@ export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Save
     (estimates && (!estimates.playoff_qualification.precision_reached || !estimates.championship.precision_reached)));
   return <section className="home-summary" aria-label="Saved forecast">
     <h2>{heading}</h2>
-    {status && <p role="status">{status}</p>}
+    {status && (!compact || status!=="Saved forecast ready for this snapshot") && <p role="status">{status}</p>}
     {failed && <p>Saved forecasts could not be checked. <button type="button" className="workspace-action" onClick={retry}>Retry</button></p>}
     {loading ? <p role="status">Checking for a saved forecast…</p>
       : forecast ? <>
@@ -40,7 +40,7 @@ export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Save
           <ForecastMetric label="Championship" probability={estimates.championship.probability}/>
           <ForecastMetric label="Playoff qualification" probability={estimates.playoff_qualification.probability}/>
         </div>}
-        {compact ? <details><summary>Forecast evidence</summary><RunFacts forecast={forecast}/></details> :
+        {compact ? <details><summary>Forecast evidence</summary><p>{forecast.snapshot.snapshot_id===snapshot.snapshot_id?"Active snapshot forecast":"Earlier snapshot forecast"} / Monte Carlo</p><RunFacts forecast={forecast}/></details> :
           <RunFacts forecast={forecast}/>}
         {!compact && estimates && team && <p>{team.display_name} / Playoffs {formatProbability(estimates.playoff_qualification.probability)} / Championship {formatProbability(estimates.championship.probability)}</p>}
         <button id="home-saved-forecast" className="workspace-action" type="button" onClick={() => openRun(forecast.run.run_id)}>View saved forecast in Playoff Race</button>

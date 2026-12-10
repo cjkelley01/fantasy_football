@@ -29,9 +29,7 @@ test.each(["error", "mismatch"])("clears an earlier successful lineup before a f
       : resolve(lineup);
   });
   vi.spyOn(api, "weeklyLineup").mockResolvedValueOnce(lineup).mockReturnValueOnce(pending);
-  const user = userEvent.setup();
   const view = render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
-  await user.click(screen.getByRole("button", {name: "Compare weekly lineup"}));
   expect(await screen.findByText(/no points gain/)).toBeVisible();
   expect(screen.queryByRole("table", {name: /Legal projected lineup/})).not.toBeInTheDocument();
 
@@ -53,9 +51,7 @@ test("describes a slot reassignment without suggesting a new starter or sit", as
   const detail = {...snapshot, league_structure: {...snapshot.league_structure!,
     lineup_slot_capacities: [...snapshot.league_structure!.lineup_slot_capacities, [23, 1, "FLEX"] as const],
   }};
-  const user = userEvent.setup();
   render(<TeamOverview snapshot={detail} managerState={managerState}/>);
-  await user.click(screen.getByRole("button", {name: "Compare weekly lineup"}));
   expect(await screen.findByText("Sanitized Player moves from RB to FLEX.")).toBeVisible();
   expect(screen.getByText("The projected lineup uses the same starters.")).toBeVisible();
   expect(screen.queryByText(/Projected starts:|Projected sits:/)).not.toBeInTheDocument();
@@ -65,9 +61,7 @@ test("shows the verified improvement, one recommended lineup and the saved roste
   vi.spyOn(api,"weeklyLineup").mockResolvedValue({
     ...lineup,optimized_projected_points:13,projected_starters:[{player_id:102,lineup_slot_id:2,projected_points:13}],
   });
-  const user=userEvent.setup();
   render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
-  await user.click(screen.getByRole("button",{name:"Compare weekly lineup"}));
   expect(await screen.findByText("Projected gain: 3.00 points.")).toBeVisible();
   expect(screen.getByText("Projected sits: Sanitized Player.")).toBeVisible();
   expect(screen.getByRole("table",{name:/Legal projected lineup/})).toBeVisible();
@@ -85,4 +79,22 @@ test("keeps observed assignments and a vacant starter in their configured groups
   expect(screen.getByRole("row",{name:/TE Vacant in saved lineup/})).toBeVisible();
   expect(screen.getByRole("table",{name:"Bench"})).toHaveTextContent("Saved Bench");
   expect(screen.getByRole("table",{name:"IR"})).toHaveTextContent("Saved Reserve");
+});
+
+test("performance preserves ties, multiweek totals and partial coverage",async()=>{
+  vi.spyOn(api,"weeklyLineup").mockResolvedValue(lineup);
+  vi.spyOn(api,"leagueResults").mockResolvedValue([
+    {snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:5,scoring_weeks:[5,6],
+      results:[{matchup_id:15,home_team_id:1,away_team_id:3,home_score:140,away_score:140,winner:"TIE"}]},
+    {snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:7,scoring_weeks:[7],
+      results:[{matchup_id:17,home_team_id:2,away_team_id:1,home_score:130,away_score:140,winner:"AWAY"}]},
+  ]);
+  const user=userEvent.setup();
+  render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
+  await user.click(screen.getByRole("button",{name:"Performance"}));
+  await screen.findByText(/Partial coverage: 2 reconciled matchups/);
+  expect(screen.getByRole("row",{name:"5, 6 T 140.0 140.0"})).toBeVisible();
+  expect(screen.getByRole("row",{name:"7 W 140.0 130.0"})).toBeVisible();
+  expect(screen.getAllByText("W5/6, W7")).toHaveLength(2);
+  expect(screen.getByText("Last 2 reconciled matchups")).toBeVisible();
 });

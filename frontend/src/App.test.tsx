@@ -79,10 +79,8 @@ test.each([true, false])("My Team compares saved and legal projected starters wh
       saved_projected_points: 10, optimized_projected_points: 14,
     });
   });
-  const user = userEvent.setup();
   render(<App/>);
-  await user.click(await screen.findByRole("button", {name: "Compare weekly lineup"}));
-  const lineup = within(screen.getByRole("region", {name: "Weekly lineup decision"}));
+  const lineup = within(await screen.findByRole("region", {name: "Weekly lineup decision"}));
   expect(lineup.getByText(/Snapshot retrieved/)).toBeVisible();
   if (supported) {
     expect(await lineup.findByText("Projected starts: Player 202.")).toBeVisible();
@@ -712,7 +710,7 @@ test("opens the briefing with source freshness and explains a missing manager", 
   render(<App/>);
   const lead = within(await screen.findByRole("region",{name:"League season"}));
   expect(lead.getByRole("heading",{name:snapshot.league_name!,level:1})).toBeVisible();
-  expect(lead.getByText(/Snapshot retrieved/)).toBeVisible();
+  expect(lead.getByText(/ESPN connection unavailable|Last successful ESPN check/)).toBeVisible();
   expect(screen.getByText(/Select a manager to see/)).toBeVisible();
   expect(screen.queryByRole("button",{name:"Configure matching Monte Carlo"})).not.toBeInTheDocument();
 });
@@ -820,4 +818,27 @@ test("a successful publication replaces the remembered league and season on relo
   expect(localStorage.getItem("war-room-snapshot")).toBe(published.snapshot_id);
   expect(submissions).toEqual(["/api/v1/refreshes"]);
   localStorage.removeItem("gridironhq-league-season");
+});
+
+test("Home respects the viewing week and withholds incompatible lineup guidance",async()=>{
+  const detail={...snapshot,live_scoring:{current_scoring_period:8},matchup_periods:[
+    ...snapshot.matchup_periods,{matchup_period_id:7,scoring_weeks:[7],phase:"regular_season"},
+    {matchup_period_id:9,scoring_weeks:[9],phase:"regular_season"},
+  ]};
+  mockApi({detail,managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
+    {manager_id:"manager",display_name:"Manager",team_id:1,is_primary:true},
+  ]}});
+  const user=userEvent.setup();
+  render(<App/>);
+  const picker=await screen.findByRole("combobox",{name:"Viewing week"});
+  await user.selectOptions(picker,"7");
+  expect(await screen.findByRole("region",{name:"Past matchup"})).toBeVisible();
+  expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
+  const checks=vi.mocked(fetch).mock.calls.length;
+  await user.selectOptions(picker,"9");
+  expect(await screen.findByRole("region",{name:"Upcoming matchup"})).toBeVisible();
+  expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
+  expect(vi.mocked(fetch).mock.calls.slice(checks).some(([url,init])=>
+    String(url).includes("weekly-lineup") || init?.method==="POST")).toBe(false);
+  localStorage.removeItem(`gridironhq-week:${snapshot.league_id}:${snapshot.season}`);
 });

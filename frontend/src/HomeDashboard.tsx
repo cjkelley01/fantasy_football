@@ -1,3 +1,4 @@
+import { Archive, SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { WeeklyLineup } from "./TeamOverview";
 import { api } from "./lib/api";
@@ -12,7 +13,7 @@ const standing = (rank:number|null) => rank===null?"Unavailable":`#${rank}`;
 const record = (team:TeamSummary) => `${team.wins}-${team.losses}-${team.ties}`;
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openPlayoffRace, openSavedForecast, lastSuccessfulCheck}: {
+export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openSavedForecast, lastSuccessfulCheck, viewingPeriod}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   runs: readonly BackgroundRunRecord[];
@@ -24,12 +25,19 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   openTeam: () => void;
   openMatchups: () => void;
   openLeague: () => void;
-  openPlayoffRace: () => void;
   openSavedForecast: (runId: string) => void;
   lastSuccessfulCheck?: string;
+  viewingPeriod?: number;
 }) {
   const state = managerState;
-  const period = currentMatchupPeriod(snapshot);
+  const currentPeriod = currentMatchupPeriod(snapshot);
+  const period = viewingPeriod===undefined ? currentPeriod :
+    snapshot.matchup_periods.find(row=>row.matchup_period_id===viewingPeriod);
+  const scoringWeek = snapshot.live_scoring?.current_scoring_period;
+  const selectedWeek = period?.scoring_weeks[0];
+  const context = period?.matchup_period_id===currentPeriod?.matchup_period_id && currentPeriod ? "Current" :
+    selectedWeek!==undefined && scoringWeek!==undefined ? (selectedWeek<scoringWeek ? "Past" : "Upcoming") : "Selected";
+  const currentView=viewingPeriod===undefined || context==="Current";
   const team = state.team;
   const matchups = period && team ? snapshot.matchups.filter(item =>
     item.matchup_period_id === period.matchup_period_id &&
@@ -52,14 +60,12 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
     run.status==="completed" && run.result_available && run.action_search_context?.includes_acquisitions &&
     run.action_search_context.requesting_team_id===team?.team_id)
     .sort((a,b)=>(b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc)).slice(0,1);
-  const scoringWeek = snapshot.live_scoring?.current_scoring_period;
-  const projectedMatchups = period?.scoring_weeks.length===1 && projected?.status==="complete" &&
+  const projectedMatchups = currentView && period?.scoring_weeks.length===1 && projected?.status==="complete" &&
     projected.missing_projection_count===0 && projected.snapshot_id===snapshotId &&
     projected.canonical_sha256===snapshot.canonical_sha256 &&
     snapshot.live_scoring?.supported_simulation_week===scoringWeek &&
     snapshot.live_scoring?.next_fully_unplayed_period===scoringWeek
     ? projected.weeks.find(week=>week.scoring_week===scoringWeek)?.matchups : undefined;
-  const freshness = new Date(snapshot.retrieval_finished_at_utc);
   const checked = lastSuccessfulCheck ? new Date(lastSuccessfulCheck) : null;
 
   const lookup=useSharedForecast(snapshot);
@@ -81,7 +87,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   return <div className="surface workspace-page home-workspace">
     <section className="home-identity" aria-label="League season">
       <div>
-        <p className="home-kicker">{snapshot.season} season{scoringWeek!=null && ` / Week ${scoringWeek}`}</p>
+        <p className="home-kicker">{snapshot.season} season{period ? ` / ${currentView?"Week":"Viewing week"} ${period.scoring_weeks.join("/")}` : ""}</p>
         <h1>{team?.display_name ?? snapshot.league_name ?? "Current league"}</h1>
         {team && <div className="home-identity-context">
           {state.perspective && <span>{state.perspective.display_name}</span>}
@@ -89,9 +95,6 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         </div>}
       </div>
       <div className="home-identity-source">
-        {Number.isFinite(freshness.getTime()) && <p className="home-freshness">
-          Snapshot retrieved <time dateTime={freshness.toISOString()}>{snapshotTime.format(freshness)}</time>
-        </p>}
         {!profileUnavailable && <p className="home-freshness">Last successful ESPN check: {checked && Number.isFinite(checked.getTime())
           ? <time dateTime={checked.toISOString()}>{snapshotTime.format(checked)}</time>
           : "No verified check since service startup"}</p>}
@@ -112,7 +115,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
       </dl>
       <div className="home-decision-grid">
       <section className="home-summary home-featured-matchup" aria-labelledby="home-featured-title">
-        <h2 id="home-featured-title">Current matchup</h2>
+        <h2 id="home-featured-title">{context} matchup</h2>
         {period && matchups.length ? <>
           <p>Snapshot pairings / Scoring {period.scoring_weeks.length === 1 ? "week" : "weeks"} {period.scoring_weeks.join(", ")}</p>
           <ul className="home-pairings">{matchups.map(item => {
@@ -138,22 +141,22 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
               <p className="home-freshness">{score?"Reconciled score":estimate?"Pregame projection":"Verified matchup score or projection unavailable"}</p>
             </li>;
           })}</ul>
-        </> : <p>No confirmed pairing for this team in the current scoring period.</p>}
+        </> : <p>No confirmed pairing for this team in the viewing period.</p>}
         <button id="home-current-matchup" className="workspace-action" type="button" onClick={openMatchups}>View my matchups</button>
       </section>
       <section className="card home-action-center" aria-labelledby="home-actions-title">
         <h2 id="home-actions-title">Manager action center</h2>
         <WeeklyLineup key={`${snapshotId}:${snapshot.canonical_sha256}:${team.team_id}`}
-          compact snapshot={snapshot} teamId={team.team_id} openTeam={openTeam}/>
+          compact snapshot={snapshot} teamId={team.team_id} openTeam={openTeam} enabled={currentView}/>
         <section aria-labelledby="home-transactions-title">
-          <h3 id="home-transactions-title">Saved transaction evidence</h3>
+          <h3 id="home-transactions-title" className="home-action-label">{analyses.length ? <Archive aria-hidden="true"/> : <SearchX aria-hidden="true"/>} Saved transaction evidence</h3>
           {runListStatus!=="loaded" ? <p>{runListStatus==="loading"?"Checking saved analyses...":"Saved analyses are unavailable."}</p> :
-            analyses.length ? <><p>Saved acquisition analysis is available. Review coverage and uncertainty before acting.</p>
+            analyses.length ? <><p>Review the saved analysis and its uncertainty.</p>
               <ul>{analyses.map(run=><li key={run.run_id}>
                 <button type="button" className="workspace-action" onClick={()=>openTransaction(run.run_id)}>
                   Open acquisition analysis {run.run_id.slice(0,8)}
                 </button>
-              </li>)}</ul></> : <p>No saved acquisition analysis matches this team and snapshot.</p>}
+              </li>)}</ul></> : <p>No saved acquisition analysis for this team and snapshot.</p>}
           <button type="button" className="workspace-action" onClick={openSavedAnalyses}>Browse saved analyses</button>
         </section>
       </section>
@@ -174,9 +177,6 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         <button id="home-league-overview" className="workspace-action" type="button" onClick={openLeague}>View league overview</button>
       </section>
     </div>
-    <section className="home-detail-links" aria-label="League details">
-      <button id="home-playoff-race" className="workspace-action" type="button" onClick={openPlayoffRace}>View playoff race</button>
-    </section>
   </div>;
 }
 
