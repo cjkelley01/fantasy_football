@@ -12,12 +12,23 @@ export function SavedForecast({ snapshot, team, openRun }: {
   team?: SnapshotSummary["teams"][number];
   openRun: (id: string) => void;
 }) {
-  const {forecast,status,loading,failed,retry} = useSharedForecast(snapshot);
+  const lookup = useSharedForecast(snapshot);
+  return <SavedForecastSummary snapshot={snapshot} team={team} openRun={openRun} lookup={lookup}/>;
+}
+
+export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Saved forecast"}:{
+  snapshot:SnapshotSummary;
+  team?:SnapshotSummary["teams"][number];
+  openRun:(id:string)=>void;
+  lookup:ReturnType<typeof useSharedForecast>;
+  heading?:string;
+}) {
+  const {forecast,status,loading,failed,retry}=lookup;
   const estimates = forecast?.result.teams.find(item => item.team_id === team?.team_id);
   const preliminary = forecast && (!forecast.result.league_wide_precision_reached ||
     (estimates && (!estimates.playoff_qualification.precision_reached || !estimates.championship.precision_reached)));
   return <section className="home-summary" aria-label="Saved forecast">
-    <h2>Saved forecast</h2>
+    <h2>{heading}</h2>
     {status && <p role="status">{status}</p>}
     {failed && <p>Saved forecasts could not be checked. <button type="button" className="workspace-action" onClick={retry}>Retry</button></p>}
     {loading ? <p role="status">Checking for a saved forecast…</p>

@@ -205,10 +205,10 @@ test("remembers a manager perspective without changing the active snapshot", asy
   expect(within(screen.getByRole("banner",{name:"GridironHQ"})).getByRole("combobox",{ name: "Manager perspective" })).toBe(selector);
   expect(selector).toHaveValue(JSON.stringify(["manager-b", 2]));
   await user.selectOptions(selector, value);
-  const personal = screen.getByText("Your team / North Harbor", {selector:"summary"});
-  expect(personal.closest("details")).toHaveAttribute("open");
+  expect(screen.getByRole("region",{name:"Manager action center"})).toBeVisible();
   expect(screen.getByRole("heading", { name: "North Harbor" })).toBeInTheDocument();
-  expect(screen.getByText("Home vs. Red Zone Club")).toBeInTheDocument();
+  expect(within(screen.getByRole("region",{name:"Headline metrics"})).getByText("Title odds")).toBeVisible();
+  expect(within(screen.getByRole("region",{name:"Current matchup"})).getByText("Red Zone Club")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "View team roster" }));
   expect(await screen.findByText("Sanitized Player")).toBeInTheDocument();
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
@@ -731,10 +731,10 @@ test.each(["/home", "/league/overview", "/league/playoff-race"])(
     const selector = await within(header).findByRole("combobox",{name:"Manager perspective"});
     expect(selector).toHaveValue("");
     await user.selectOptions(selector, JSON.stringify(["avery",1]));
-    if (path === "/home") expect(screen.getByText("Your team / North Harbor",{selector:"summary"})).toBeVisible();
+    if (path === "/home") expect(screen.getByRole("heading",{name:"North Harbor",level:1})).toBeVisible();
     await user.selectOptions(selector, JSON.stringify(["blair",2]));
     expect(selector).toHaveValue(JSON.stringify(["blair",2]));
-    expect(screen.queryByText("Your team / North Harbor",{selector:"summary"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading",{name:"North Harbor",level:1})).not.toBeInTheDocument();
   },
 );
 

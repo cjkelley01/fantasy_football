@@ -98,17 +98,19 @@ export function WeeklyLineup({snapshot, teamId, compact=false, openTeam}: {
 
   return <section className="card" aria-labelledby="weekly-lineup-heading">
     <h2 id="weekly-lineup-heading">Weekly lineup decision</h2>
-    {Number.isFinite(date.getTime()) && <p>Snapshot retrieved <time dateTime={date.toISOString()}>{snapshotTime.format(date)}</time></p>}
+    {!compact && Number.isFinite(date.getTime()) && <p>Snapshot retrieved <time dateTime={date.toISOString()}>{snapshotTime.format(date)}</time></p>}
     {!requested && <button type="button" className="workspace-action" onClick={() => setRequested(true)}>Compare weekly lineup</button>}
     {requested && !result && !error && <p role="status">Checking saved lineup and permissions…</p>}
     {error && <p role="status">Lineup guidance unavailable. {error}</p>}
     {result && <>
-      <p>Week {result.scoring_week} pregame projection from the saved snapshot. Check current locks in ESPN before acting.</p>
+      <p>{compact
+        ? `Week ${result.scoring_week} pregame. Check ESPN locks before acting.`
+        : `Week ${result.scoring_week} pregame projection from the saved snapshot. Check current locks in ESPN before acting.`}</p>
       {gain >= 0.005 && <p>Projected gain: {gain.toFixed(2)} points.</p>}
       {gain < 0.005 && <p>The projection shows no points gain from changing the saved lineup.</p>}
       {gain >= 0.005 && starts.length > 0 && <p>Projected starts: {starts.map(row => name(row.player_id)).join(", ")}.</p>}
       {gain >= 0.005 && sits.length > 0 && <p>Projected sits: {sits.map(row => name(row.player_id)).join(", ")}.</p>}
-      {starts.length === 0 && sits.length === 0 && <p>The projected lineup uses the same starters.</p>}
+      {(!compact || gain>=0.005) && starts.length === 0 && sits.length === 0 && <p>The projected lineup uses the same starters.</p>}
       {reassignments.length > 0 && <>
         <h3>Starter slot reassignments</h3>
         <ul>{reassignments.map(({row, from}) => <li key={row.player_id}>
@@ -118,7 +120,7 @@ export function WeeklyLineup({snapshot, teamId, compact=false, openTeam}: {
       {!compact && <p>Saved lineup {result.saved_projected_points.toFixed(2)} points ? Recommended {result.optimized_projected_points.toFixed(2)} points.</p>}
       {!compact && gain>=0.005 && table("Legal projected lineup", result.projected_starters, result.optimized_projected_points)}
     </>}
-    {openTeam && <button type="button" className="workspace-action" onClick={openTeam}>Inspect lineup in My Team</button>}
+    {openTeam && <button id={compact?"home-roster":undefined} type="button" className="workspace-action" onClick={openTeam}>View team roster</button>}
   </section>;
 }
 
