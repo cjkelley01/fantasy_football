@@ -206,7 +206,8 @@ export function App() {
   const [projectionRequest,setProjectionRequest]=useState<{route:WorkspaceRoute;snapshotId:string}>();
   const viewUsesProjection=destination==="home" || destination==="team";
   const projectionOpened=projectionRequest?.route===route && projectionRequest.snapshotId===selected?.snapshot_id;
-  const projection=useProjectedSeason(viewUsesProjection || projectionOpened ? selected : undefined);
+  const projection=useProjectedSeason(viewUsesProjection || destination==="playoffs" ? selected : undefined,
+    false,viewUsesProjection || projectionOpened);
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";

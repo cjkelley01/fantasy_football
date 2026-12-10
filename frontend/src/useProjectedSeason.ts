@@ -9,7 +9,7 @@ type ProjectionState =
 
 const idle: ProjectionState = {status: "not_requested"};
 
-export function useProjectedSeason(snapshot: SnapshotSummary | undefined, observedLineup = false) {
+export function useProjectedSeason(snapshot: SnapshotSummary | undefined, observedLineup = false, requestEnabled = true) {
   const key = snapshot ? JSON.stringify([
     snapshot.snapshot_id, snapshot.canonical_sha256, snapshot.league_id, snapshot.season, projectedBaselinePolicy, observedLineup,
   ]) : null;
@@ -21,7 +21,7 @@ export function useProjectedSeason(snapshot: SnapshotSummary | undefined, observ
 
   useEffect(() => {
     const input = selected.current;
-    if (!key || !input || completed.current.has(key)) return;
+    if (!requestEnabled || !key || !input || completed.current.has(key)) return;
     const controller = new AbortController();
     setProgress({key, attempt, state: {status: "preparing"}});
     const timeout = window.setTimeout(() => {
@@ -53,7 +53,7 @@ export function useProjectedSeason(snapshot: SnapshotSummary | undefined, observ
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [key, attempt, observedLineup]);
+  }, [key, attempt, observedLineup, requestEnabled]);
 
   const saved = key ? completed.current.get(key) : undefined;
   const state: ProjectionState = saved ? {status: "available", result: saved}

@@ -1,3 +1,4 @@
+import {SavedChampionshipBracket} from "./SavedChampionshipBracket";
 import {useEffect,useState,type ReactNode} from "react";
 import {PlacementHeatmap,PlayoffBands,PrecisionNotice,ProbabilityPlot,RunDisclosure} from "./LeagueOverview";
 import {ProjectedBracket} from "./ProjectedBracket";
@@ -14,44 +15,83 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
   snapshot:SnapshotSummary;teamId?:number;projection:ProjectedSeasonState;prepareProjection:()=>void;
   openEvidence:(runId:string)=>void;openSimulation:()=>void;advanced:ReactNode;
 }) {
-  const {forecast,status,loading,failed,retry}=useSharedForecast(snapshot);
+  const {forecast,status,loading,failed,incompatible,retry}=useSharedForecast(snapshot);
   const [advancedOpen,setAdvancedOpen]=useState(false);
   const [projectionOpen,setProjectionOpen]=useState(false);
   const projected=projection.state.status==="available" && projection.state.result.status==="complete"?projection.state.result:null;
 
+  const manager=snapshot.teams.find(team=>team.team_id===teamId);
   return <div className="postseason-workspace">
-    <section className="card" aria-label="Shared postseason forecast">
-      <h2>Shared Monte Carlo forecast</h2>
-      <p>Active snapshot retrieved {dateTime.format(new Date(snapshot.retrieval_finished_at_utc))}</p>
-      {status && <p role="status">{status}</p>}
-      {loading && <p role="status">Checking for a saved forecast…</p>}
-      {failed && <p role="status">Saved forecasts could not be checked. <button type="button" onClick={retry}>Retry forecast lookup</button></p>}
+    <nav className="transaction-views" aria-label="Playoff Race sections">
+      <a href="#postseason-overview">Overview</a>
+      <a href="#postseason-paths">Season Paths</a>
+      <a href="#postseason-bracket">Playoff bracket</a>
+      <a href="#postseason-scenarios">Scenarios</a>
+      <a href="#postseason-history">Forecast History</a>
+    </nav>
+    <section id="postseason-overview" aria-label="Shared postseason forecast" className="race-overview">
+      <header className="race-overview-heading">
+        <div><h2>{manager?.display_name ?? snapshot.league_name ?? "League outlook"}</h2>
+          <p>{snapshot.season} season{manager ? ` / ${manager.wins}-${manager.losses}-${manager.ties} observed record` : ""}</p></div>
+        <p>Active snapshot retrieved {dateTime.format(new Date(snapshot.retrieval_finished_at_utc))}</p>
+      </header>
+      {status && !forecast && <p role="status">{status}</p>}
+      {loading && <p role="status">Checking for a saved forecast...</p>}
+      {failed && <p role="status">{incompatible?"Saved forecasts could not be checked. The returned forecast is incompatible with this view.":"Saved forecasts could not be checked."} <button type="button" onClick={retry}>Retry forecast lookup</button></p>}
       {!loading && !failed && !forecast && <p>No compatible saved forecast is available.</p>}
-      {forecast && <ForecastViews key={`${forecast.run.run_id}:${teamId}`} active={snapshot}
-        forecast={forecast} teamId={teamId} openEvidence={openEvidence}/>}
+      {forecast ? <ForecastViews key={JSON.stringify([forecast.run.run_id,teamId])} active={snapshot}
+        forecast={forecast} teamId={teamId} openEvidence={openEvidence}/> : <HeadlineMetrics/>}
     </section>
-    <details onToggle={event=>{
-      setProjectionOpen(event.currentTarget.open);
-      if (event.currentTarget.open) prepareProjection();
-    }}><summary>Projected season details</summary>
-      {projectionOpen && <>
-        <section className="analytics-panel" aria-label="Deterministic postseason bracket">
-          <h2>Deterministic postseason bracket</h2>
-          <p>One projected outcome from the active snapshot. Matchups and seeds shown here do not carry probabilities.</p>
-          <Bracket snapshot={snapshot} projected={projected} teamId={teamId}/>
-        </section>
-        <ProjectedBaseline snapshot={snapshot} projection={projection}/>
-        <ObservedLineupProjection snapshot={snapshot}/>
-      </>}
-    </details>
-    <details onToggle={event=>{
-      setAdvancedOpen(event.currentTarget.open);
-      if (event.currentTarget.open) prepareProjection();
-    }}><summary>Advanced forecast tools</summary>
+    <section id="postseason-bracket" className="card race-bracket" aria-labelledby="race-bracket-heading">
+      <h2 id="race-bracket-heading">Playoff bracket</h2>
+      <SavedChampionshipBracket key={JSON.stringify([snapshot.snapshot_id,teamId])} snapshot={snapshot} teamId={teamId}/>
+      <details onToggle={event=>setProjectionOpen(event.currentTarget.open)}>
+        <summary>Projected season details</summary>
+        {projectionOpen && <>
+          <section className="analytics-panel" aria-label="Deterministic postseason bracket">
+            <h3>Deterministic postseason bracket</h3>
+            <p>A single projected season. The matchups and seeds shown here carry no probabilities.</p>
+            <Bracket key={teamId} snapshot={snapshot} projected={projected} teamId={teamId}/>
+            {projection.state.status==="not_requested" && <button type="button" className="workspace-action"
+              onClick={prepareProjection}>Prepare deterministic projection</button>}
+          </section>
+          {projection.state.status!=="not_requested" && <ProjectedBaseline snapshot={snapshot} projection={projection}/>}
+          <ObservedLineupProjection snapshot={snapshot}/>
+        </>}
+      </details>
+    </section>
+    <div className="race-evidence-navigation">
+      <section id="postseason-paths" className="card" aria-labelledby="race-paths-heading">
+        <h2 id="race-paths-heading">Season Paths</h2>
+        <p>Week-by-week probability paths require retained joint outcomes. The shared forecast provides final placements.</p>
+        {forecast && <a href="#postseason-placement">View final placement distribution</a>}
+      </section>
+      <section id="postseason-scenarios" className="card" aria-labelledby="race-scenarios-heading">
+        <h2 id="race-scenarios-heading">Scenarios</h2>
+        <p>Conditional probabilities and potential opponents require linked postseason outcomes and valid sample coverage.</p>
+        <a href="#postseason-bracket">Inspect saved and projected bracket evidence</a>
+      </section>
+      <section id="postseason-history" className="card" aria-labelledby="race-history-heading">
+        <h2 id="race-history-heading">Forecast History</h2>
+        <p>Comparable forecasts over time and replay require compatible saved checkpoints.</p>
+        {forecast && <><p>Available forecast source {dateTime.format(new Date(forecast.snapshot.retrieval_finished_at_utc))}</p>
+          <button type="button" className="workspace-action" onClick={()=>openEvidence(forecast.run.run_id)}>Open this retained run</button></>}
+      </section>
+    </div>
+    <details onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary>Advanced forecast tools</summary>
       <button className="workspace-action" type="button" onClick={openSimulation}>Open Simulation Center</button>
       {advancedOpen && advanced}
     </details>
   </div>;
+}
+
+function HeadlineMetrics({qualification,title}:{qualification?:ProbabilityValue;title?:ProbabilityValue}) {
+  return <section aria-label="Your postseason outlook"><dl className="home-headline-metrics race-headline">
+    <OutlookMetric label="Playoff qualification" estimate={qualification}/>
+    <div><dt>First-round bye</dt><dd>Unavailable</dd><dd className="race-note">No saved probability</dd></div>
+    <div><dt>No. 1 seed</dt><dd>Unavailable</dd><dd className="race-note">No saved probability</dd></div>
+    <OutlookMetric label="Championship" estimate={title}/>
+  </dl></section>;
 }
 
 function ForecastViews({active,forecast,teamId,openEvidence}:{
@@ -80,36 +120,35 @@ function ForecastViews({active,forecast,teamId,openEvidence}:{
   const summary={api_schema_version:"1.0" as const,run,result};
   const precision=result.league_wide_precision_reached?"Met":"Unmet";
 
+  const preliminary=precision==="Unmet" || Boolean(estimates && [estimates.playoff_qualification,estimates.championship].some(metric=>!metric.precision_reached));
   return <>
-    <p>{earlier?"Earlier snapshot forecast. The active roster and standings may differ.":"Active snapshot forecast"}</p>
-    <p>Forecast snapshot {dateTime.format(new Date(snapshot.retrieval_finished_at_utc))} · Run completed {dateTime.format(new Date(run.finished_at_utc ?? run.created_at_utc))}</p>
-    <p>{result.completed_paths.toLocaleString()} completed paths · Precision target {precision}</p>
-    {teams ? <>{manager ? <section aria-label="Your postseason outlook">
-      <h3>{manager.display_name}</h3>
-      <dl className="postseason-outlook">
-        <OutlookMetric label="Playoff qualification" estimate={estimates?.playoff_qualification}/>
-        <OutlookMetric label="Championship" estimate={estimates?.championship}/>
-        <div><dt>Observed seed at forecast snapshot</dt><dd>{manager.playoff_seed ?? "Unavailable"}</dd></div>
-        <div><dt>Bye and seed probabilities</dt><dd>Unavailable in the shared forecast</dd></div>
-      </dl>
-    </section> : <p>Select a manager whose team is in the forecast to see their outlook.</p>}
-    <PrecisionNotice summary={summary}/>
-    <div className="postseason-charts">
-      <section className="analytics-panel" aria-label="Title race">
-        <h3>Championship probability</h3>
-        <ProbabilityPlot {...charts} compact/>
-      </section>
-      <section className="analytics-panel" aria-label="Qualification race">
-        <h3>Playoff qualification probability</h3>
-        <PlayoffBands {...charts}/>
-      </section>
+    <div className="race-run-status">
+      <strong className={preliminary?"race-preliminary":undefined}>{preliminary?"Preliminary forecast":"Saved forecast"}</strong>
+      <span>{earlier?"Earlier snapshot forecast. The active roster and standings may differ.":"Active snapshot forecast"}</span>
+      <span>{result.completed_paths.toLocaleString()} completed paths / Precision target {precision}</span>
+      {(result.incomplete_paths>0 || result.incomplete_capabilities.length>0) && <span className="race-preliminary">Incomplete forecast coverage</span>}
     </div>
-    <section className="analytics-panel" aria-label="Final placement distribution">
-      <h3>Final placement distribution</h3>
-      <PlacementHeatmap {...charts} compact/>
-    </section>
-    </> : <p role="status">{source===null?"Teams from the forecast source are unavailable.":"Loading teams from the forecast source?"}</p>}
+    <HeadlineMetrics qualification={estimates?.playoff_qualification} title={estimates?.championship}/>
+    {teams ? <>
+      {!manager && <p>Select a manager whose team is in the forecast to see their outlook.</p>}
+      <div className="postseason-charts">
+        <section className="card" aria-label="Title race">
+          <h3>Championship probability</h3>
+          <ProbabilityPlot {...charts} compact/>
+        </section>
+        <section className="card" aria-label="Qualification race">
+          <h3>Playoff qualification probability</h3>
+          <PlayoffBands {...charts}/>
+        </section>
+      </div>
+      <section id="postseason-placement" className="card" aria-label="Final placement distribution">
+        <h3>Final placement distribution</h3>
+        <PlacementHeatmap {...charts} compact/>
+      </section>
+    </> : <p role="status">{source===null?"Teams from the forecast source are unavailable.":"Loading teams from the forecast source..."}</p>}
     <details><summary>Source and exact retained run</summary>
+      <PrecisionNotice summary={summary}/>
+      <p>Forecast snapshot {dateTime.format(new Date(snapshot.retrieval_finished_at_utc))} / Run completed {dateTime.format(new Date(run.finished_at_utc ?? run.created_at_utc))}</p>
       <p>Snapshot {snapshot.snapshot_id} · Run {run.run_id}</p>
       <button type="button" className="workspace-action" onClick={()=>openEvidence(run.run_id)}>Open exact forecast evidence</button>
     </details>
@@ -120,8 +159,8 @@ function ForecastViews({active,forecast,teamId,openEvidence}:{
 function OutlookMetric({label,estimate}:{label:string;estimate?:ProbabilityValue}) {
   const interval=estimate?.interval;
   return <div><dt>{label}</dt><dd>{formatProbability(estimate?.probability ?? null)}</dd>
-    <dd>{interval?`${formatProbability(interval.lower_probability)} to ${formatProbability(interval.upper_probability)} sampling interval`:"Interval unavailable"}</dd>
-    {estimate && !estimate.precision_reached && <dd>Precision target unmet</dd>}
+    <dd className="race-note">{interval?`${formatProbability(interval.lower_probability)} to ${formatProbability(interval.upper_probability)} sampling interval`:"Interval unavailable"}</dd>
+    {estimate && !estimate.precision_reached && <dd className="race-note race-preliminary">Precision target unmet</dd>}
   </div>;
 }
 

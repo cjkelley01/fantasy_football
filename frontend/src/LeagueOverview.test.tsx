@@ -713,11 +713,17 @@ test("the ordinary postseason page leads with the manager and uses only shared r
   const {container}=render(<PostseasonWorkspace snapshot={snapshot} teamId={2}
     projection={{state:{status:"not_requested"},retry:vi.fn()}} prepareProjection={prepare}
     openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={<p>Advanced run configuration</p>}/>);
-  const outlook=within(await screen.findByRole("region",{name:"Your postseason outlook"}));
-  expect(outlook.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
+  await screen.findByText("Preliminary forecast",{exact:true});
+  const outlook=within(screen.getByRole("region",{name:"Your postseason outlook"}));
+  expect(screen.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
   expect(outlook.getByText("76%")).toBeVisible();
   expect(outlook.getByText("29%")).toBeVisible();
   expect(outlook.getByText(/73% to 79% sampling interval/)).toBeVisible();
+  expect(outlook.getByText("First-round bye")).toBeVisible();
+  expect(outlook.getByText("No. 1 seed")).toBeVisible();
+  expect(outlook.getAllByText("No saved probability")).toHaveLength(2);
+  expect(screen.getByText("Preliminary forecast",{exact:true})).toBeVisible();
+  await user.click(screen.getByText("Source and exact retained run"));
   expect(screen.getByText(/league-wide precision target was not reached/)).toBeVisible();
   expect(screen.getByRole("region",{name:"Placement probabilities by team"})).toHaveAttribute("tabindex","0");
   await user.click(screen.getByText("Accessible exact placement table"));
@@ -728,7 +734,8 @@ test("the ordinary postseason page leads with the manager and uses only shared r
 });
 
 test.each(["earlier","wrong digest","wrong run"] as const)("shared fallback is labeled and incompatible evidence is withheld: %s",async kind=>{
-  const prior={...snapshot,snapshot_id:"prior",canonical_sha256:"9".repeat(64)};
+  const prior={...snapshot,snapshot_id:"prior",canonical_sha256:"9".repeat(64),teams:
+    snapshot.teams.map(team=>team.team_id===1?{...team,display_name:"Earlier Harbor"}:team)};
   const source=kind==="earlier"?prior:snapshot;
   const record={...run("candidate","2026-10-23T00:00:00Z"),snapshot_id:source.snapshot_id,
     expires_at_utc:"2099-01-01T00:00:00Z",run_type:kind==="wrong run"?"manual_scenario" as const:"baseline" as const};
@@ -744,9 +751,80 @@ test.each(["earlier","wrong digest","wrong run"] as const)("shared fallback is l
   if(kind==="earlier") {
     expect(await screen.findByText(/Earlier snapshot forecast/)).toBeVisible();
     expect(await screen.findByRole("heading",{name:"North Harbor"})).toBeVisible();
+    expect(await screen.findByRole("button",{name:/Earlier Harbor: championship/})).toBeVisible();
   }
   else {
     expect(await screen.findByText(/Saved forecasts could not be checked/)).toBeVisible();
     expect(screen.queryByRole("region",{name:"Title race"})).not.toBeInTheDocument();
   }
+});
+
+
+test("saved bracket supports period and keyboard team focus without requesting a projection",async()=>{
+  const detail={...snapshot,matchup_periods:[
+    {matchup_period_id:15,scoring_weeks:[15],phase:"postseason"},
+    {matchup_period_id:16,scoring_weeks:[16,17],phase:"postseason"},
+  ],matchups:[
+    {matchup_id:15,matchup_period_id:15,home_team_id:1,away_team_id:null,entry_status:"bye",bracket_type:"championship"},
+    {matchup_id:16,matchup_period_id:16,home_team_id:1,away_team_id:2,entry_status:"scheduled",bracket_type:"championship"},
+  ]};
+  vi.spyOn(api,"sharedForecast").mockResolvedValue(null);
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  const prepare=vi.fn();
+  const user=userEvent.setup();
+  render(<PostseasonWorkspace snapshot={detail} teamId={1} projection={{state:{status:"not_requested"},retry:vi.fn()}}
+    prepareProjection={prepare} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
+  const pairings=within(screen.getByRole("region",{name:"Saved championship pairings"}));
+  expect(pairings.getByText("Saved bye")).toBeVisible();
+  expect(pairings.getByText(/Bracket routing unavailable/)).toBeVisible();
+  expect(pairings.getByText("Week 16/17",{selector:"p"})).toBeVisible();
+  await user.selectOptions(pairings.getByLabelText("Bracket period"),"16");
+  pairings.getByRole("button",{name:"Focus team: Sunday Union"}).focus();
+  await user.keyboard("{Enter}");
+  expect(pairings.getByRole("button",{name:"Focus team: Sunday Union"})).toHaveAttribute("aria-pressed","true");
+  expect(pairings.getByText("Focused team: Sunday Union")).toBeVisible();
+  expect(pairings.getByText(/Team focus leaves the bracket unchanged/)).toBeVisible();
+  await user.click(screen.getByText("Projected season details",{selector:"summary"}));
+  expect(screen.getByText("Projected postseason matchups are unavailable.")).toBeVisible();
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+test.each([3,4])("a %i-qualifier bracket labels semifinals only when two contests route to the final",async qualifierCount=>{
+  vi.spyOn(api,"sharedForecast").mockResolvedValue(null);
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  const prepare=vi.fn();
+  const detail={...snapshot,league_structure:{...snapshot.league_structure!,championship_qualifier_count:qualifierCount},championship_structure:{routing:"fixed" as const,rounds:[
+    {round_number:1,matchup_period_id:15,scoring_weeks:[15],nodes:[
+      {node_id:"first",position:0,sources:[{seed:1,matchup_id:null,outcome:null},
+        ...(qualifierCount===4?[{seed:4,matchup_id:null,outcome:null}]:[])]},
+      {node_id:"second",position:1,sources:[{seed:2,matchup_id:null,outcome:null},{seed:3,matchup_id:null,outcome:null}]},
+    ]},
+    {round_number:2,matchup_period_id:16,scoring_weeks:[16,17],nodes:[
+      {node_id:"final",position:0,sources:[{seed:null,matchup_id:"first",outcome:"winner"},{seed:null,matchup_id:"second",outcome:"winner"}]},
+    ]},
+  ]}};
+  render(<PostseasonWorkspace snapshot={detail} teamId={1} projection={{state:{status:"not_requested"},retry:vi.fn()}}
+    prepareProjection={prepare} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
+  const rounds=within(screen.getByRole("region",{name:"Saved championship rounds"}));
+  expect(rounds.getByRole("heading",{name:qualifierCount===4?"Semifinals":"Round 1"})).toBeVisible();
+  if(qualifierCount===3)expect(rounds.queryByRole("heading",{name:"Semifinals"})).not.toBeInTheDocument();
+  expect(rounds.getByRole("heading",{name:"Championship"})).toBeVisible();
+  if(qualifierCount===3)expect(rounds.getByText("Configured bye slot")).toBeVisible();
+  expect(rounds.getByText("Winner of Round 1, match 1")).toBeVisible();
+  expect(rounds.getAllByText("Entrants unresolved in routing slot").length).toBeGreaterThan(0);
+  expect(screen.getByRole("link",{name:"Forecast History"})).toHaveAttribute("href","#postseason-history");
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+
+test("a failed forecast lookup offers retry without producing estimates",async()=>{
+  vi.spyOn(api,"sharedForecast").mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(null);
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  const prepare=vi.fn(), user=userEvent.setup();
+  render(<PostseasonWorkspace snapshot={snapshot} teamId={1} projection={{state:{status:"not_requested"},retry:vi.fn()}}
+    prepareProjection={prepare} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
+  await user.click(await screen.findByRole("button",{name:"Retry forecast lookup"}));
+  expect(await screen.findByText("No compatible saved forecast is available.")).toBeVisible();
+  expect(screen.queryByRole("region",{name:"Title race"})).not.toBeInTheDocument();
+  expect(prepare).not.toHaveBeenCalled();
 });

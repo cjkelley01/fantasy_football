@@ -173,6 +173,11 @@ class LiveScoringSummary(ContractModel):
     trade_timing_limitation: str | None = None
 
 
+class SavedChampionshipStructure(ContractModel):
+    routing: Literal["fixed", "unavailable"]
+    rounds: tuple[ProjectedChampionshipRound, ...]
+
+
 class SnapshotSummary(ContractModel):
     api_schema_version: Literal["1.0"] = API_SCHEMA_VERSION
     snapshot_id: str
@@ -194,6 +199,7 @@ class SnapshotSummary(ContractModel):
     matchup_periods: tuple[MatchupPeriodSummary, ...] = ()
     matchups: tuple[MatchupSummary, ...] = ()
     league_structure: LeagueStructure | None = None
+    championship_structure: SavedChampionshipStructure | None = None
     capabilities: tuple[RuleCapability, ...] = ()
     live_scoring: LiveScoringSummary | None = None
 

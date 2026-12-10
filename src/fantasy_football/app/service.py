@@ -56,6 +56,8 @@ from fantasy_football.app.contracts import (
     WeeklyLineupResult,
     WeeklyLineupDecision,
     WeeklyPlayerContext,
+    SavedChampionshipStructure,
+    ProjectedChampionshipRound,
     WeeklyStarter,
 )
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
@@ -549,6 +551,7 @@ class ApplicationService:
             first_simulation_week=snapshot.first_simulation_week,
             final_simulation_week=snapshot.final_simulation_week,
             team_count=snapshot.rules.team_count,
+            championship_structure=_saved_championship_structure(snapshot),
             league_structure=LeagueStructure(
                 lineup_slot_capacities=tuple(
                     (item.slot_id, item.capacity, item.kind.value)
@@ -1424,3 +1427,45 @@ class _SyntheticBatch:
         self.master_seed = simulation.master_seed
         self.path_indices = simulation.path_indices
         self.requested_paths = simulation.path_count
+
+def _saved_championship_structure(snapshot: LeagueSnapshot) -> SavedChampionshipStructure | None:
+    """Expose the imported calendar and supported fixed routing without seeding teams."""
+    from fantasy_football.canonical.model import MatchupPhase
+    from fantasy_football.postseason import PostseasonError, generate_championship_graph
+
+    rules = snapshot.rules.championship
+    if not rules.enabled:
+        return None
+    periods = {
+        period.matchup_period_id: period.scoring_weeks
+        for period in snapshot.matchup_periods
+        if period.phase is MatchupPhase.POSTSEASON
+    }
+    rounds = sorted(rules.rounds, key=lambda row: row.round_number)
+    graph = None
+    if (
+        rules.reseed is False
+        and rules.qualifier_count >= 2
+        and [row.round_number for row in rounds] == list(range(1, len(rounds) + 1))
+        and len({row.matchup_period_id for row in rounds}) == len(rounds)
+        and all(periods.get(row.matchup_period_id) for row in rounds)
+    ):
+        try:
+            graph = generate_championship_graph(
+                tuple(range(1, rules.qualifier_count + 1)), len(rounds),
+            )
+        except PostseasonError:
+            # A valid imported league can have a bracket shape the fixed graph does not support.
+            pass
+    return SavedChampionshipStructure(
+        routing="fixed" if graph is not None else "unavailable",
+        rounds=tuple(
+            ProjectedChampionshipRound(
+                round_number=row.round_number, matchup_period_id=row.matchup_period_id,
+                scoring_weeks=periods.get(row.matchup_period_id, ()),
+                nodes=tuple(node for node in graph.nodes if node.round_number == row.round_number)
+                if graph is not None else (),
+            )
+            for row in rounds
+        ),
+    )

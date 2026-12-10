@@ -157,6 +157,10 @@ export interface SnapshotSummary {
   readonly matchup_periods: readonly MatchupPeriodSummary[];
   readonly matchups: readonly MatchupSummary[];
   readonly league_structure: LeagueStructure | null;
+  readonly championship_structure?: {
+    readonly routing: "fixed" | "unavailable";
+    readonly rounds: readonly ProjectedChampionshipRound[];
+  } | null;
   readonly capabilities: readonly {
     readonly capability: string;
     readonly status: string;

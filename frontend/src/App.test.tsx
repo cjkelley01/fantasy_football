@@ -555,6 +555,8 @@ test("unsupported projected scoring leaves saved Home information available", as
   window.history.replaceState(null, "", "/league/playoff-race");
   render(<App/>);
   await userEvent.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  expect(fetch.mock.calls.some(([url,init])=>String(url).endsWith("/projected-baseline") && init?.method==="POST")).toBe(false);
+  await userEvent.click(screen.getByRole("button",{name:"Prepare deterministic projection"}));
   expect(await screen.findByText(/Projected season unsupported.*Current scoring evidence is unresolved/)).toBeInTheDocument();
   expect(screen.getByRole("heading", {name:"Playoff Race",level:1})).toBeInTheDocument();
   expect(screen.getByText(snapshot.league_name!, {selector:"header strong"})).toBeInTheDocument();
@@ -617,6 +619,7 @@ test("a failed run-history reload withdraws previously loaded run information", 
   expect(screen.queryByText(/retained runs have different or unverified forecast policies/)).not.toBeInTheDocument();
   expect(await screen.findByText(/No compatible saved forecast is available/)).toBeInTheDocument();
   await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  await user.click(screen.getByRole("button",{name:"Prepare deterministic projection"}));
   expect(await screen.findByText(/Champion in this projected season/)).toBeInTheDocument();
 });
 
