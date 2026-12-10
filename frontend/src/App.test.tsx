@@ -79,14 +79,13 @@ test.each([true, false])("My Team compares saved and legal projected starters wh
       saved_projected_points: 10, optimized_projected_points: 14,
     });
   });
-  const user = userEvent.setup();
   render(<App/>);
-  await user.click(await screen.findByRole("button", {name: "Compare weekly lineup"}));
-  const lineup = within(screen.getByRole("region", {name: "Weekly lineup decision"}));
-  expect(lineup.getByText(/Snapshot retrieved/)).toBeVisible();
+  const lineup = within(await screen.findByRole("region", {name: "Weekly lineup decision"}));
+  expect(within(screen.getByRole("heading",{name:"My Team",level:1}).closest("header")!).getByText(/Snapshot retrieved/)).toBeVisible();
   if (supported) {
     expect(await lineup.findByText("Projected starts: Player 202.")).toBeVisible();
     expect(lineup.getByText("Projected sits: Sanitized Player.")).toBeVisible();
+    await userEvent.click(lineup.getByText("Legal lineup comparison and evidence"));
     expect(lineup.getByRole("table", {name: /Legal projected lineup.*14.00/})).toBeVisible();
   } else {
     expect(await lineup.findByText(/Lineup guidance unavailable.*Lineup lock evidence/)).toBeVisible();
@@ -182,7 +181,7 @@ test("browses verified results and scheduled pairings without mixing their score
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
   expect(picker).toHaveValue("8");
   expect(screen.getByRole("table", { name: "Scheduled pairings" })).toBeInTheDocument();
-  await user.selectOptions(picker, await screen.findByRole("option", { name: "Week 7" }));
+  await user.selectOptions(picker, await within(picker).findByRole("option", { name: "Week 7" }));
   expect(within(screen.getByRole("table", { name: "Reconciled scores" })).getByText("North Harbor · 0")).toBeInTheDocument();
   await user.selectOptions(picker, "8");
   expect(screen.queryByText("Sunday Union · 20.25")).not.toBeInTheDocument();
@@ -205,10 +204,10 @@ test("remembers a manager perspective without changing the active snapshot", asy
   expect(within(screen.getByRole("banner",{name:"GridironHQ"})).getByRole("combobox",{ name: "Manager perspective" })).toBe(selector);
   expect(selector).toHaveValue(JSON.stringify(["manager-b", 2]));
   await user.selectOptions(selector, value);
-  const personal = screen.getByText("Your team / North Harbor", {selector:"summary"});
-  expect(personal.closest("details")).toHaveAttribute("open");
+  expect(screen.getByRole("region",{name:"Manager action center"})).toBeVisible();
   expect(screen.getByRole("heading", { name: "North Harbor" })).toBeInTheDocument();
-  expect(screen.getByText("Home vs. Red Zone Club")).toBeInTheDocument();
+  expect(within(screen.getByRole("region",{name:"Headline metrics"})).getByText("Title odds")).toBeVisible();
+  expect(within(screen.getByRole("region",{name:"Current matchup"})).getByText("Red Zone Club")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "View team roster" }));
   expect(await screen.findByText("Sanitized Player")).toBeInTheDocument();
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
@@ -255,7 +254,7 @@ test("a reopened personal matchup view filters verified scores as the manager ch
   const user = userEvent.setup();
   render(<App />);
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
-  await user.selectOptions(picker, await screen.findByRole("option", { name: "Week 7" }));
+  await user.selectOptions(picker, await within(picker).findByRole("option", { name: "Week 7" }));
   const region = screen.getByRole("region", {name: "My team matchups"});
   expect(await within(region).findByText("North Harbor · 0")).toBeVisible();
   expect(within(region).queryByText("Sunday Union · 30")).not.toBeInTheDocument();
@@ -712,7 +711,7 @@ test("opens the briefing with source freshness and explains a missing manager", 
   render(<App/>);
   const lead = within(await screen.findByRole("region",{name:"League season"}));
   expect(lead.getByRole("heading",{name:snapshot.league_name!,level:1})).toBeVisible();
-  expect(lead.getByText(/Snapshot retrieved/)).toBeVisible();
+  expect(lead.getByText(/ESPN connection unavailable|Last successful ESPN check/)).toBeVisible();
   expect(screen.getByText(/Select a manager to see/)).toBeVisible();
   expect(screen.queryByRole("button",{name:"Configure matching Monte Carlo"})).not.toBeInTheDocument();
 });
@@ -731,10 +730,10 @@ test.each(["/home", "/league/overview", "/league/playoff-race"])(
     const selector = await within(header).findByRole("combobox",{name:"Manager perspective"});
     expect(selector).toHaveValue("");
     await user.selectOptions(selector, JSON.stringify(["avery",1]));
-    if (path === "/home") expect(screen.getByText("Your team / North Harbor",{selector:"summary"})).toBeVisible();
+    if (path === "/home") expect(screen.getByRole("heading",{name:"North Harbor",level:1})).toBeVisible();
     await user.selectOptions(selector, JSON.stringify(["blair",2]));
     expect(selector).toHaveValue(JSON.stringify(["blair",2]));
-    expect(screen.queryByText("Your team / North Harbor",{selector:"summary"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading",{name:"North Harbor",level:1})).not.toBeInTheDocument();
   },
 );
 
@@ -820,4 +819,32 @@ test("a successful publication replaces the remembered league and season on relo
   expect(localStorage.getItem("war-room-snapshot")).toBe(published.snapshot_id);
   expect(submissions).toEqual(["/api/v1/refreshes"]);
   localStorage.removeItem("gridironhq-league-season");
+});
+
+test("Home distinguishes saved-snapshot metrics from past and upcoming matchups",async()=>{
+  const detail={...snapshot,live_scoring:{current_scoring_period:8},matchup_periods:[
+    ...snapshot.matchup_periods,
+    {matchup_period_id:9,scoring_weeks:[9],phase:"regular_season"},
+  ]};
+  mockApi({detail,leagueResults:[{snapshot_id:snapshot.snapshot_id,source_id:"fixture",
+    matchup_period_id:7,scoring_weeks:[7],results:[
+      {matchup_id:7,home_team_id:1,away_team_id:4,home_score:100,away_score:90,winner:"HOME"},
+    ]}],managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
+    {manager_id:"manager",display_name:"Manager",team_id:1,is_primary:true},
+  ]}});
+  const user=userEvent.setup();
+  render(<App/>);
+  const picker=await screen.findByRole("combobox",{name:"Viewing week"});
+  await user.selectOptions(picker,await within(picker).findByRole("option",{name:"Week 7"}));
+  expect(within(await screen.findByRole("region",{name:"Past matchup"})).getByText("Reconciled score")).toBeVisible();
+  expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
+  expect(screen.getByText(/Matchup shows Week 7\. Standings and points reflect the saved Week 8 snapshot\. Championship outlook uses eligible saved forecast evidence/)).toBeVisible();
+  const checks=vi.mocked(fetch).mock.calls.length;
+  await user.selectOptions(picker,"9");
+  expect(await screen.findByRole("region",{name:"Upcoming matchup"})).toBeVisible();
+  expect(screen.getByText(/Matchup shows Week 9\. Standings and points reflect the saved Week 8 snapshot\. Championship outlook uses eligible saved forecast evidence/)).toBeVisible();
+  expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
+  expect(vi.mocked(fetch).mock.calls.slice(checks).some(([url,init])=>
+    String(url).includes("weekly-lineup") || init?.method==="POST")).toBe(false);
+  localStorage.removeItem(`gridironhq-week:${snapshot.league_id}:${snapshot.season}`);
 });

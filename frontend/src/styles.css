@@ -842,3 +842,149 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
   .gridironhq .header-tools { flex: 1; margin-inline-start: 8px; }
   .gridironhq .header-snapshot-stamp { margin-inline-end: auto; }
 }
+
+/* Home weekly manager briefing */
+.gridironhq .home-workspace { display: grid; gap: 16px; }
+.home-identity { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 6px 20px; }
+.home-identity-context { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); }
+.gridironhq .home-identity-context h2 { margin: 0; font-size: 13px; font-weight: 500; }
+.home-identity-source { text-align: end; max-width: 28rem; }
+.home-headline-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 0; }
+.home-headline-metrics > div {
+  display: grid; align-content: start; gap: 4px; padding: 12px 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.home-headline-metrics dt { font-size: 12px; color: var(--muted); }
+.home-headline-metrics dd { margin: 0; color: var(--text); font-size: 24px; font-weight: 700; overflow-wrap: anywhere; }
+.home-headline-metrics small { color: var(--muted); }
+.home-headline-metrics .home-title-preliminary { border-inline-start: 3px solid var(--uncertainty); }
+.home-title-preliminary small { color: var(--uncertainty); font-weight: 650; }
+.home-decision-grid, .home-outlook-grid {
+  display: grid; gap: 16px; grid-template-columns: minmax(0,2fr) minmax(0,1fr); align-items: start;
+}
+.gridironhq .home-workspace :is(.home-summary,.card) { min-width: 0; margin: 0; }
+.home-workspace :is(.home-summary,.card) h2 { margin: 0 0 8px; }
+.home-featured-matchup { border: 1px solid var(--line); }
+.home-pairings { list-style: none; padding: 0; margin: 12px 0; }
+.home-pairings li + li { margin-top: 10px; }
+.home-pairing-teams {
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 14px;
+  align-items: center; padding: 18px 16px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--bg); text-align: center;
+}
+.home-pairing-teams > div { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.home-pairing-teams > div > span, .home-versus { font-size: 11px; color: var(--muted); }
+.home-pairing-teams strong { font-size: clamp(13px,1.4vw,19px); }
+.home-pairing-teams b { color: var(--primary); font-size: 22px; }
+.gridironhq .home-action-center section { padding: 10px 0 0; margin-top: 8px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.gridironhq .home-action-center section :is(h2,h3) { font-size: 13px; margin: 0 0 4px; }
+.home-action-center section p { color: var(--muted); margin: 2px 0; line-height: 1.4; overflow-wrap: anywhere; }
+.home-action-center section ul { padding-inline-start: 15px; margin: 4px 0; }
+.home-action-center .workspace-action { margin-top: 5px; }
+.home-standing-preview { list-style: none; padding: 0; margin: 8px 0; }
+.home-standing-preview li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.home-standing-preview li span { color: var(--muted); }
+@media (max-width: 920px) {
+  .home-decision-grid, .home-outlook-grid { grid-template-columns: minmax(0,1fr); }
+  .home-identity-source { text-align: start; }
+}
+@media (max-width: 600px) {
+  .home-headline-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .home-headline-metrics dd { font-size: 20px; }
+  .home-pairing-teams { padding-inline: 6px; gap: 6px; }
+}
+
+/* Home evidence and My Team lineup workspace */
+.home-headline-metrics dd { font-size: clamp(22px,2.1vw,29px); }
+.home-featured-matchup { align-self: stretch; }
+.home-pairing-teams .home-team-mark {
+  justify-self: center; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 8px; background: var(--panel-2); color: var(--primary); font-weight: 750;
+}
+.home-pairing-teams small { color: var(--muted); }
+.home-probabilities { display: grid; gap: 12px; margin-block: 12px; }
+.home-probability > div { display: flex; justify-content: space-between; gap: 8px; }
+.home-probability meter { display: block; width: 100%; height: 12px; accent-color: var(--primary); }
+.home-probability meter::-webkit-meter-bar { background: var(--bg); border: 1px solid var(--line); }
+.home-probability meter::-webkit-meter-optimum-value { background: var(--primary); }
+.home-standing-preview { width: 100%; }
+.home-standing-preview :is(td,th):nth-child(n+3) { text-align: end; white-space: nowrap; }
+.home-standing-preview .home-standing-selected { color: var(--primary); }
+.home-standing-preview tr[data-cutoff] > * { border-bottom: 2px solid var(--primary); }
+.team-identity { display: flex; justify-content: space-between; gap: 8px 18px; align-items: end; flex-wrap: wrap; }
+.team-identity p { margin: 0; }
+.team-headline-metrics { margin-bottom: 16px; }
+.team-headline-metrics dd { font-size: clamp(17px,1.7vw,24px); }
+.team-lineup-grid {
+  display: grid; align-items: start; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 16px;
+}
+.team-lineup-grid .card { margin: 0; min-width: 0; }
+.team-intelligence { display: grid; gap: 12px; min-width: 0; }
+.team-intelligence .card h2, .team-season-view h2 { margin: 0 0 8px; }
+.team-intelligence .card p { margin: 4px 0 8px; }
+.team-season-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.team-season-facts dt { color: var(--muted); }
+.team-season-facts dd { margin: 0; font-size: 1.25rem; font-weight: 650; }
+.team-season-view table { width: 100%; }
+@media (max-width: 920px) { .team-lineup-grid { grid-template-columns: minmax(0,1fr); } }
+
+.home-standing-preview th[scope=row] { font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--text); }
+.home-standing-preview .home-standing-selected th[scope=row] { color: var(--primary); }
+.home-action-label { display: flex; align-items: center; gap: 6px; }
+.home-action-label svg { width: 14px; height: 14px; color: var(--primary); }
+.team-roster-section { padding-top: 10px; color: var(--text); font-weight: 680; font-size: 14px; }
+.team-injury-badge { display: inline-block; border: 1px solid var(--line); border-radius: 5px; padding: 2px 5px; font-size: 11px; }
+.team-injury-badge[data-tone=out] { color: var(--negative); }
+.team-injury-badge[data-tone=watch] { color: var(--uncertainty); }
+.team-injury-list { padding-inline-start: 16px; }
+.team-injury-list li { margin-bottom: 4px; }
+.player-identity { display: inline-flex; align-items: center; gap: 8px; }
+.player-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; overflow: hidden; background: var(--panel-2); color: var(--muted); }
+.player-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.player-identity-copy { display: grid; gap: 1px; color: var(--text); text-transform: none; letter-spacing: normal; }
+.player-identity-copy small, .team-roster-section small, .score-matchup-detail small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.team-roster-section small { margin-inline-start: 6px; }
+.team-lineup-grid .workspace-table :is(td,th) { padding-block: 5px; }
+.team-lineup-grid .workspace-table table { width: 100%; }
+.team-lineup-grid .workspace-table th[scope=row] { white-space: normal; }
+.team-season-view details { margin-block: 12px; }
+.team-season-view summary, .team-intelligence summary { color: var(--primary); cursor: pointer; }
+.score-chart-key { display: flex; gap: 14px; min-height: 18px; color: var(--muted); }
+.score-chart-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--primary); border-radius: 2px; margin-inline-end: 5px; }
+.score-chart-key span+span::before { background: var(--muted); }
+.score-chart-scroll { overflow-x: auto; }
+.score-chart-canvas svg { width: 100%; height: auto; display: block; }
+.score-chart-canvas text { fill: var(--muted); font-size: 10px; }
+.score-axis { stroke: var(--line); }
+.score-axis-zero { stroke: var(--muted); }
+.score-average { stroke: var(--muted); stroke-dasharray: 4 3; }
+.score-hit { fill: transparent; }
+.score-selected { fill: var(--panel-2); opacity: 0.45; }
+.score-for { fill: var(--primary); }
+.score-against { fill: var(--muted); }
+.score-win { fill: var(--positive); }
+.score-loss { fill: var(--negative); }
+.score-trend-options, .team-position-summary { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.score-trend-options { border: 0; margin: 0 0 8px; padding: 0; }
+.score-trend-options legend { color: var(--muted); margin-bottom: 4px; }
+.score-trend-options label { color: var(--muted); }
+.score-trend-options input { margin-inline-end: 4px; }
+.score-trend-options [data-series=manager], .score-series-manager { color: var(--primary); }
+.score-trend-options [data-series=league], .score-series-league { color: var(--positive); }
+.score-trend-options [data-series=opponent], .score-series-opponent { color: var(--analytics); }
+[class^=score-series-] line { stroke: currentColor; stroke-width: 2; }
+[class^=score-series-] circle { fill: currentColor; }
+.team-position-summary { list-style: none; padding: 0; }
+.team-position-summary li { background: var(--panel-2); color: var(--muted); padding: 3px 7px; border-radius: 4px; }
+.team-position-summary b { color: var(--text); }
+.score-chart-periods { display: grid; padding-block: 2px 6px; }
+.score-chart-periods button { display: grid; justify-items: center; gap: 2px; background: transparent; border: 1px solid transparent; color: var(--muted); font-size: 10px; padding: 2px; }
+.score-chart-periods button[aria-pressed=true] { background: var(--panel-2); border-color: var(--line); }
+.score-chart-periods [data-outcome=W] b { color: var(--positive); }
+.score-chart-periods [data-outcome=L] b { color: var(--negative); }
+.score-matchup-detail { border-top: 1px solid var(--line); padding-block: 10px; }
+.score-matchup-detail h3, .score-matchup-detail p { margin: 0 0 6px; }
+
+.team-observed-roster > .card-head { padding: 0 0 8px; }
+.team-observed-roster > .card-head p { margin-block: 4px 0; color: var(--muted); }
+.team-observed-roster .workspace-table td:nth-last-child(1) { font-size: 12px; }

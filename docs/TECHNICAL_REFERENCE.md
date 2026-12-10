@@ -1162,6 +1162,8 @@ does not establish analytical compatibility or precision.
 
 ### Frontend state, requests and replay
 
+The pregame weekly lineup response includes additive `saved_bench` and `player_context` lists after the existing evidence, permission and legal-lineup checks succeed. Bench rows use the same league-scored projection or verified nonparticipation zero as starter rows. They do not contribute to saved or optimal starting totals. Player context covers the saved roster, including reserve assignments, and joins canonical NFL team abbreviations and the unique schedule entry for the response scoring week for opponent, home/away and kickoff. Absent or ambiguous fields are null. A reserve projection is display-only and requires verified pregame evidence or verified nonparticipation. No reserve projection contributes to the optimizer or starting totals. There is no live lookup. Snapshot player summaries also expose the canonical NFL team abbreviation when available.
+
 The relative [API client](../frontend/src/lib/api.ts) and [consumed types](../frontend/src/types/api.ts) adapt backend DTOs; TypeScript assertions are not runtime authentication. Canonical IDs and snapshot joins identify teams, players, ownership/slots and periods. Display names are not identity; matching numeric team IDs across leagues do not authorize state reuse. A structurally valid snapshot may lack an analytical capability.
 
 | Boundary | Current contract / source and evidence |

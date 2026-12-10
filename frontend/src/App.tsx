@@ -5,7 +5,7 @@ import {useProjectedSeason} from "./useProjectedSeason";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Activity, CalendarDays, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
-import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./types/api";
+import type { BackgroundRunRecord, HealthResponse, RecentLeagueResults, SnapshotSummary } from "./types/api";
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
 import { LeagueMatchups } from "./LeagueMatchups";
 import {SavedTransactionEvidence} from "./SavedTransactionEvidence";
@@ -211,13 +211,31 @@ export function App() {
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
   const viewingKey = selected ? `gridironhq-week:${leagueSeason(selected)}` : "";
-  const periods = [...(selected?.matchup_periods ?? [])].sort((a,b)=>a.scoring_weeks[0]-b.scoring_weeks[0]);
+  const [resultPeriods,setResultPeriods]=useState<{id:string;rows:readonly RecentLeagueResults[]}>();
+  const selectedId=selected?.snapshot_id;
+  useEffect(()=>{
+    if(!selectedId) return;
+    const controller=new AbortController();
+    void api.leagueResults(selectedId,controller.signal).then(value=>{
+      if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:Array.isArray(value)?value.filter(row=>
+        row.snapshot_id===selectedId && Array.isArray(row.scoring_weeks) && row.scoring_weeks.length>0 && Array.isArray(row.results)):[]});
+    },()=>{if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:[]});});
+    return ()=>controller.abort();
+  },[selectedId]);
+  const reconciled=resultPeriods && resultPeriods.id===selectedId ? resultPeriods.rows : [];
+  const availablePeriods=new Map((selected?.matchup_periods ?? []).map(row=>[row.matchup_period_id,row]));
+  for(const row of reconciled) {
+    if(!availablePeriods.has(row.matchup_period_id))availablePeriods.set(row.matchup_period_id,{...row,phase:"regular_season"});
+  }
+  const periods=[...availablePeriods.values()].sort((a,b)=>a.scoring_weeks[0]-b.scoring_weeks[0]);
   const rememberedPeriod = viewingKey ? viewingPeriods[viewingKey] ?? Number(localStorage.getItem(viewingKey)) : undefined;
-  const viewingPeriod = periods.some(p=>p.matchup_period_id===rememberedPeriod) ? rememberedPeriod : undefined;
+  const pendingPeriod = rememberedPeriod && resultPeriods?.id!==selectedId ? rememberedPeriod : undefined;
+  const viewingPeriod = periods.some(p=>p.matchup_period_id===rememberedPeriod) ? rememberedPeriod : pendingPeriod;
   function selectViewingPeriod(id:number) {
-    if (!viewingKey || !periods.some(p=>p.matchup_period_id===id)) return;
+    if (!viewingKey || !periods.some(p=>p.matchup_period_id===id)) return false;
     setViewingPeriods(previous=>({...previous,[viewingKey]:id}));
     localStorage.setItem(viewingKey,String(id));
+    return true;
   }
   const defaultPeriod=periods.find(p=>p.scoring_weeks.includes(selected?.live_scoring?.current_scoring_period ?? -1));
   const contextOptions=new Map<string,SnapshotSummary>();
@@ -254,6 +272,8 @@ export function App() {
         {periods.length>0 && <label className="header-week"><span>Viewing week</span>
           <select aria-label="Viewing week" value={viewingPeriod ?? defaultPeriod?.matchup_period_id ?? ""}
             onChange={event=>selectViewingPeriod(Number(event.target.value))}>
+            {pendingPeriod!==undefined && !availablePeriods.has(pendingPeriod) &&
+              <option value={pendingPeriod}>Checking saved period...</option>}
             {!defaultPeriod && viewingPeriod===undefined && <option value="">Choose a week</option>}
             {periods.map(p=><option key={p.matchup_period_id} value={p.matchup_period_id}>
               {p.scoring_weeks.length===1?"Week":"Weeks"} {p.scoring_weeks.join("–")}</option>)}
@@ -294,12 +314,12 @@ export function App() {
         <button type="button" className="workspace-action" onClick={()=>go({destination:"simulation",actionSearch:true})}>Advanced action search</button>
         <button type="button" className="workspace-action" onClick={()=>navigate("baselineEvidence")}>Retained forecast evidence</button>
       </section>
-    </div>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState}
+    </div>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       runs={runs} runListStatus={runListStatus} openTransaction={runId=>go({destination:"transactionEvidence",runId})}
       openSavedAnalyses={()=>navigate("priorAnalyses")}
       openTeam={()=>navigate("team")} openMatchups={()=>go({destination:"matchups",myTeam:true})}
-      openLeague={()=>navigate("league")} openPlayoffRace={()=>navigate("playoffs")}
+      openLeague={()=>navigate("league")}
       lastSuccessfulCheck={lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined}
       openSavedForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :destination==="league"?<div className="surface workspace-page">
@@ -328,7 +348,11 @@ export function App() {
       runs={runs} runListStatus={runListStatus}
       navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactions"})}
       loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
-      projected={projection.state.status==="available"?projection.state.result:undefined} openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
+      projected={projection.state.status==="available"?projection.state.result:undefined}
+      projectionStatus={projection.state} viewingPeriod={viewingPeriod}
+      openPlayoffRace={()=>navigate("playoffs")}
+      openMatchup={period=>{if(selectViewingPeriod(period))go({destination:"matchups",myTeam:true});}}
+      openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
       </div>
     </div>
     {(menuOpen||contextOpen)&&<div className="scrim" aria-hidden="true" onClick={()=>{setMenuOpen(false);setContextOpen(false);}}/>}

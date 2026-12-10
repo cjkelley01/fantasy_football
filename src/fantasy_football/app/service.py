@@ -55,6 +55,7 @@ from fantasy_football.app.contracts import (
     TeamSummary,
     WeeklyLineupResult,
     WeeklyLineupDecision,
+    WeeklyPlayerContext,
     WeeklyStarter,
 )
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
@@ -398,22 +399,48 @@ class ApplicationService:
         except PartialWeekError as exc:
             raise unavailable(str(exc)) from exc
 
-        def starter_rows(assignments):
+        def lineup_rows(assignments, kind=SlotKind.STARTER):
             return tuple(
                 WeeklyStarter(player_id=row.player_id, lineup_slot_id=row.lineup_slot_id,
                               projected_points=projections.get(row.player_id, 0.0))
                 for row in sorted(assignments, key=lambda item: (item.lineup_slot_id, item.player_id))
-                if row.team_id == team_id and kinds[row.lineup_slot_id] is SlotKind.STARTER
+                if row.team_id == team_id and kinds[row.lineup_slot_id] is kind
             )
 
-        saved = starter_rows(partial.lineup)
-        optimized = starter_rows(proposed)
+        saved = lineup_rows(partial.lineup)
+        optimized = lineup_rows(proposed)
+        nfl_teams = {team.nfl_team_id: team.abbreviation for team in snapshot.nfl_teams}
+        week_games = tuple(game for game in snapshot.nfl_games if game.scoring_week == week)
+        player_context = []
+        roster_ids = {row.player_id for row in roster}
+        for player in sorted(snapshot.players, key=lambda row: row.player_id):
+            if player.player_id not in roster_ids:
+                continue
+            score = players[player.player_id]
+            reserve_projection = None
+            if player.player_id not in ordinary:
+                if score.score_state is PlayerScoreState.UNSTARTED:
+                    reserve_projection = score.full_game_projection
+                elif score.score_state is PlayerScoreState.NONPARTICIPATING:
+                    reserve_projection = 0.0
+            nfl_team = player.nfl_team_id
+            games = tuple(game for game in week_games if nfl_team in (game.home_nfl_team_id, game.away_nfl_team_id))
+            game = games[0] if len(games) == 1 else None
+            opponent = (game.away_nfl_team_id if game.home_nfl_team_id == nfl_team else game.home_nfl_team_id) if game else None
+            player_context.append(WeeklyPlayerContext(
+                player_id=player.player_id, nfl_team=nfl_teams.get(nfl_team),
+                nfl_opponent=nfl_teams.get(opponent) if opponent is not None else None,
+                kickoff_utc=game.kickoff_utc if game else None,
+                nfl_home=game.home_nfl_team_id == nfl_team if game else None,
+                reserve_projected_points=reserve_projection,
+            ))
         if len(optimized) != len(starters):
             raise unavailable("The optimizer could not fill every starting slot with a supported player.")
         return WeeklyLineupDecision(
             snapshot_id=loaded.metadata.snapshot_id, canonical_sha256=loaded.metadata.canonical_sha256,
             team_id=team_id, scoring_week=week, retrieval_finished_at_utc=snapshot.retrieval_finished_at_utc,
             saved_starters=saved, projected_starters=optimized,
+            saved_bench=lineup_rows(partial.lineup, SlotKind.BENCH), player_context=tuple(player_context),
             saved_projected_points=math.fsum(row.projected_points for row in saved),
             optimized_projected_points=math.fsum(row.projected_points for row in optimized),
         )
@@ -421,6 +448,7 @@ class ApplicationService:
     def inspect_snapshot(self, selector: SnapshotSelector) -> SnapshotSummary:
         loaded = self._load(selector)
         snapshot = loaded.snapshot
+        nfl_teams = {team.nfl_team_id: team.abbreviation for team in snapshot.nfl_teams}
         capabilities = tuple(
             RuleCapability(
                 capability=capability,
@@ -555,6 +583,7 @@ class ApplicationService:
                     default_position_id=player.default_position_id,
                     eligible_lineup_slot_ids=player.eligible_lineup_slot_ids,
                     nfl_team_id=player.nfl_team_id,
+                    nfl_team_abbreviation=nfl_teams.get(player.nfl_team_id),
                     injury_status=player.injury_status,
                     acquisition_status=player.acquisition_status,
                     is_undroppable=player.is_undroppable,
