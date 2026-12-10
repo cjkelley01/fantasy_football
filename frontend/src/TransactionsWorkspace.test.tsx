@@ -108,7 +108,12 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   render(<App/>);
   await screen.findByRole("heading",{name:"Transactions"});
   await user.click(screen.getByRole("button",{name:"Find projected trades"}));
-  await user.click(await screen.findByText("Sanitized Player / Harbor Receiver / Week 9"));
+  const card=within(await screen.findByRole("article",{name:"Proposed exchange"}));
+  expect(card.getByText("Effective week 9")).toBeVisible();
+  expect(card.getByRole("heading",{name:"North Harbor sends"})).toBeVisible();
+  expect(card.getByRole("heading",{name:"Sunday Union sends"})).toBeVisible();
+  expect(card.getByRole("region",{name:"Projected points consequences"})).toBeVisible();
+  await user.click(card.getByText("Candidate evidence and projected ranks"));
   const comparison=within(screen.getByRole("region",{name:"Projected trade opportunities"}));
   expect(comparison.getByText(/Champion in each projection/)).toHaveTextContent(/North Harbor.*Sunday Union/);
   const sides=within(comparison.getByRole("region",{name:"Participating team projections"}));
@@ -121,7 +126,7 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   const nav=within(screen.getByRole("navigation",{name:"Transactions views"}));
   expect(screen.queryByRole("region",{name:"Discovered exchange"})).not.toBeInTheDocument();
   expect(screen.getByRole("heading",{name:"Build the exchange"})).toHaveFocus();
-  expect(screen.getByText("Effective week 9")).toBeVisible();
+  expect(within(screen.getByRole("group",{name:"Step 1 timing"})).getByText("Effective week 9")).toBeVisible();
   expect(screen.queryByRole("region",{name:"Two-team trade builder"})).not.toBeInTheDocument();
   expect(screen.getByRole("button",{name:"Open roster editor"})).toHaveAttribute("aria-expanded","false");
   await user.click(screen.getByRole("button",{name:"Remove step 1"}));
@@ -215,8 +220,7 @@ test.each([
   const user=userEvent.setup();
   render(<App/>);
   await user.click(await screen.findByRole("button",{name:"Find projected trades"}));
-  const row=await screen.findByText(/Sanitized Player \/ Harbor Receiver/);
-  await user.click(row);
+  await screen.findByRole("article",{name:"Proposed exchange"});
   expect(screen.getByText(reason)).toBeVisible();
   expect(screen.queryByRole("button",{name:"Open in Trade Analyzer"})).not.toBeInTheDocument();
 });
@@ -300,7 +304,7 @@ test("compares two supported projected exchanges against one unchanged season wi
   const user=userEvent.setup();
   render(<App/>);
   await user.click(await screen.findByRole("button",{name:"Find projected trades"}));
-  for(const row of await screen.findAllByText("Sanitized Player / Harbor Receiver / Week 9"))await user.click(row);
+  expect(await screen.findAllByRole("article",{name:"Proposed exchange"})).toHaveLength(2);
   for(const box of screen.getAllByRole("checkbox",{name:"Compare this projected exchange"}))await user.click(box);
   const comparison=screen.getByRole("region",{name:"Projected trade comparison"});
   expect(within(comparison).getByText(/share the same evaluated outcome/)).toBeVisible();

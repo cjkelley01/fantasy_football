@@ -191,7 +191,7 @@ test("finds bounded projected trades without starting a probability search", asy
   render(<OpportunityExplorer snapshot={snapshot} runs={[]}/>);
   await user.click(screen.getByRole("button", {name:"Find projected trades"}));
   expect(await screen.findByText(/Candidate coverage incomplete/)).toBeInTheDocument();
-  await user.click(screen.getByText(snapshot.players.find(player=>player.player_id===101)?.display_name ?? "101", {selector:"summary"}));
+  expect(screen.getByRole("article",{name:"Proposed exchange"})).toBeVisible();
   expect(screen.getByText("No supported trade boundary.")).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(1);
   const [route, request] = fetch.mock.calls[0];

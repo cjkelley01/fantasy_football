@@ -1049,3 +1049,14 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .trade-paired-comparison dd { text-align:start; }
 .trade-paired-comparison dd small { margin-top:3px; line-height:1.35; }
 @media(max-width:620px) { .trade-paired-comparison dl { grid-template-columns:1fr; } }
+.trade-exchange-card { padding:12px; }
+.trade-exchange-card > header { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.trade-exchange-card h3, .trade-exchange-card h4 { margin:0 0 6px; }
+.trade-exchange-card > header span, .trade-candidate-impact p { color:var(--muted); }
+.trade-coverage-notice { color:var(--uncertainty); border-inline-start:3px solid var(--uncertainty); padding-inline-start:8px; }
+.trade-candidate-impact dl { display:flex; flex-wrap:wrap; gap:8px 24px; margin:6px 0; }
+.trade-candidate-impact dd { margin:3px 0 0; font-weight:650; }
+.trade-candidate-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; margin-block:10px; }
+.trade-finder-evidence { margin-block:8px; color:var(--muted); }
+.trade-finder-evidence summary { cursor:pointer; }
+.trade-staged-sides > div { border:1px solid var(--line); background:var(--panel); padding:6px; border-radius:6px; overflow-wrap:anywhere; }
