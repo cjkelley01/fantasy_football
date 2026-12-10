@@ -51,6 +51,7 @@ export function buildManualScenarioRequest(snapshot:SnapshotSummary,steps:readon
 type TradeProps = {
   readonly snapshot: SnapshotSummary;
   readonly reopenVersion?: number;
+  readonly retainedOnly?: boolean;
   readonly preferredRunId?: string | null;
   readonly embedded?: boolean;
   readonly managerTeamId?: number;
@@ -63,7 +64,7 @@ export function TradeLab(props: TradeProps){
   return <TradeWorkspace key={`${props.snapshot.snapshot_id}:${props.snapshot.canonical_sha256}`} {...props}/>;
 }
 
-function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerTeamId,discoveryDraft,clearDiscoveryDraft,onValidatedResult}:TradeProps){
+function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerTeamId,discoveryDraft,clearDiscoveryDraft,onValidatedResult,retainedOnly}:TradeProps){
   const teams=[...snapshot.teams].sort((a,b)=>(a.standing??999)-(b.standing??999)||a.team_id-b.team_id),[teamA,setTeamA]=useState(managerTeamId??teams[0]?.team_id??0),[teamB,setTeamB]=useState(teams.find(team=>team.team_id!==(managerTeamId??teams[0]?.team_id))?.team_id??0),[selectedA,setSelectedA]=useState<readonly number[]>([]),[selectedB,setSelectedB]=useState<readonly number[]>([]),[steps,setSteps]=useState<readonly DraftStep[]>([]),[editingId,setEditingId]=useState<string|null>(null),[protectedPlayers,setProtected]=useState<readonly ProtectedPlayerInput[]>([]),[search,setSearch]=useState(""),[position,setPosition]=useState(""),[settings,setSettings]=useState<Settings>(defaults),[configOpen,setConfigOpen]=useState(false),[result,setResult]=useState<BackgroundManualScenarioResultSummary|null>(null),[status,setStatus]=useState("Draft not evaluated"),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false),[stale,setStale]=useState(false),[observationNotice,setObservationNotice]=useState<string|null>(null);const revision=useRef(0),retainedRequest=useRef(0),controller=useRef<AbortController|null>(null),stepSequence=useRef(1);
   const [editorCollapsed,setEditorCollapsed]=useState(false);
   const draftSummary=useRef<HTMLHeadingElement>(null);
@@ -175,6 +176,9 @@ function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerT
       </button>}
       <div id="trade-roster-editor" hidden={editorCollapsed}><section className="trade-builder" tabIndex={-1} ref={builderFocus} aria-label="Two-team trade builder"><RosterPanel side="a" teamId={teamA} otherTeamId={teamB} teams={teams} snapshot={snapshot} ownership={ownership} selected={selectedA} setSelected={setSelectedA} protectedPlayers={protectedPlayers} setProtected={value=>commit(()=>setProtected(value))} search={search} setSearch={setSearch} position={position} setPosition={setPosition} onTeam={value=>selectTeams("a",value)}/><div className="exchange-core"><ArrowLeftRight/><strong>{editingId?`Editing step ${editIndex+1}`:"Proposed exchange"}</strong><span>{selectedA.length} → {names.get(teamB)}</span><span>{selectedB.length} → {names.get(teamA)}</span><button className="primary-button" onClick={saveStep} disabled={!selectedA.length&&!selectedB.length}>{editingId?"Save transaction step":"Add transaction step"}</button>{editingId&&<button onClick={cancelEdit}>Cancel edit</button>}</div><RosterPanel side="b" teamId={teamB} otherTeamId={teamA} teams={teams} snapshot={snapshot} ownership={ownership} selected={selectedB} setSelected={setSelectedB} protectedPlayers={protectedPlayers} setProtected={value=>commit(()=>setProtected(value))} search={search} setSearch={setSearch} position={position} setPosition={setPosition} onTeam={value=>selectTeams("b",value)}/></section></div>
     </div>;
+  if (retainedOnly) return <div className="trade-lab">{result && !stale
+    ? <ScenarioAnalysis snapshot={snapshot} summary={result}/>
+    : <p role={error?"alert":"status"}>{error ?? status}</p>}</div>;
   return <div className="trade-lab">
     {embedded ? <header className="transaction-task"><h2 ref={draftHeading} tabIndex={-1}>Build the exchange</h2>
       <p>Choose players, verify the effective week, and compare with the unchanged season.</p></header> :

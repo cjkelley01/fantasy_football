@@ -29,6 +29,18 @@ function initialSearch(snapshot:SnapshotSummary, managerTeamId?:number):SearchSe
   return {...searchDefault,requestingTeam,counterparties:snapshot.teams.filter(team=>team.team_id!==requestingTeam).map(team=>team.team_id)};
 }
 
+export function focusedAcquisitionRequest(snapshot:SnapshotSummary, team:number, add:number, drop:number|null):ActionSearchRequest {
+  const request = actionSearchRequest(snapshot, {...commonDefault, waiverBoundary:"modeled_weekly_v1"}, {
+    ...initialSearch(snapshot, team), counterparties:[], families:["acquisition"],
+    orderings:["standalone_acquisition"], acquisitionScopeMode:"include", acquisitionPlayerIds:[add],
+    evaluationMode:"fixed", minimumFinalists:1, candidateLimit:20, evaluationLimit:4,
+    wallClock:30, responseLimit:20,
+  });
+  return {...request, candidate_search:{...request.candidate_search,
+    eligible_drop_player_ids:drop===null?[]:[drop]},
+    resources:{...request.resources, simulation_path_budget:125}};
+}
+
 export function SimulationCenter({snapshot,runs,onRunsChange,loadRuns=api.runs,submitBaseline=api.submitBaseline,runListStatus="loaded",openResult,matchProjectionInitially=false,actionSearchInitially=false,initialRequestingTeam,inDiscover=false}:Props){
   const contextKey=JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256,initialRequestingTeam]);
   const[matchProjection,setMatchProjection]=useState(matchProjectionInitially),[family,setFamily]=useState<Family>(actionSearchInitially?"action_search":"baseline"),[preset,setPreset]=useState<Preset>("balanced"),[common,setCommon]=useState<Common>(commonDefault),[search,setSearch]=useState<SearchSettings>(initialSearch(snapshot,initialRequestingTeam)),[advanced,setAdvanced]=useState(false),[submitting,setSubmitting]=useState(false),[error,setError]=useState<string|null>(null),[pollError,setPollError]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[progress,setProgress]=useState<BackgroundProgress|null>(null),[query,setQuery]=useState(""),[typeFilter,setTypeFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all"),[cancelNotice,setCancelNotice]=useState<string|null>(null),[contextNotice,setContextNotice]=useState<string|null>(null);const request=useRef(0),submittingRef=useRef(false),submissionController=useRef<AbortController|null>(null),snapshotIdentity=useRef(contextKey);
@@ -124,7 +136,7 @@ function scopeSelectionPatch(player:number,mode:PlayerScopeMode,included:readonl
 function playersFor(snapshot:SnapshotSummary,teamIds:number|readonly number[]){const ids=new Set(Array.isArray(teamIds)?teamIds:[teamIds]),owned=new Set(snapshot.roster_assignments.filter(entry=>ids.has(entry.team_id)).map(entry=>entry.player_id));return snapshot.players.filter(player=>owned.has(player.player_id)).sort(playerSort)}
 function unownedPlayers(snapshot:SnapshotSummary){const owned=new Set(snapshot.roster_assignments.map(entry=>entry.player_id));return snapshot.players.filter(player=>!owned.has(player.player_id)&&isCanonicallyAvailable(player.acquisition_status)).sort(playerSort)}
 function playerSort(a:SnapshotSummary["players"][number],b:SnapshotSummary["players"][number]){return(a.display_name??"").localeCompare(b.display_name??"")||a.player_id-b.player_id}
-function positionName(id:number){return({1:"QB",2:"RB",3:"WR",4:"TE",5:"K",16:"D/ST"} as Record<number,string>)[id]??`Position ${id}`}
+export function positionName(id:number){return({1:"QB",2:"RB",3:"WR",4:"TE",5:"K",16:"D/ST"} as Record<number,string>)[id]??`Position ${id}`}
 function positiveInteger(value:number,label:string){if(!Number.isInteger(value)||value<=0)throw new Error(`${label} must be a positive integer.`)}
 function parseIds(raw:string,label:string){if(!raw.trim())return[];const values=raw.split(",").map(item=>Number(item.trim()));if(values.some(value=>!Number.isInteger(value)||value<=0))throw new Error(`${label} IDs must be comma-separated positive integers.`);if(new Set(values).size!==values.length)throw new Error(`${label} IDs contain duplicates.`);return values}
 function exportMetadata(run:BackgroundRunRecord,snapshot:SnapshotSummary){const blob=new Blob([JSON.stringify({scope:"retained_run_metadata_only",units:"timestamps are UTC; no candidate universe is included",snapshot_id:snapshot.snapshot_id,canonical_sha256:snapshot.canonical_sha256,run},null,2)],{type:"application/json"}),link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download=`run-${run.run_id}.json`;link.click();URL.revokeObjectURL(link.href)}

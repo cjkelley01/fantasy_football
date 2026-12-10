@@ -36,7 +36,7 @@ contextual entry control when it is still available.
 | Task | Workspace |
 |---|---|
 | Understand league outlook | Open Playoff Race for the full projected season. Configure a matching Monte Carlo forecast or inspect retained forecast evidence from the Command Center. |
-| Explore hypothetical actions | Configure a finite universe in Transactions Discover and inspect retained paths there. |
+| Explore hypothetical actions | Configure a finite universe in Trade Finder under Advanced action searches and inspect retained paths. |
 | Test a specific exchange | Commit a Trade Lab draft, review pins/settings and intentionally evaluate aggregate final ownership. |
 | Follow or reopen work | Reopen transaction decisions in Prior analyses. Monitor and cancel runs through run operations. |
 
@@ -55,7 +55,7 @@ The browser reads relative API 1.0 URLs through [lib/api.ts](../frontend/src/lib
 Effect-owned AbortControllers plus latest-request/version and response-identity checks protect results, errors, status and loading, even if transport resolves after abort. Retry replaces the relevant local request. Detail/page/state failures settle independently instead of stranding loading. Rapid shell selection remains available while an earlier detail request is pending; late data cannot overwrite the active snapshot or stored selection. Team focus cannot bridge leagues just because numeric IDs coincide.
 
 The Transactions workspace is keyed by snapshot UUID/checksum and manager
-perspective. Switching Discover and Evaluate keeps local drafts and search
+perspective. Switching Trade Finder and Trade Analyzer keeps local drafts and search
 state. Changing context clears incompatible local selections. Explorer detail
 state is keyed by snapshot/run. Simulation Center resets snapshot-specific
 selectors and observation. Local drafts, comparisons and filters are not a
@@ -232,34 +232,19 @@ League-wide and metric precision warnings remain prominent after completion. Nul
 
 ## League Matchups
 
-From My Matchups, **Explore roster moves** opens Transactions Discover with the same manager and saved snapshot. Transactions shows the snapshot's analysis horizon and retrieval time. The matchup period stays a scoreboard selection. Opening Transactions does not submit an analysis, and each tool retains its existing availability and timing rules.
+From My Matchups, **Explore roster moves** opens Transactions with the same manager and saved snapshot. Transactions shows the snapshot's analysis horizon and retrieval time. The matchup period stays a scoreboard selection. Opening Transactions does not submit an analysis, and each tool retains its existing availability and timing rules.
 
 The League Matchups scoreboard groups the active snapshot's schedule and verified prior regular-season scores by matchup period. It defaults to the current period when known. Select a week or multiweek period to view its pairings or reconciled scores. Scores are tied to the selected snapshot and use captured ESPN winner labels. Unverified periods show known pairings and an explicit score-availability message. Archived postseason results remain in Season Archive. Home opens **My matchups**, scoped to the validated manager perspective and current matchup period. The selected period uses the same verified scores and schedule as the league view. The full scoreboard is available from either scope. The personal route can be reopened and asks for a manager selection if none is resolved.
 
 ## Opportunity Explorer
 
-Action search requires ordinary modeled bench capacity. When an ESPN snapshot preserves an observed bench overflow, an action-search attempt reports that limitation. A subsequent saved snapshot with ordinary roster capacity is required to use that search.
+Transactions opens on **Overview** with the selected manager, snapshot retrieval time and supported analysis horizon. The other views are **Waivers & Free Agents**, **Trade Finder**, **Trade Analyzer** and **Saved Analyses**. Existing Discover, Evaluate and prior-analysis URLs remain valid.
 
-Discover includes the action-search configuration, using the active snapshot
-and manager where available. Submission is explicit. Search status appears
-beside the form and completed evidence opens in Discover. Detailed monitoring
-and cancellation remain in run operations. The older action-search URL opens
-this configuration within Transactions.
-Quick projections and broader searches show their own scope and coverage.
+Waivers & Free Agents searches the snapshot?s explicitly available, unowned player pool by name, position and acquisition status. Select one add and optionally one drop from the manager?s roster. Submission is explicit and uses the existing standalone action-search service with a bounded balanced preset (25 paths per arm, at most four evaluated states, 125 total paths, one worker and a 30-second budget). A search may also test a legal add-only path. A waiver outcome is conditional on winning the claim. This workflow supplies no claim-success probability. The service enforces full-week admission, transaction legality and source-bound acquisition overflow verification. The verified acquisition exception does not authorize trade or combined-search overflow.
 
-Discover presents bounded projected exchanges first, with retained action
-searches in a disclosure. Open an evaluated exchange to inspect the existing
-unchanged and hypothetical season outcomes directly in Discover. This review
-does not submit another analysis or change the current draft. An evaluated exchange can open in Evaluate when its
-single ordered trade, explicit ownership changes and effective timeline agree
-with the active snapshot. Live trades retain the exact resolved week. A
-structural candidate opens as a starting-roster edit only in the absence of
-live context. A supported exchange loads into an empty draft. Existing work requires explicit replacement confirmation. Retained search paths remain inspectable because their
-result contract does not establish a reproducible editable timeline.
+Trade Finder uses the existing projected exchanges and supports handoff of a validated timed exchange to Trade Analyzer. Trade Analyzer retains the full builder and multi-step scenario controls. A supported exchange loads into an empty draft. Existing work requires explicit replacement confirmation. Trade Finder keeps the full action-search form under **Advanced action searches**. Submission remains explicit. Monitoring and cancellation remain in run operations. Retained search paths remain inspectable because their result contract does not establish a reproducible editable timeline.
 
-Discover defaults to the newest usable completed search for the snapshot. Prior analyses lists completed trade comparisons and searches scoped to the active snapshot, from the available run-list page, with explicit availability states. Reopening evidence does not resubmit work.
-
-Prior Analyses prioritizes completed acquisition searches for the selected manager's team and can filter to those searches. The list shows the recorded requesting team and run timing. Opening a result restores its exact run in Discover, including coverage, precision and ranking limits. The result describes the waiver pool recorded with that snapshot.
+Saved Analyses prioritizes completed acquisition searches for the selected manager and active snapshot from the available run-list page. Earlier snapshots are marked separately. The read-only evidence route loads the exact run and its original saved snapshot, including after reload. It shows the original horizon, coverage, paired uncertainty where available, and precision and ranking limits. A result describes the pool and roster in its own snapshot. Opening evidence never resubmits work.
 
 Discovery uses **25-row server pages**, with global backend filtering/sorting before pagination. UI filters expose ordering, transaction authorization, acquisition condition and evaluated status. Sorts expose requester impact high/low, most paths and candidate ID. Backend allowlists own supported query semantics; the browser does not download/re-rank a partial universe as exhaustive. Summary exposes coverage/evaluation/precision/ranking, stop reason, retained paths and unique completed states independently.
 

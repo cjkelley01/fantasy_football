@@ -6,6 +6,7 @@ import { commandTeamColor } from "./commandTeamIdentity";
 import { ObservedTeam } from "./TeamOverview";
 import { ProjectedBracket } from "./ProjectedBracket";
 import { ProjectedBaseline, ProjectionReadiness } from "./ProjectedBaseline";
+import {hasObservedBenchOverflow} from "./lib/rosterCapacity";
 import { api, ApiError, projectedBaselinePolicy } from "./lib/api";
 import type { BackgroundBaselineResultSummary, BackgroundRunRecord, BaselineAnalysisRequest, ProjectedBaselineResult, ProbabilityValue, SnapshotSummary, TeamProbabilityResult, TeamSummary } from "./types/api";
 
@@ -165,20 +166,6 @@ function useBaselineForecast(snapshot: SnapshotSummary, runs: readonly Backgroun
 type Focus = { selected: number | undefined; onSelect: (id: number) => void };
 
 const noRequests: ReadonlyMap<string,ForecastRequest> = new Map();
-
-function hasObservedBenchOverflow(snapshot: SnapshotSummary) {
-  const bench = new Map(snapshot.league_structure?.lineup_slot_capacities
-    .filter(([, , kind]) => kind === "bench").map(([slot, capacity]) => [slot, capacity]));
-  const counts = new Map<string, number>();
-  return snapshot.roster_assignments.some(row => {
-    const capacity = bench.get(row.lineup_slot_id);
-    if (capacity === undefined) return false;
-    const key = `${row.team_id}:${row.lineup_slot_id}`;
-    const count = (counts.get(key) ?? 0) + 1;
-    counts.set(key, count);
-    return count > capacity;
-  });
-}
 
 function useVerifiedOverflowForecast(snapshot: SnapshotSummary, enabled: boolean, completionKey: string) {
   const [read, setRead] = useState<{

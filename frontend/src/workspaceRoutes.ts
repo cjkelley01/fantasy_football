@@ -1,9 +1,11 @@
 const paths = {
   home: "/home",
   transactions: "/transactions",
+  waivers: "/transactions/waivers",
   team: "/my-team/overview",
   opportunities: "/transactions/discover",
   priorAnalyses: "/transactions/prior-analyses",
+  transactionEvidence: "/transactions/evidence",
   trades: "/transactions/evaluate",
   league: "/league/overview",
   playoffs: "/league/playoff-race",
@@ -16,8 +18,9 @@ const paths = {
 
 export type Destination = keyof typeof paths;
 export type WorkspaceRoute =
-  | { destination: Exclude<Destination, "history" | "simulation" | "baselineEvidence" | "matchups"> }
+  | { destination: Exclude<Destination, "history" | "simulation" | "baselineEvidence" | "matchups" | "transactionEvidence"> }
   | { destination: "baselineEvidence"; runId?: string }
+  | { destination: "transactionEvidence"; runId: string }
   | { destination: "simulation"; actionSearch?: true }
   | { destination: "history"; year?: number }
   | { destination: "matchups"; myTeam?: true };
@@ -30,15 +33,19 @@ export function readWorkspaceRoute(pathname: string): WorkspaceRoute {
   if (path === "/players-moves/trade-lab") return {destination:"trades"};
   const forecast = /^\/league\/baseline-evidence\/([\w-]+)$/.exec(path);
   if (forecast) return { destination: "baselineEvidence", runId: forecast[1] };
+  const evidence = /^\/transactions\/evidence\/([\w-]+)$/.exec(path);
+  if (evidence) return {destination:"transactionEvidence",runId:evidence[1]};
+  if (path === paths.transactionEvidence) return {destination:"priorAnalyses"};
   const archive = /^\/history\/seasons\/(\d{4})$/.exec(path);
   if (archive && Number(archive[1]) >= 2000) {
     return { destination: "history", year: Number(archive[1]) };
   }
   const destination = (Object.keys(paths) as Destination[]).find(key => paths[key] === path);
-  return { destination: destination ?? "home" };
+  return { destination: destination === "transactionEvidence" ? "priorAnalyses" : destination ?? "home" };
 }
 
 export function workspacePath(route: WorkspaceRoute): string {
+  if (route.destination === "transactionEvidence") return `${paths.transactionEvidence}/${encodeURIComponent(route.runId)}`;
   if (route.destination === "baselineEvidence" && route.runId) {
     return `${paths.baselineEvidence}/${encodeURIComponent(route.runId)}`;
   }
