@@ -63,14 +63,14 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   const visiblePrior = prior.filter(run=>
     (!manager || !onlyManagerAcquisitions || isManagerAcquisition(run)) &&
     (snapshotFilter==="all" || (snapshotFilter==="active")===(run.snapshot_id===snapshot.snapshot_id)));
-  return <article className="transactions-workspace">
+  return <article className="transactions-workspace" data-waivers={view==="waivers"}>
     <header className="transactions-mast">
       <div>
         {manager && <p className="eyebrow">{manager.display_name}</p>}
         <h1>Transactions</h1>
-        <p>Find an exchange, inspect its impact, or build your own.</p>
+        {view!=="waivers" && <p>Find an exchange, inspect its impact, or build your own.</p>}
         <p>Analysis horizon for this snapshot: weeks {snapshot.first_simulation_week}–{snapshot.final_simulation_week}.</p>
-        {Number.isFinite(retrieved.getTime()) && <p>
+        {view!=="waivers" && Number.isFinite(retrieved.getTime()) && <p>
           Snapshot retrieved <time dateTime={retrieved.toISOString()}>{snapshotTime.format(retrieved)}</time>
         </p>}
       </div>
@@ -94,7 +94,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
       <button type="button" onClick={()=>navigate("discover")}>Find a trade</button>
       <button type="button" onClick={()=>navigate("evaluate")}>Build a trade</button>
     </section>}
-    {view==="waivers" && <AcquisitionWorkspace snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
+    {view==="waivers" && <AcquisitionWorkspace key={JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256,managerTeamId])} snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
     <div hidden={view!=="discover"}>
       <OpportunityExplorer snapshot={snapshot} runs={runs} runListStatus={runListStatus} embedded
         managerTeamId={managerTeamId} onHandoff={handoff}

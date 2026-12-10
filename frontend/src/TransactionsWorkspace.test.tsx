@@ -318,3 +318,31 @@ test("filters available players by position independently of the name search",as
   expect(screen.getByRole("button",{name:/Available Quarterback/})).toBeVisible();
   expect(screen.queryByRole("button",{name:/Available Receiver/})).not.toBeInTheDocument();
 });
+
+test("lands on waivers, stages and replaces a filtered acquisition, and clears the draft without submitting",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const player=live.players.at(-1)!;
+  const detail={...live,live_scoring:undefined,players:[...live.players,
+    {...player,player_id:402,display_name:"River Back",default_position_id:2,acquisition_status:"WAIVERS"}]};
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/snapshots/"+detail.snapshot_id)?reply(detail):fallback(input,init));
+  window.history.replaceState(null,"","/transactions");
+  const user=userEvent.setup();
+  render(<App/>);
+  const browser=await screen.findByRole("region",{name:"Available players"});
+  const builder=screen.getByRole("complementary",{name:"Transaction builder"});
+  await user.selectOptions(within(browser).getByLabelText("Availability"),"WAIVERS");
+  await user.selectOptions(within(browser).getByLabelText("Position"),"RB");
+  expect(within(browser).queryByText("Available Receiver")).not.toBeInTheDocument();
+  await user.click(within(browser).getByRole("button",{name:"Stage River Back"}));
+  expect(within(builder).getByText("River Back")).toBeVisible();
+  await user.selectOptions(within(browser).getByLabelText("Availability"),"");
+  await user.selectOptions(within(browser).getByLabelText("Position"),"");
+  await user.click(within(browser).getByRole("button",{name:"Stage Available Receiver"}));
+  expect(within(builder).getByText("Available Receiver")).toBeVisible();
+  await user.click(within(builder).getByRole("button",{name:"Clear draft"}));
+  expect(within(builder).getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  await user.click(screen.getByRole("button",{name:/^Overview$/}));
+  expect(await screen.findByRole("heading",{name:"Choose a roster decision"})).toBeVisible();
+  expect(window.location.pathname).toBe("/transactions/overview");
+  expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && /runs\/action-search|analyses\/projected-baseline|refreshes/.test(String(url)))).toEqual([]);
+});

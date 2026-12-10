@@ -988,3 +988,35 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .team-observed-roster > .card-head { padding: 0 0 8px; }
 .team-observed-roster > .card-head p { margin-block: 4px 0; color: var(--muted); }
 .team-observed-roster .workspace-table td:nth-last-child(1) { font-size: 12px; }
+.acquisition-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px; align-items:start; }
+.acquisition-layout .card { margin:0; min-width:0; }
+.acquisition-layout h2 { margin:0 0 12px; }
+.acquisition-filters { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr); gap:10px; }
+.acquisition-filters label, .acquisition-builder label { display:grid; gap:5px; min-width:0; }
+.acquisition-table { width:100%; }
+.acquisition-table :is(th,td) { padding-block:6px; }
+.acquisition-table th[scope=row] { white-space:normal; letter-spacing:normal; }
+.acquisition-table td:last-child, .acquisition-table th:last-child { text-align:end; }
+.acquisition-table tr[data-staged=true] { background:var(--panel-2); }
+.acquisition-status { display:inline-block; border:1px solid var(--line); border-radius:5px; padding:2px 6px; white-space:nowrap; }
+.acquisition-status[data-waivers=true] { color:var(--uncertainty); }
+.acquisition-muted { color:var(--muted); }
+.acquisition-builder { position:sticky; top:80px; }
+.acquisition-builder header { display:flex; justify-content:space-between; align-items:start; gap:8px; }
+.acquisition-builder header button { flex-shrink:0; }
+.acquisition-draft-slot { padding:12px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
+.acquisition-draft-slot h3 { margin:0 0 8px; }
+.acquisition-draft-slot p { margin:4px 0 0; }
+.acquisition-draft-slot label + .player-identity { margin-top:10px; }
+.acquisition-builder .primary-button { width:100%; }
+.acquisition-blocked { border-left:3px solid var(--uncertainty); padding-left:8px; color:var(--uncertainty); }
+.acquisition-evidence { margin-top:12px; color:var(--muted); }
+.acquisition-evidence summary { cursor:pointer; }
+@media(max-width:950px) { .acquisition-layout { grid-template-columns:minmax(0,1fr); } .acquisition-builder { position:static; } }
+@media(max-width:600px) { .acquisition-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .acquisition-filters label:first-child { grid-column:1/-1; } }
+
+.gridironhq .transactions-workspace[data-waivers=true] .transactions-mast { margin-bottom:6px; padding-bottom:6px; }
+.acquisition-filters :is(input,select) { width:100%; min-width:0; }
+.acquisition-filters input[type=search] { padding:8px 10px; min-height:38px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); }
+.acquisition-draft-slot { padding:8px 10px; }
+.acquisition-builder > p { margin-block:6px; }
