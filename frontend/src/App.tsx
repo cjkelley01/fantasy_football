@@ -3,7 +3,7 @@ import { SavedForecastEvidence } from "./SavedForecast";
 import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
 import {useProjectedSeason} from "./useProjectedSeason";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Activity, CalendarDays, Database, FlaskConical, History, Menu, Moon, RefreshCw, Settings, ShieldCheck, Sun, Trophy, Users, X } from "lucide-react";
+import { Activity, CalendarDays, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./types/api";
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
@@ -20,15 +20,13 @@ import type { SnapshotRefreshResult } from "./types/api";
 import { readWorkspaceRoute, workspacePath, type Destination, type WorkspaceRoute } from "./workspaceRoutes";
 const PostseasonWorkspace = lazy(() => import("./PostseasonWorkspace"));
 
-type Theme = "dark" | "light";
-function initialTheme(): Theme {
-  const stored = localStorage.getItem("war-room-theme");
-  if (stored === "dark" || stored === "light") return stored;
-  return matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
-}
+const sidebarPreference = "gridironhq-sidebar-collapsed";
+const contextPreference = "gridironhq-league-season";
+const leagueSeason = (snapshot:SnapshotSummary) => `${snapshot.league_id}:${snapshot.season}`;
 
 export function App() {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [collapsed,setCollapsed]=useState(()=>localStorage.getItem(sidebarPreference)==="true");
+  const [viewingPeriods,setViewingPeriods]=useState<Record<string,number>>({});
   const [route, setRoute] = useState(() => readWorkspaceRoute(window.location.pathname));
   const [focusArchiveBracket, setFocusArchiveBracket] = useState(false);
   const { destination } = route;
@@ -54,6 +52,10 @@ export function App() {
   const runController=useRef<AbortController | undefined>(undefined);
   const activeController=useRef<AbortController|undefined>(undefined);
   const contextTrigger=useRef<HTMLButtonElement>(null);
+  function openContext(trigger:HTMLButtonElement) {
+    contextTrigger.current=trigger;
+    setContextOpen(true);
+  }
   const contextClose=useRef<HTMLButtonElement>(null);
   const menuTrigger=useRef<HTMLButtonElement>(null);
   const menuClose=useRef<HTMLButtonElement>(null);
@@ -104,8 +106,12 @@ export function App() {
       setProfileUnavailable(profile===undefined);
       setLastCheck(profile?.last_successful_check_at_utc ? {leagueId:profile.league_id, season:profile.season, finishedAt:profile.last_successful_check_at_utc} : undefined);
       const currentSnapshots=[...(profile?nextSnapshots.filter(item=>item.league_id===profile.league_id&&item.season===profile.season):nextSnapshots)].sort((a,b)=>Date.parse(b.retrieval_finished_at_utc)-Date.parse(a.retrieval_finished_at_utc)||Date.parse(b.published_at_utc)-Date.parse(a.published_at_utc));
-      if (currentSnapshots.length) {
-        const id = currentSnapshots[0].snapshot_id;
+      const savedContext = localStorage.getItem(contextPreference);
+      const rememberedGroup = savedContext ? nextSnapshots.filter(item=>leagueSeason(item)===savedContext) : [];
+      const remembered = rememberedGroup.find(item=>item.snapshot_id===localStorage.getItem("war-room-snapshot")) ??
+        rememberedGroup.sort((a,b)=>b.retrieval_finished_at_utc.localeCompare(a.retrieval_finished_at_utc))[0];
+      if (remembered || currentSnapshots.length) {
+        const id = remembered?.snapshot_id ?? currentSnapshots[0].snapshot_id;
         const detail=await api.snapshot(id,signal);
         if(signal?.aborted||version!==requestVersion.current)return;
         setSelected(detail); localStorage.setItem("war-room-snapshot",id);
@@ -118,7 +124,7 @@ export function App() {
   };
 
   useEffect(()=>{const controller=new AbortController();activeController.current=controller;void load(controller.signal);return()=>{requestVersion.current++;controller.abort();};},[]);
-  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem("war-room-theme",theme);},[theme]);
+  useEffect(()=>{localStorage.setItem(sidebarPreference,String(collapsed));},[collapsed]);
   useEffect(()=>drawerFocus(contextOpen,contextPanel,contextClose,contextTrigger,setContextOpen),[contextOpen]);
   useEffect(()=>drawerFocus(menuOpen,menuPanel,menuClose,menuTrigger,setMenuOpen),[menuOpen]);
   useEffect(() => {
@@ -131,7 +137,7 @@ export function App() {
   const chooseSnapshot=async(id:string)=>{
     activeController.current?.abort();const controller=new AbortController();activeController.current=controller;const version=++requestVersion.current;
     setLoading(true);setError(undefined);
-    try{const detail=await api.snapshot(id,controller.signal);if(controller.signal.aborted||version!==requestVersion.current)return;setPreferredRun(null);setSelected(detail);localStorage.setItem("war-room-snapshot",id);}
+    try{const detail=await api.snapshot(id,controller.signal);if(controller.signal.aborted||version!==requestVersion.current)return;setPreferredRun(null);setSelected(detail);localStorage.setItem("war-room-snapshot",id);localStorage.setItem(contextPreference,leagueSeason(detail));}
     catch(cause){if(!(cause instanceof DOMException&&cause.name==="AbortError")&&version===requestVersion.current)setError(cause instanceof ApiError?cause:new ApiError("Snapshot could not be loaded.",-1));}
     finally{if(!controller.signal.aborted&&version===requestVersion.current)setLoading(false);}
   };
@@ -199,32 +205,86 @@ export function App() {
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
+  const viewingKey = selected ? `gridironhq-week:${leagueSeason(selected)}` : "";
+  const periods = [...(selected?.matchup_periods ?? [])].sort((a,b)=>a.scoring_weeks[0]-b.scoring_weeks[0]);
+  const rememberedPeriod = viewingKey ? viewingPeriods[viewingKey] ?? Number(localStorage.getItem(viewingKey)) : undefined;
+  const viewingPeriod = periods.some(p=>p.matchup_period_id===rememberedPeriod) ? rememberedPeriod : undefined;
+  function selectViewingPeriod(id:number) {
+    if (!viewingKey || !periods.some(p=>p.matchup_period_id===id)) return;
+    setViewingPeriods(previous=>({...previous,[viewingKey]:id}));
+    localStorage.setItem(viewingKey,String(id));
+  }
+  const defaultPeriod=periods.find(p=>p.scoring_weeks.includes(selected?.live_scoring?.current_scoring_period ?? -1));
+  const contextOptions=new Map<string,SnapshotSummary>();
+  for (const snapshot of snapshots) {
+    const key=leagueSeason(snapshot);
+    const current=contextOptions.get(key);
+    if (!current || current.retrieval_finished_at_utc<snapshot.retrieval_finished_at_utc) contextOptions.set(key,snapshot);
+  }
+  const matchingCheck=selected && lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined;
+  const contextChooser=<label className="shell-context"><span>League / season</span>
+    <select aria-label="League and season" value={selected?leagueSeason(selected):""} disabled={!contextOptions.size||loading}
+      onChange={event=>{const snapshot=contextOptions.get(event.target.value);if(snapshot)void chooseSnapshot(snapshot.snapshot_id);}}>
+      {!selected && <option value="">No league selected</option>}
+      {[...contextOptions].map(([key,snapshot])=><option key={key} value={key}>{snapshot.league_name ?? `League ${snapshot.league_id}`} / {snapshot.season}</option>)}
+    </select>
+  </label>;
+
   const activeRuns=runs.filter(run=>["queued","running","cancel_requested"].includes(run.status));
   const acceptPublication=useCallback((publication:SnapshotRefreshResult)=>{const snapshot=publication.snapshot;
     const finishedAt=publication.refresh.finished_at_utc;
     if (finishedAt) setLastCheck({leagueId:snapshot.league_id, season:snapshot.season, finishedAt});
     requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);},[]);
 
-  return <div className={homeRoute?"app-shell home-route":"app-shell"}>
+  return <div className={`app-shell gridironhq ${homeRoute?"home-route":""} ${collapsed?"sidebar-collapsed":""}`}>
     <a className="skip-link" href="#main-content">Skip to analytical content</a>
-    <header className="app-header" aria-label="War Room">
-      <div className="brand"><div className="brand-mark"><Trophy/></div><div><strong>War Room</strong><span>Fantasy intelligence</span></div></div>
+    <header className="app-header" aria-label="GridironHQ">
+      <div className="shell-mobile-brand"><Wordmark/></div>
+      <span className="shell-breadcrumb">{navigationLabel(destination,actionSearch)}</span>
       <div className="header-tools">
-        <div className="snapshot-control header-snapshot-stamp"><strong>{selected?.league_name??"Current league"}</strong>{selected&&<small>Retrieved {formatDate(selected.retrieval_finished_at_utc)}</small>}</div>
+        {periods.length>0 && <label className="header-week"><span>Viewing week</span>
+          <select aria-label="Viewing week" value={viewingPeriod ?? defaultPeriod?.matchup_period_id ?? ""}
+            onChange={event=>selectViewingPeriod(Number(event.target.value))}>
+            {!defaultPeriod && viewingPeriod===undefined && <option value="">Choose a week</option>}
+            {periods.map(p=><option key={p.matchup_period_id} value={p.matchup_period_id}>
+              {p.scoring_weeks.length===1?"Week":"Weeks"} {p.scoring_weeks.join("–")}</option>)}
+          </select></label>}
+        <div className="snapshot-control header-snapshot-stamp"><strong>{selected?.league_name??"Current league"}</strong>{selected&&<small>Retrieved {formatDate(selected.retrieval_finished_at_utc)}</small>}
+          <small>{matchingCheck?`Checked ${formatDate(matchingCheck)}`:"No verified source check"}</small></div>
         <button className="icon-button" aria-label="Refresh ESPN league" onClick={()=>setRefreshOpen(true)}><RefreshCw/></button>
         <div className="connection-state" title={health?"Local analytical service connected":loading?"Connecting to local analytical service":"Local analytical service offline"}><span className={`status-dot ${health?"online":""}`}/><span>{health?"Connected":loading?"Connecting":"Offline"}</span></div>
         <button id="run-operations" type="button" className="run-indicator" aria-label="Open run operations" onClick={()=>navigate("simulation")}><Activity aria-hidden="true"/><span aria-live="polite"><span>{runListStatus==="loading"?"Loading run list":runListStatus==="unavailable"?"Run list unavailable":activeRuns.length?`${activeRuns.length} active`:"No active runs"}</span></span></button>
-        <button className="icon-button" aria-label={`Use ${theme==="dark"?"light":"dark"} theme`} onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button>
-        <button ref={contextTrigger} className="icon-button" aria-label="Open league context" onClick={()=>setContextOpen(true)}><Settings/></button>
+        <button className="icon-button" aria-label="Open league context" onClick={event=>openContext(event.currentTarget)}><Settings/></button>
         <button id="open-workspace-menu" ref={menuTrigger} className="icon-button menu-trigger" aria-label="Open navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)}><Menu/></button>
       </div>
       <ManagerSelector state={managerState}/>
     </header>
     <div className="workspace-layout">
-      <div className="workspace-sidebar"><NavButtons destination={actionSearch?"opportunities":destination} navigate={navigate}/></div>
+      <aside className="workspace-sidebar">
+        <div className="sidebar-brand"><Wordmark/><button type="button" className="icon-button sidebar-toggle" aria-expanded={!collapsed}
+          aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} onClick={()=>setCollapsed(value=>!value)}>
+          {collapsed?<PanelLeftOpen aria-hidden="true"/>:<PanelLeftClose aria-hidden="true"/>}</button></div>
+        {!collapsed ? contextChooser : <button type="button" className="sidebar-context-toggle" title="Choose league and season"
+          aria-label="Choose league and season" onClick={event=>openContext(event.currentTarget)}><Users aria-hidden="true"/></button>}
+        <NavButtons destination={actionSearch?"opportunities":destination} navigate={navigate}/>
+        <p className="sidebar-footer">{health?"Connected":"Service unavailable"} / Local private beta</p>
+      </aside>
       <div className="workspace-content">
     <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
-    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState}
+    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<div className="surface workspace-page">
+      <header className="workspace-page-heading"><h1>Settings</h1><p>Think ahead. Play smarter.</p></header>
+      <section className="card"><h2>Local workspace</h2>
+        <p>{health?"Local service connected":"Local service unavailable"}</p>
+        <button type="button" className="workspace-action" onClick={()=>setCollapsed(value=>!value)}>{collapsed?"Expand":"Collapse"} desktop sidebar</button>
+        <button type="button" className="workspace-action" onClick={event=>openContext(event.currentTarget)}>Source and build details</button>
+        <button type="button" className="workspace-action" onClick={()=>setRefreshOpen(true)}>Refresh details</button>
+      </section>
+      <section className="card"><h2>Advanced tools</h2>
+        <button type="button" className="workspace-action" onClick={()=>navigate("simulation")}>Simulation Center</button>
+        <button type="button" className="workspace-action" onClick={()=>go({destination:"simulation",actionSearch:true})}>Advanced action search</button>
+        <button type="button" className="workspace-action" onClick={()=>navigate("baselineEvidence")}>Retained forecast evidence</button>
+      </section>
+    </div>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       runs={runs} runListStatus={runListStatus} openTransaction={runId=>go({destination:"transactionEvidence",runId})}
       openSavedAnalyses={()=>navigate("priorAnalyses")}
@@ -241,7 +301,7 @@ export function App() {
       </div>
     </div>:destination==="playoffs"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="playoff-race-heading" tabIndex={-1}>Playoff Race</h1></header>
-      <Suspense fallback={<p role="status">Opening Playoff Race?</p>}><PostseasonWorkspace key={forecastSnapshotKey}
+      <Suspense fallback={<p role="status">Opening Playoff Race...</p>}><PostseasonWorkspace key={forecastSnapshotKey}
       snapshot={selected} teamId={managerState.team?.team_id} projection={projection}
       prepareProjection={()=>setProjectionRequest({route,snapshotId:selected.snapshot_id})}
       openEvidence={runId=>go({destination:"baselineEvidence",runId})}
@@ -257,17 +317,19 @@ export function App() {
       managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="waivers"?"waivers":destination==="transactions"?"overview":"discover"} advancedInitially={actionSearch}
       runs={runs} runListStatus={runListStatus}
       navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactions"})}
-      loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
+      loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
       projected={projection.state.status==="available"?projection.state.result:undefined} openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
       </div>
     </div>
     {(menuOpen||contextOpen)&&<div className="scrim" aria-hidden="true" onClick={()=>{setMenuOpen(false);setContextOpen(false);}}/>}
     {menuOpen&&<aside ref={menuPanel} className="mobile-menu open" role="dialog" aria-modal="true" aria-label="Mobile primary navigation">
-      <div className="drawer-head"><div className="brand"><div className="brand-mark"><Trophy/></div><div><strong>War Room</strong><span>Navigation</span></div></div><button ref={menuClose} disabled={!menuOpen} className="icon-button" aria-label="Close navigation" onClick={()=>{setMenuOpen(false);restoreDrawerTrigger(menuTrigger.current);}}><X/></button></div>
+      <div className="drawer-head"><Wordmark/><button ref={menuClose} disabled={!menuOpen} className="icon-button" aria-label="Close navigation" onClick={()=>{setMenuOpen(false);restoreDrawerTrigger(menuTrigger.current);}}><X/></button></div>
+      {contextChooser}
       <NavButtons destination={actionSearch?"opportunities":destination} navigate={navigate}/>
     </aside>}
     <aside ref={contextPanel} className={`context-panel ${contextOpen?"context-open":""}`} role="dialog" aria-modal={contextOpen||undefined} aria-label="League context" aria-hidden={!contextOpen}>
       <div className="context-head"><div><span className="eyebrow">Decision context</span><h2>Source & build</h2></div><button ref={contextClose} disabled={!contextOpen} className="icon-button" aria-label="Close league context" onClick={()=>{setContextOpen(false);restoreDrawerTrigger(contextTrigger.current);}}><X/></button></div>
+      {collapsed && contextOpen && contextChooser}
       {snapshots.length > 0 && <details><summary>Saved snapshots</summary><label className="snapshot-control"><span>League</span><select aria-label="Active snapshot" aria-busy={loading} value={selected?.snapshot_id??""} disabled={!snapshots.length} onChange={event=>void chooseSnapshot(event.target.value)}>{!selected && <option value="" disabled>Choose a saved snapshot</option>}{snapshots.map(item=><option key={item.snapshot_id} value={item.snapshot_id}>{item.league_name??`League ${item.league_id}`} · {item.season}</option>)}</select></label></details>}
       {selected?<><Info label="Snapshot" value={selected.snapshot_id}/><Info label="Published" value={formatDate(selected.published_at_utc)}/><Info label="Canonical model" value={`Schema v${selected.canonical_schema_version}`}/><Info label="Evidence sources" value={`${selected.source_count} linked`}/><Info label="Simulation horizon" value={`Weeks ${selected.first_simulation_week}–${selected.final_simulation_week}`}/></>:<p>No snapshot selected.</p>}
       {health&&<div className="build-card"><ShieldCheck/><div><strong>API contract {health.api_schema_version}</strong><span>{health.package_version} · {health.build_revision??"revision unavailable"}</span></div></div>}
@@ -275,37 +337,43 @@ export function App() {
   </div>;
 }
 
-function NavButtons({
-  destination, navigate,
-}: { destination: Destination; navigate: (id: Destination) => void }) {
-  const section = destination==="trades" || destination==="opportunities" || destination==="priorAnalyses" || destination==="waivers" || destination==="transactionEvidence" ? "transactions" :
-    destination==="baselineEvidence" ? "playoffs" : destination;
-  return (
-    <nav className="product-primary" aria-label="Primary navigation">
-      <button type="button" className={section==="home"?"active":""} aria-current={section==="home"?"page":undefined}
-        onClick={()=>navigate("home")}><Users aria-hidden="true"/>Home</button>
-      <button type="button" className={section==="team"?"active":""} aria-current={section==="team"?"page":undefined}
-        onClick={()=>navigate("team")}><Users aria-hidden="true"/>My Team</button>
-      <div className="product-nav-group" role="group" aria-label="League">
-        <span aria-hidden="true">League</span>
-        <button type="button" className={section==="league"?"active":""} aria-current={section==="league"?"page":undefined}
-          onClick={()=>navigate("league")}><Users aria-hidden="true"/>League Overview</button>
-        <button type="button" className={section==="playoffs"?"active":""} aria-current={section==="playoffs"?(destination==="playoffs"?"page":"location"):undefined}
-          onClick={()=>navigate("playoffs")}><Trophy aria-hidden="true"/>Playoff Race</button>
-        <button type="button" className={section==="matchups"?"active":""} aria-current={section==="matchups"?"page":undefined}
-          onClick={()=>navigate("matchups")}><CalendarDays aria-hidden="true"/>League Matchups</button>
-      </div>
-      <div className="product-nav-group" role="group" aria-label="History">
-        <span aria-hidden="true">History</span>
-        <button type="button" className={section==="history"?"active":""} aria-current={section==="history"?"page":undefined}
-          onClick={()=>navigate("history")}><History aria-hidden="true"/>Season Archive</button>
-        <button type="button" className={section==="records"?"active":""} aria-current={section==="records"?"page":undefined}
-          onClick={()=>navigate("records")}><Trophy aria-hidden="true"/>Records &amp; Leaderboards</button>
-      </div>
-      <button type="button" className={section==="transactions"?"active":""} aria-current={section==="transactions"?(destination==="transactions"?"page":"location"):undefined}
-        onClick={()=>navigate("transactions")}><FlaskConical aria-hidden="true"/>Transactions</button>
-    </nav>
-  );
+const navigationGroups = [
+  {label:"Manage",items:[["home","Home",Users],["team","My Team",Users],["transactions","Transactions",FlaskConical]]},
+  {label:"League",items:[["league","League Overview",Users],["matchups","Matchups",CalendarDays],["playoffs","Playoff Race",Trophy]]},
+  {label:"History",items:[["history","Season Archive",History],["records","Record Book",Trophy]]},
+] as const;
+
+function primaryDestination(destination:Destination):Destination {
+  if (["trades","opportunities","priorAnalyses","waivers","transactionEvidence"].includes(destination)) return "transactions";
+  return destination==="baselineEvidence" ? "playoffs" : destination;
+}
+
+function navigationLabel(destination:Destination,actionSearch:boolean) {
+  if (actionSearch) return "Transactions";
+  if (destination==="simulation") return "Simulation Center";
+  if (destination==="settings") return "Settings";
+  return navigationGroups.flatMap(group=>group.items.map(([id,label])=>({id,label})))
+    .find(item=>item.id===primaryDestination(destination))?.label;
+}
+
+function Wordmark() {
+  return <div className="shell-wordmark"><strong>Gridiron<span>HQ</span></strong><small>Fantasy football intelligence</small></div>;
+}
+
+function NavButtons({destination,navigate}:{destination:Destination;navigate:(id:Destination)=>void}) {
+  const section=primaryDestination(destination);
+  function button(id:Destination,label:string,Icon:typeof Users) {
+    return <button key={id} type="button" title={label} aria-label={label} className={section===id?"active":""}
+      aria-current={section===id?(destination===id?"page":"location"):undefined} onClick={()=>navigate(id)}>
+      <Icon aria-hidden="true"/><span>{label}</span></button>;
+  }
+  return <nav className="product-primary" aria-label="Primary navigation">
+    {navigationGroups.map(group=><div key={group.label} className="product-nav-group" role="group" aria-label={group.label}>
+      <span aria-hidden="true">{group.label}</span>
+      {group.items.map(([id,label,Icon])=>button(id,label,Icon))}
+    </div>)}
+    <div className="sidebar-settings">{button("settings","Settings",Settings)}</div>
+  </nav>;
 }
 
 function restoreDrawerTrigger(trigger: HTMLButtonElement | null) {

@@ -4,17 +4,20 @@ import { ManagerSelectionStatus, type useManagerPerspective } from "./ManagerPer
 import { api } from "./lib/api";
 import type { RecentLeagueResults, SnapshotSummary } from "./types/api";
 
-export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, openTransactions }: {
+export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, openTransactions, viewingPeriod, selectViewingPeriod }: {
   snapshot: SnapshotSummary;
   managerState: ReturnType<typeof useManagerPerspective>;
   myTeam: boolean;
   changeScope: (myTeam: boolean) => void;
   openTransactions: () => void;
+  viewingPeriod?:number;
+  selectViewingPeriod?:(id:number)=>void;
 }) {
   const team = managerState.team;
   const [selected, setSelected] = useState<number>();
   const [results, setResults] = useState<readonly RecentLeagueResults[] | null>();
   const [error, setError] = useState(false);
+  useEffect(()=>setSelected(undefined),[viewingPeriod]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,7 +42,7 @@ export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, op
   const ordered = [...periods.entries()].sort(([, a], [, b]) => a[0] - b[0]);
   const currentWeek = snapshot.live_scoring?.current_scoring_period;
   const current = ordered.find(([, weeks]) => currentWeek !== undefined && weeks.includes(currentWeek));
-  const periodId = selected ?? current?.[0] ?? results?.at(-1)?.matchup_period_id ?? ordered[0]?.[0];
+  const periodId = selected ?? viewingPeriod ?? current?.[0] ?? results?.at(-1)?.matchup_period_id ?? ordered[0]?.[0];
   const includesTeam = (item: { home_team_id: number | null; away_team_id: number | null }) =>
     !myTeam || (team != null && (item.home_team_id === team.team_id || item.away_team_id === team.team_id));
   const periodResult = results?.find(item => item.matchup_period_id === periodId);
@@ -55,7 +58,13 @@ export function LeagueMatchups({ snapshot, managerState, myTeam, changeScope, op
       <div><h1>League Matchups</h1><p>{snapshot.league_name ?? "Current league"} · {snapshot.season}</p></div>
       {ordered.length > 0 && <label className="snapshot-control">
         <span>Matchup period</span>
-        <select aria-label="Matchup period" value={periodId} onChange={event => setSelected(Number(event.target.value))}>
+        <select aria-label="Matchup period" value={periodId} onChange={event=>{
+          const id=Number(event.target.value);
+          if (selectViewingPeriod && snapshot.matchup_periods.some(period=>period.matchup_period_id===id)) {
+            setSelected(undefined);
+            selectViewingPeriod(id);
+          } else setSelected(id);
+        }}>
           {ordered.map(([id, weeks]) => <option key={id} value={id}>
             {weeks.length === 1 ? "Week" : "Weeks"} {weeks.join("–")}
           </option>)}
