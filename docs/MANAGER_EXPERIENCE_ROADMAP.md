@@ -127,9 +127,9 @@ Status pending product approval. The [Transactions page specification](gridironh
 
 ### Interactive checkpoints
 
-1. **A ? Browse and build.** Open a separate local worktree and unused port before trade or final integration work. Show the functional eight-plus-four layout, shared identity rows, filtering, free-agent/waiver distinctions, legal add/drop builder state and a blocked case. Use sanitized fixtures for shareable screenshots. Use authorized copied saved CGL evidence where available. Provide the URL, exact commit, evidence mode and screenshots at 1440 x 900 and 1280 x 720. Stop for product feedback.
-2. **B ? Trades and retained results.** After A is accepted, preview Trade Finder through Analyzer, the multi-player builder, both-side impact where supplied, exact saved results and compatible comparisons. Show incomplete, conditional and unsupported states with separately eligible evidence. Update the isolated preview and provide screenshots and the revision. Stop for product feedback.
-3. **C ? Integration and review.** After B is accepted, finish the responsive and accessible workflow, validate the evidence journeys below, and open one implementation PR for independent technical and visual review. Product approval is required before merge.
+1. **A - Browse and build.** Open a separate local worktree and unused port before trade or final integration work. Show the functional eight-plus-four layout, shared identity rows, filtering, free-agent/waiver distinctions, legal add/drop builder state and a blocked case. Use sanitized fixtures for shareable screenshots. Use authorized copied saved CGL evidence where available. Provide the URL, exact commit, evidence mode and screenshots at 1440 x 900 and 1280 x 720. Stop for product feedback.
+2. **B - Trades and retained results.** After A is accepted, preview Trade Finder through Analyzer, the multi-player builder, both-side impact where supplied, exact saved results and compatible comparisons. Show incomplete, conditional and unsupported states with separately eligible evidence. Update the isolated preview and provide screenshots and the revision. Stop for product feedback.
+3. **C - Integration and review.** After B is accepted, finish the responsive and accessible workflow, validate the evidence journeys below, and open one implementation PR for independent technical and visual review. Product approval is required before merge.
 
 ### Acceptance and dependencies
 
