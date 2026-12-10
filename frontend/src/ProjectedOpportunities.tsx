@@ -1,5 +1,7 @@
 ﻿import {useEffect, useRef, useState} from "react";
 import {api} from "./lib/api";
+import {PlayerIdentity} from "./PlayerIdentity";
+import {positionName} from "./SimulationCenter";
 import {ProjectedTradeResult} from "./ProjectedTradeResult";
 import {replayDraft, type DiscoveryDraft, type DraftTransfer} from "./TradeLab";
 import type {ProjectedOpportunityResult, SnapshotSummary} from "./types/api";
@@ -94,7 +96,21 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
   const compared = result?.candidates.filter(row=>selected.includes(row.candidate_id)) ?? [];
   const points = (season: NonNullable<ProjectedOpportunityResult["baseline"]>, id:number) =>
     season.season.teams.find(row=>row.team_id===id)?.final_regular_standing.points_for.toFixed(1) ?? "Unavailable";
-  return <section className="analytics-panel" aria-labelledby="projected-opportunities-title">
+  const teams = new Map(snapshot.teams.map(row=>[row.team_id,row]));
+  const players = new Map(snapshot.players.map(row=>[row.player_id,row]));
+  const rosterSummary=(id:number)=>{
+    const counts=new Map<number,number>();
+    for(const row of snapshot.roster_assignments){
+      if(row.team_id!==id)continue;
+      const position=players.get(row.player_id)?.default_position_id;
+      if(position!==undefined)counts.set(position,(counts.get(position)??0)+1);
+    }
+    return <article className="trade-finder-roster"><h3>{teams.get(id)?.display_name ?? "Team unavailable"}</h3>
+      {counts.size ? <ul className="team-position-summary" aria-label="Saved roster composition">
+        {[...counts].sort(([a],[b])=>a-b).map(([position,count])=><li key={position}>{positionName(position)} <b>{count}</b></li>)}
+      </ul> : <p>Saved roster composition unavailable.</p>}</article>;
+  };
+  return <section className="card trade-finder" aria-labelledby="projected-opportunities-title">
     <h2 id="projected-opportunities-title">Projected trade opportunities</h2>
     <p>Compare up to six one-for-one exchanges against the unchanged season.</p>
     <div className="transaction-search"><label>Requesting team <select value={team} onChange={event => {clear(); setTeam(Number(event.target.value));}}>
@@ -106,14 +122,19 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
     <button className="primary-button" onClick={() => void search()} disabled={busy || !team || !counterparty || team === counterparty}>
       {busy ? "Evaluating exchanges..." : "Find projected trades"}
     </button></div>
+    <div className="participant-comparisons">{rosterSummary(team)}{rosterSummary(counterparty)}</div>
     {error && <p role="alert">{error}</p>}
     {result && <>
-      <p role="status">{result.candidates.length} retained candidates from {result.generated_candidates} generated.
-        {" "}{result.evaluations.length} distinct season evaluations.
-        {!result.candidate_coverage_complete && ` Candidate coverage incomplete. ${result.truncation_reason ?? ""}`}
-        {!result.evaluation_coverage_complete && " Evaluation coverage incomplete."}
-      </p>
-      <p>Each comparison shows one projected outcome. No probability ranking is calculated.</p>
+      {(!result.candidate_coverage_complete || !result.evaluation_coverage_complete) && <p role="status" className="trade-coverage-notice">
+        {!result.candidate_coverage_complete && "Candidate coverage incomplete. "}
+        {!result.evaluation_coverage_complete && "Evaluation coverage incomplete."}
+      </p>}
+      <p>Deterministic projections against the unchanged roster. No probability ranking is calculated.</p>
+      <details className="trade-finder-evidence"><summary>Search coverage and evidence</summary>
+        <p>{result.candidates.length} retained candidates from {result.generated_candidates} generated.
+          {" "}{result.evaluations.length} distinct season evaluations.</p>
+        {result.truncation_reason && <p>{result.truncation_reason}</p>}
+      </details>
       {compared.length===2 && result.baseline && <section aria-label="Projected trade comparison">
         <h3>Compare two projected exchanges</h3>
         <p>Both options use this search?s unchanged season. This deterministic projection has no probability intervals.</p>
@@ -134,15 +155,34 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
         </table></div>
       </section>}
       {result.candidates.map(candidate => {
+        const baseline = result.baseline;
         const season = candidate.evaluation_index === null ? null : result.evaluations[candidate.evaluation_index];
-        const draft = result.baseline && season ? discoveryDraft(snapshot,candidate,team,counterparty) :
+        const draft = baseline && season ? discoveryDraft(snapshot,candidate,team,counterparty) :
           "A completed comparison is needed to verify the discovery candidate.";
-        return <details className="transaction-candidate" key={candidate.candidate_id}>
-          <summary>{candidate.explicit_changes.map(move => player(move.player_id)).join(" / ")}
-            {candidate.timeline.map(trade => ` / Week ${trade.scoring_week}`)}
-            {result.baseline && season && <small>Requester rank {rank(result.baseline,team)} to {rank(season,team)} / Counterparty rank {rank(result.baseline,counterparty)} to {rank(season,counterparty)}</small>}
-            {!season && <small>Unevaluated</small>}
-          </summary>
+        const timing = candidate.timeline.length ? candidate.timeline.map(trade=>trade.scoring_week).join(", ") : undefined;
+        return <article className="transaction-candidate trade-exchange-card" key={candidate.candidate_id} aria-label="Proposed exchange">
+          <header><h3>Proposed exchange</h3>
+            <span>{timing ? `Effective week ${timing}` : snapshot.live_scoring ? "Effective week unverified" : "Starting-roster edit"}</span>
+          </header>
+          <div className="participant-comparisons trade-candidate-sides">
+            {[team,counterparty].map(id=><section key={id}><h4>{teams.get(id)?.display_name ?? "Team unavailable"} sends</h4>
+              {candidate.explicit_changes.filter(move=>move.from_team_id===id).map(move=>{
+                const row=players.get(move.player_id);
+                return <div key={move.player_id}><PlayerIdentity name={player(move.player_id)}
+                  position={row && positionName(row.default_position_id)} nflTeam={row?.nfl_team_abbreviation} injuryStatus={row?.injury_status??null}/></div>;
+              })}
+            </section>)}
+          </div>
+          {baseline && season ? <section className="trade-candidate-impact" aria-label="Projected points consequences">
+            <h4>Projected regular-season points</h4>
+            <p>Unchanged roster to scenario</p>
+            <dl>{[team,counterparty].map(id=><div key={id}><dt>{teams.get(id)?.display_name ?? "Team unavailable"}</dt>
+              <dd>{points(baseline,id)} to {points(season,id)}</dd></div>)}</dl>
+          </section> : <p role="status">Projected consequences unavailable.</p>}
+          {candidate.limitation && <p role="status">{candidate.limitation}</p>}
+          <div className="trade-candidate-actions">
+          {onHandoff && (typeof draft==="string" ? <p>Editable evaluation unavailable. {draft}</p> :
+            <button type="button" className="primary-button" onClick={event=>onHandoff(draft,event.currentTarget)}>Open in Trade Analyzer</button>)}
           {typeof draft!=="string" && <label><input type="checkbox"
             checked={selected.includes(candidate.candidate_id)}
             disabled={selected.length===2 && !selected.includes(candidate.candidate_id)}
@@ -150,17 +190,18 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
               ? [...ids,candidate.candidate_id] : ids.filter(id=>id!==candidate.candidate_id))}/>
             Compare this projected exchange
           </label>}
-          {candidate.limitation && <p>{candidate.limitation}</p>}
-          {candidate.caveats.length > 0 && <ul>{candidate.caveats.map(text =>
-            <li key={text}>{text.replaceAll("_", " ")}</li>)}</ul>}
-          {onHandoff && (typeof draft==="string" ? <p>Editable evaluation unavailable. {draft}</p> :
-            <button type="button" className="primary-button" onClick={event=>onHandoff(draft,event.currentTarget)}>Open in Trade Analyzer</button>)}
-          {result.baseline && season && <ProjectedTradeResult snapshot={snapshot} result={{
-            ...candidate, scenario_id: candidate.candidate_id,
-            baseline: result.baseline.season, hypothetical: season.season,
-            baseline_final_roster: result.baseline.final_roster, hypothetical_final_roster: season.final_roster,
-          }}/>}
-        </details>;
+          </div>
+          {(candidate.caveats.length>0 || (baseline && season)) && <details className="trade-finder-evidence">
+            <summary>Candidate evidence and projected ranks</summary>
+            {candidate.caveats.length > 0 && <ul>{candidate.caveats.map(text =>
+              <li key={text}>{text.replaceAll("_", " ")}</li>)}</ul>}
+            {baseline && season && <ProjectedTradeResult snapshot={snapshot} result={{
+              ...candidate, scenario_id: candidate.candidate_id,
+              baseline: baseline.season, hypothetical: season.season,
+              baseline_final_roster: baseline.final_roster, hypothetical_final_roster: season.final_roster,
+            }} decisionFirst/>}
+          </details>}
+        </article>;
       })}
     </>}
   </section>;

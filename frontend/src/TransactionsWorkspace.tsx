@@ -63,18 +63,18 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   const visiblePrior = prior.filter(run=>
     (!manager || !onlyManagerAcquisitions || isManagerAcquisition(run)) &&
     (snapshotFilter==="all" || (snapshotFilter==="active")===(run.snapshot_id===snapshot.snapshot_id)));
-  return <article className="transactions-workspace">
+  return <article className="transactions-workspace" data-waivers={view==="waivers"}>
     <header className="transactions-mast">
       <div>
         {manager && <p className="eyebrow">{manager.display_name}</p>}
         <h1>Transactions</h1>
-        <p>Find an exchange, inspect its impact, or build your own.</p>
+        {view!=="waivers" && <p>Find an exchange, inspect its impact, or build your own.</p>}
         <p>Analysis horizon for this snapshot: weeks {snapshot.first_simulation_week}–{snapshot.final_simulation_week}.</p>
-        {Number.isFinite(retrieved.getTime()) && <p>
+        {Number.isFinite(retrieved.getTime()) && <p className={view==="waivers"?"transaction-freshness":undefined}>
           Snapshot retrieved <time dateTime={retrieved.toISOString()}>{snapshotTime.format(retrieved)}</time>
         </p>}
       </div>
-      <p className="transaction-readonly">Hypothetical analysis. War Room never submits a move to ESPN.</p>
+      <p className="transaction-readonly">For analysis only. No ESPN roster changes.</p>
     </header>
     <nav className="transaction-views" aria-label="Transactions views">
       <button type="button" aria-current={view==="overview"?"page":undefined} onClick={()=>navigate("overview")}>Overview</button>
@@ -94,7 +94,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
       <button type="button" onClick={()=>navigate("discover")}>Find a trade</button>
       <button type="button" onClick={()=>navigate("evaluate")}>Build a trade</button>
     </section>}
-    {view==="waivers" && <AcquisitionWorkspace snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
+    {view==="waivers" && <AcquisitionWorkspace key={JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256,managerTeamId])} snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
     <div hidden={view!=="discover"}>
       <OpportunityExplorer snapshot={snapshot} runs={runs} runListStatus={runListStatus} embedded
         managerTeamId={managerTeamId} onHandoff={handoff}

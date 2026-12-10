@@ -988,3 +988,75 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .team-observed-roster > .card-head { padding: 0 0 8px; }
 .team-observed-roster > .card-head p { margin-block: 4px 0; color: var(--muted); }
 .team-observed-roster .workspace-table td:nth-last-child(1) { font-size: 12px; }
+.acquisition-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px; align-items:start; }
+.acquisition-layout .card { margin:0; min-width:0; }
+.acquisition-layout h2 { margin:0 0 12px; }
+.acquisition-filters { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr); gap:10px; }
+.acquisition-filters label, .acquisition-builder label { display:grid; gap:5px; min-width:0; }
+.acquisition-table { width:100%; }
+.acquisition-table :is(th,td) { padding-block:6px; }
+.acquisition-table th[scope=row] { white-space:normal; letter-spacing:normal; }
+.acquisition-table td:last-child, .acquisition-table th:last-child { text-align:end; }
+.acquisition-table tr[data-staged=true] { background:var(--panel-2); }
+.acquisition-status { display:inline-block; border:1px solid var(--line); border-radius:5px; padding:2px 6px; white-space:nowrap; }
+.acquisition-status[data-waivers=true] { color:var(--uncertainty); }
+.acquisition-muted { color:var(--muted); }
+.acquisition-builder { position:sticky; top:80px; }
+.acquisition-builder header { display:flex; justify-content:space-between; align-items:start; gap:8px; }
+.acquisition-builder header button { flex-shrink:0; }
+.acquisition-draft-slot { padding:12px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
+.acquisition-draft-slot h3 { margin:0 0 8px; }
+.acquisition-draft-slot p { margin:4px 0 0; }
+.acquisition-draft-slot label + .player-identity { margin-top:10px; }
+.acquisition-builder .primary-button { width:100%; }
+.acquisition-blocked { border-left:3px solid var(--uncertainty); padding-left:8px; color:var(--uncertainty); }
+.acquisition-evidence { margin-top:12px; color:var(--muted); }
+.acquisition-evidence summary { cursor:pointer; }
+@media(max-width:950px) { .acquisition-layout { grid-template-columns:minmax(0,1fr); } .acquisition-builder { position:static; } }
+@media(max-width:600px) { .acquisition-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .acquisition-filters label:first-child { grid-column:1/-1; } }
+
+.gridironhq .transactions-workspace[data-waivers=true] .transactions-mast { margin-bottom:6px; padding-bottom:6px; }
+.acquisition-filters :is(input,select) { width:100%; min-width:0; }
+.acquisition-filters input[type=search] { padding:8px 10px; min-height:38px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); }
+.acquisition-draft-slot { padding:8px 10px; }
+.acquisition-builder > p { margin-block:6px; }
+.acquisition-recovery { border-top:1px solid var(--line); margin-top:8px; padding-top:12px; }
+.acquisition-recovery code { overflow-wrap:anywhere; }
+.acquisition-recovery button { margin:0 6px 6px 0; }
+.trade-finder { padding:18px; }
+.trade-finder h2 { margin:0 0 6px; }
+.trade-finder-roster h3 { margin:0 0 8px; font-size:14px; }
+.trade-finder .transaction-search { align-items:end; }
+.trade-candidate-sides { margin:10px 0; }
+.trade-candidate-sides h4, .trade-paired-comparison h4 { margin:0 0 8px; }
+.trade-paired-comparison dd { margin:4px 0 10px; }
+.trade-paired-comparison small { display:block; color:var(--muted); }
+.trade-staged-sides { display:grid; gap:8px; padding-inline:6px; }
+.trade-staged-sides span, .trade-staged-sides b { display:block; }
+.trade-builder { grid-template-columns:minmax(0,1fr) minmax(130px,.52fr) minmax(0,1fr); }
+.trade-builder .roster-panel > header { gap:6px; padding:10px; }
+.trade-builder .roster-panel select { min-width:0; max-width:75%; }
+.trade-builder .roster-tools { grid-template-columns:minmax(0,1fr) minmax(75px,.65fr); padding:8px; }
+.trade-builder .roster-tools select { max-width:100%; }
+.trade-builder .roster-list { height:320px; }
+.trade-builder .roster-list button { padding:5px; gap:4px; }
+.trade-builder .roster-list .player-identity { text-align:start; }
+@media(max-width:920px) { .trade-builder { display:flex; flex-direction:column; } }
+.transactions-mast .transaction-freshness { font-size:12px; }
+.trade-paired-comparison > article { padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+.trade-paired-comparison dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.trade-paired-comparison dt { color:var(--muted); }
+.trade-paired-comparison dd { text-align:start; }
+.trade-paired-comparison dd small { margin-top:3px; line-height:1.35; }
+@media(max-width:620px) { .trade-paired-comparison dl { grid-template-columns:1fr; } }
+.trade-exchange-card { padding:12px; }
+.trade-exchange-card > header { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.trade-exchange-card h3, .trade-exchange-card h4 { margin:0 0 6px; }
+.trade-exchange-card > header span, .trade-candidate-impact p { color:var(--muted); }
+.trade-coverage-notice { color:var(--uncertainty); border-inline-start:3px solid var(--uncertainty); padding-inline-start:8px; }
+.trade-candidate-impact dl { display:flex; flex-wrap:wrap; gap:8px 24px; margin:6px 0; }
+.trade-candidate-impact dd { margin:3px 0 0; font-weight:650; }
+.trade-candidate-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; margin-block:10px; }
+.trade-finder-evidence { margin-block:8px; color:var(--muted); }
+.trade-finder-evidence summary { cursor:pointer; }
+.trade-staged-sides > div { border:1px solid var(--line); background:var(--panel); padding:6px; border-radius:6px; overflow-wrap:anywhere; }

@@ -61,6 +61,7 @@ function mockServer(candidates:ProjectedOpportunityResult["candidates"]=[candida
 afterEach(()=>{
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   window.history.replaceState(null,"","/");
 });
 
@@ -107,19 +108,25 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   render(<App/>);
   await screen.findByRole("heading",{name:"Transactions"});
   await user.click(screen.getByRole("button",{name:"Find projected trades"}));
-  await user.click(await screen.findByText("Sanitized Player / Harbor Receiver / Week 9"));
+  const card=within(await screen.findByRole("article",{name:"Proposed exchange"}));
+  expect(card.getByText("Effective week 9")).toBeVisible();
+  expect(card.getByRole("heading",{name:"North Harbor sends"})).toBeVisible();
+  expect(card.getByRole("heading",{name:"Sunday Union sends"})).toBeVisible();
+  expect(card.getByRole("region",{name:"Projected points consequences"})).toBeVisible();
+  await user.click(card.getByText("Candidate evidence and projected ranks"));
   const comparison=within(screen.getByRole("region",{name:"Projected trade opportunities"}));
   expect(comparison.getByText(/Champion in each projection/)).toHaveTextContent(/North Harbor.*Sunday Union/);
-  const table=within(comparison.getByRole("table",{name:/Trade participants/}));
-  expect(table.getByRole("row",{name:/North Harbor.*811.40.*812.75/})).toBeVisible();
-  expect(table.getByRole("row",{name:/Sunday Union/})).toBeVisible();
+  const sides=within(comparison.getByRole("region",{name:"Participating team projections"}));
+  expect(sides.getByRole("heading",{name:"North Harbor"})).toBeVisible();
+  expect(sides.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
+  expect(sides.getByText("811.40 \u2192 812.75")).toBeVisible();
   expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/projected-scenario"))).toBe(false);
   await user.click(screen.getByRole("button",{name:"Open in Trade Analyzer"}));
   expect(window.location.pathname).toBe("/transactions/evaluate");
   const nav=within(screen.getByRole("navigation",{name:"Transactions views"}));
   expect(screen.queryByRole("region",{name:"Discovered exchange"})).not.toBeInTheDocument();
   expect(screen.getByRole("heading",{name:"Build the exchange"})).toHaveFocus();
-  expect(screen.getByText("Effective week 9")).toBeVisible();
+  expect(within(screen.getByRole("group",{name:"Step 1 timing"})).getByText("Effective week 9")).toBeVisible();
   expect(screen.queryByRole("region",{name:"Two-team trade builder"})).not.toBeInTheDocument();
   expect(screen.getByRole("button",{name:"Open roster editor"})).toHaveAttribute("aria-expanded","false");
   await user.click(screen.getByRole("button",{name:"Remove step 1"}));
@@ -213,8 +220,7 @@ test.each([
   const user=userEvent.setup();
   render(<App/>);
   await user.click(await screen.findByRole("button",{name:"Find projected trades"}));
-  const row=await screen.findByText(/Sanitized Player \/ Harbor Receiver/);
-  await user.click(row);
+  await screen.findByRole("article",{name:"Proposed exchange"});
   expect(screen.getByText(reason)).toBeVisible();
   expect(screen.queryByRole("button",{name:"Open in Trade Analyzer"})).not.toBeInTheDocument();
 });
@@ -298,7 +304,7 @@ test("compares two supported projected exchanges against one unchanged season wi
   const user=userEvent.setup();
   render(<App/>);
   await user.click(await screen.findByRole("button",{name:"Find projected trades"}));
-  for(const row of await screen.findAllByText("Sanitized Player / Harbor Receiver / Week 9"))await user.click(row);
+  expect(await screen.findAllByRole("article",{name:"Proposed exchange"})).toHaveLength(2);
   for(const box of screen.getAllByRole("checkbox",{name:"Compare this projected exchange"}))await user.click(box);
   const comparison=screen.getByRole("region",{name:"Projected trade comparison"});
   expect(within(comparison).getByText(/share the same evaluated outcome/)).toBeVisible();
@@ -317,4 +323,64 @@ test("filters available players by position independently of the name search",as
   await user.selectOptions(screen.getByLabelText("Position"),"QB");
   expect(screen.getByRole("button",{name:/Available Quarterback/})).toBeVisible();
   expect(screen.queryByRole("button",{name:/Available Receiver/})).not.toBeInTheDocument();
+});
+
+test("lands on waivers, stages and replaces a filtered acquisition, and clears the draft without submitting",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const player=live.players.at(-1)!;
+  const detail={...live,live_scoring:undefined,players:[...live.players,
+    {...player,player_id:402,display_name:"River Back",default_position_id:2,acquisition_status:"WAIVERS"}]};
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/snapshots/"+detail.snapshot_id)?reply(detail):fallback(input,init));
+  window.history.replaceState(null,"","/transactions");
+  const user=userEvent.setup();
+  render(<App/>);
+  const browser=await screen.findByRole("region",{name:"Available players"});
+  const builder=screen.getByRole("complementary",{name:"Transaction builder"});
+  await user.selectOptions(within(browser).getByLabelText("Availability"),"WAIVERS");
+  await user.selectOptions(within(browser).getByLabelText("Position"),"RB");
+  expect(within(browser).queryByText("Available Receiver")).not.toBeInTheDocument();
+  await user.click(within(browser).getByRole("button",{name:"Stage River Back"}));
+  expect(within(builder).getByText("River Back")).toBeVisible();
+  await user.selectOptions(within(browser).getByLabelText("Availability"),"");
+  await user.selectOptions(within(browser).getByLabelText("Position"),"");
+  await user.click(within(browser).getByRole("button",{name:"Stage Available Receiver"}));
+  expect(within(builder).getByText("Available Receiver")).toBeVisible();
+  await user.click(within(builder).getByRole("button",{name:"Clear draft"}));
+  expect(within(builder).getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  await user.click(screen.getByRole("button",{name:/^Overview$/}));
+  expect(await screen.findByRole("heading",{name:"Choose a roster decision"})).toBeVisible();
+  expect(window.location.pathname).toBe("/transactions/overview");
+  expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && /runs\/action-search|analyses\/projected-baseline|refreshes/.test(String(url)))).toEqual([]);
+});
+
+test.each(["retry","detach"])("recovers the original accepted acquisition after remount and can %s without another submission",async action=>{
+  const eligible={...live,live_scoring:undefined};
+  const accepted={...activeRun,run_id:"accepted-acquisition",snapshot_id:eligible.snapshot_id,run_type:"action_search" as const};
+  const saved={...accepted,status:"completed",result_available:true};
+  let recover=false;
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation((_,init)=>init?.method==="POST" ? reply(accepted)
+    : recover ? reply(saved) : Promise.reject(new Error("Connection interrupted")));
+  const openResult=vi.fn(),user=userEvent.setup();
+  const view=render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Analyze this move"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Status check interrupted");
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(screen.getByRole("link",{name:"Open accepted acquisition analysis"})).toHaveAttribute("href","/transactions/evidence/accepted-acquisition");
+  view.unmount();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Status check interrupted");
+  expect(screen.getByText("accepted-acquisition")).toBeVisible();
+  if(action==="retry"){
+    recover=true;
+    await user.click(screen.getByRole("button",{name:"Check submitted analysis"}));
+    await user.click(await screen.findByRole("button",{name:"View saved acquisition analysis"}));
+    expect(openResult).toHaveBeenCalledWith(saved);
+  }else{
+    await user.click(screen.getByRole("button",{name:"Detach and start a new draft"}));
+    expect(screen.getByRole("button",{name:/Available Receiver/})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  }
+  expect(fetch.mock.calls.filter(([,init])=>init?.method==="POST")).toHaveLength(1);
 });

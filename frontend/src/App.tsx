@@ -167,7 +167,7 @@ export function App() {
     const target = returnFocus.current ??
       (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : undefined);
     returnFocus.current = undefined;
-    const transactionRoutes = ["transactions", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
+    const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
     if (!target && previous && transactionRoutes.includes(previous.destination) && transactionRoutes.includes(destination)) return;
     const element = target ? document.getElementById(target) : null;
@@ -204,7 +204,7 @@ export function App() {
     return submission;
   };
   const [projectionRequest,setProjectionRequest]=useState<{route:WorkspaceRoute;snapshotId:string}>();
-  const viewUsesProjection=destination!=="playoffs" && destination!=="baselineEvidence";
+  const viewUsesProjection=destination==="home" || destination==="team";
   const projectionOpened=projectionRequest?.route===route && projectionRequest.snapshotId===selected?.snapshot_id;
   const projection=useProjectedSeason(viewUsesProjection || projectionOpened ? selected : undefined);
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
@@ -341,12 +341,12 @@ export function App() {
         modePreference={{choice:forecastMode?.snapshotKey===forecastSnapshotKey?forecastMode.mode:undefined,select:mode=>setForecastMode({snapshotKey:forecastSnapshotKey,mode})}}
         openCompatibleSimulation={()=>{navigate("simulation");setMatchProjectionInitially(true)}}
         openBaselineEvidence={runId=>runId ? go({destination:"baselineEvidence",runId}) : navigate("baselineEvidence")}/>}/></Suspense></div>
-:(["transactions","waivers","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
+:(["transactions","transactionOverview","waivers","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
       <p role="status" className="runtime-caveat">Loading Transactions context...</p>:<TransactionsWorkspace
       key={`${forecastSnapshotKey}:${managerState.selected}`} snapshot={selected}
-      managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="waivers"?"waivers":destination==="transactions"?"overview":"discover"} advancedInitially={actionSearch}
+      managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="transactionOverview"?"overview":(destination==="waivers" || destination==="transactions")?"waivers":"discover"} advancedInitially={actionSearch}
       runs={runs} runListStatus={runListStatus}
-      navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactions"})}
+      navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactionOverview"})}
       loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       projectionStatus={projection.state} viewingPeriod={viewingPeriod}
@@ -378,7 +378,7 @@ const navigationGroups = [
 ] as const;
 
 function primaryDestination(destination:Destination):Destination {
-  if (["trades","opportunities","priorAnalyses","waivers","transactionEvidence"].includes(destination)) return "transactions";
+  if (["trades","opportunities","priorAnalyses","waivers","transactionOverview","transactionEvidence"].includes(destination)) return "transactions";
   return destination==="baselineEvidence" ? "playoffs" : destination;
 }
 

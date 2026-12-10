@@ -1,6 +1,7 @@
 const paths = {
   home: "/home",
   transactions: "/transactions",
+  transactionOverview: "/transactions/overview",
   waivers: "/transactions/waivers",
   team: "/my-team/overview",
   opportunities: "/transactions/discover",
