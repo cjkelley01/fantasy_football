@@ -51,7 +51,7 @@ def _validate_work_rows(rows: list[list[str]]) -> None:
     integration = rows[anchors.index("cgl-record-book-integration")]
     assert integration[3] == "Backlog"
     assert (
-        "Review the December package sequence before authorizing implementation"
+        "Later packages retain their documented acceptance gates"
         in integration[4]
     )
 

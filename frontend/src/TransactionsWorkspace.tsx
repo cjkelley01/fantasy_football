@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect, useRef, useState} from "react";
 import {ArrowLeftRight, Search} from "lucide-react";
 import {SimulationCenter} from "./SimulationCenter";
+import {AcquisitionWorkspace} from "./AcquisitionWorkspace";
 import type {api} from "./lib/api";
 import {OpportunityExplorer} from "./OpportunityExplorer";
 import {TradeLab, type DiscoveryDraft} from "./TradeLab";
@@ -8,15 +9,15 @@ import type {BackgroundRunRecord, BackgroundManualScenarioResultSummary, Snapsho
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
 
-export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runListStatus, preferredRunId, reopenVersion, navigate, advancedInitially, loadRuns, openResult}: {
+export type TransactionsView = "overview" | "waivers" | "discover" | "evaluate" | "prior";
+
+export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runListStatus, navigate, advancedInitially, loadRuns, openResult}: {
   snapshot: SnapshotSummary;
-  view: "discover" | "evaluate" | "prior";
+  view: TransactionsView;
   managerTeamId?: number;
   runs: readonly BackgroundRunRecord[];
   runListStatus: "loading" | "loaded" | "unavailable";
-  preferredRunId?: string | null;
-  reopenVersion: number;
-  navigate: (view: "discover" | "evaluate" | "prior") => void;
+  navigate: (view: TransactionsView) => void;
   advancedInitially?: boolean;
   loadRuns: typeof api.runs;
   openResult: (run: BackgroundRunRecord) => void;
@@ -51,15 +52,14 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   const manager = snapshot.teams.find(team => team.team_id === managerTeamId);
   const retrieved = new Date(snapshot.retrieval_finished_at_utc);
   const isManagerAcquisition = (run: BackgroundRunRecord) => Boolean(
-    manager && run.action_search_context?.includes_acquisitions &&
+    manager && run.snapshot_id===snapshot.snapshot_id && run.action_search_context?.includes_acquisitions &&
     run.action_search_context.requesting_team_id === manager.team_id,
   );
-  const prior = runs.filter(run=>run.snapshot_id===snapshot.snapshot_id &&
+  const prior = runs.filter(run=>
     (run.run_type==="manual_scenario" || run.run_type==="action_search") && run.status==="completed")
-    .sort((a,b)=>Number(isManagerAcquisition(b))-Number(isManagerAcquisition(a)) ||
+    .sort((a,b)=>Number(b.snapshot_id===snapshot.snapshot_id)-Number(a.snapshot_id===snapshot.snapshot_id) || Number(isManagerAcquisition(b))-Number(isManagerAcquisition(a)) ||
       (b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc));
   const visiblePrior = manager && onlyManagerAcquisitions ? prior.filter(isManagerAcquisition) : prior;
-  const retained = runListStatus==="loaded" ? prior.find(run=>run.run_id===preferredRunId && run.result_available) : undefined;
   return <article className="transactions-workspace">
     <header className="transactions-mast">
       <div>
@@ -74,19 +74,29 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
       <p className="transaction-readonly">Hypothetical analysis. War Room never submits a move to ESPN.</p>
     </header>
     <nav className="transaction-views" aria-label="Transactions views">
+      <button type="button" aria-current={view==="overview"?"page":undefined} onClick={()=>navigate("overview")}>Overview</button>
+      <button type="button" aria-current={view==="waivers"?"page":undefined} onClick={()=>navigate("waivers")}>Waivers &amp; Free Agents</button>
       <button type="button" aria-current={view==="discover"?"page":undefined} onClick={()=>navigate("discover")}>
-        <Search aria-hidden="true"/>Discover
+        <Search aria-hidden="true"/>Trade Finder
       </button>
       <button type="button" ref={reviewLink} aria-current={view==="evaluate"?"page":undefined} onClick={()=>navigate("evaluate")}>
-        <ArrowLeftRight aria-hidden="true"/>Evaluate
+        <ArrowLeftRight aria-hidden="true"/>Trade Analyzer
       </button>
-      <button type="button" aria-current={view==="prior"?"page":undefined} onClick={()=>navigate("prior")}>Prior analyses</button>
+      <button type="button" aria-current={view==="prior"?"page":undefined} onClick={()=>navigate("prior")}>Saved Analyses</button>
     </nav>
+    {view==="overview" && <section className="transaction-task">
+      <h2>Choose a roster decision</h2>
+      <p>Explore a single add/drop, find or build a trade, or reopen evidence from an earlier analysis.</p>
+      <button type="button" onClick={()=>navigate("waivers")}>Explore an add/drop</button>
+      <button type="button" onClick={()=>navigate("discover")}>Find a trade</button>
+      <button type="button" onClick={()=>navigate("evaluate")}>Build a trade</button>
+    </section>}
+    {view==="waivers" && <AcquisitionWorkspace snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
     <div hidden={view!=="discover"}>
       <OpportunityExplorer snapshot={snapshot} runs={runs} runListStatus={runListStatus} embedded
-        reopenVersion={retained?.run_type==="action_search"?reopenVersion:undefined} preferredRunId={retained?.run_type==="action_search"?preferredRunId:undefined} managerTeamId={managerTeamId} onHandoff={handoff}
+        managerTeamId={managerTeamId} onHandoff={handoff}
         advancedSearch={<details className="transaction-search-disclosure" ref={advanced} open={advancedInitially || undefined}>
-          <summary>Find more types of moves</summary>
+          <summary>Advanced action searches</summary>
           <p>Search selected trades, acquisitions, and supported sequences. A supported full-week start is required.</p>
           <SimulationCenter inDiscover actionSearchInitially initialRequestingTeam={managerTeamId}
             snapshot={snapshot} runs={runs} runListStatus={runListStatus} loadRuns={loadRuns} openResult={run=>{
@@ -96,7 +106,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
         </details>}/>
     </div>
     {view==="prior" && <section aria-labelledby="prior-title" className="transaction-prior">
-      <h2 id="prior-title">Prior analyses</h2>
+      <h2 id="prior-title">Saved Analyses</h2>
       {manager && runListStatus==="loaded" && <label>
         <input type="checkbox" checked={onlyManagerAcquisitions}
           onChange={event=>setOnlyManagerAcquisitions(event.target.checked)}/>
@@ -105,13 +115,14 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
       {runListStatus==="loading" ? <p role="status">Loading prior analyses.</p> :
         runListStatus==="unavailable" ? <p role="status">Prior analyses are unavailable. Use Retry run list to check again.</p> :
         visiblePrior.length===0 ? <p>{manager && onlyManagerAcquisitions
-          ? "No completed acquisition searches for this manager in the available history for this snapshot."
-          : "No completed transaction analyses in the available history for this snapshot."}</p> :
+          ? "No completed acquisition searches for this manager in the available history."
+          : "No completed transaction analyses in the available history."}</p> :
         <ul>{visiblePrior.map(run=>{
           const context=run.action_search_context;
           const title=run.run_type==="manual_scenario"?"Trade comparison":
             context?.includes_acquisitions?"Acquisition search":"Opportunity search";
-          const requester=context && (snapshot.teams.find(team=>team.team_id===context.requesting_team_id)?.display_name
+          const currentSnapshot=run.snapshot_id===snapshot.snapshot_id;
+          const requester=context && currentSnapshot && (snapshot.teams.find(team=>team.team_id===context.requesting_team_id)?.display_name
             ?? `Team ${context.requesting_team_id}`);
           const teams = tradeTeams.get(run.run_id)?.flatMap(id=>{
             const team = snapshot.teams.find(item=>item.team_id===id);
@@ -120,7 +131,8 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
           return <li key={run.run_id}>
             <div><strong>{title}</strong><p>{run.finished_at_utc?"Finished":"Created"} {snapshotTime.format(new Date(run.finished_at_utc??run.created_at_utc))} / {run.run_id.slice(0,8)}</p>
               {requester && <p>Requesting team: {requester}</p>}
-              {context?.includes_acquisitions && <p>Saved snapshot evidence. Open for search coverage and uncertainty.</p>}
+              <p>{currentSnapshot?"Active snapshot evidence":"Earlier snapshot evidence. Current roster and availability may differ."}</p>
+              {context?.includes_acquisitions && <p>Open for search coverage and uncertainty.</p>}
               {Boolean(teams?.length) && <p>Affected teams: {teams!.join(", ")}</p>}</div>
             {run.result_available ? <button type="button" className="workspace-action"
               onClick={()=>openResult(run)}>Open {title.toLowerCase()}</button> : <span>Result unavailable</span>}
@@ -129,7 +141,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
     </section>}
     <div hidden={view!=="evaluate"}>
       <TradeLab onValidatedResult={rememberTrade} snapshot={snapshot} embedded managerTeamId={managerTeamId}
-        reopenVersion={retained?.run_type==="manual_scenario"?reopenVersion:undefined} preferredRunId={retained?.run_type==="manual_scenario"?preferredRunId:undefined} discoveryDraft={offer}
+        discoveryDraft={offer}
         clearDiscoveryDraft={()=>setOffer(undefined)}/>
     </div>
   </article>;

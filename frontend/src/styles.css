@@ -523,6 +523,12 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .transactions-workspace .analytics-panel { min-width: 0; }
 .transaction-task { margin-block-end: 1rem; }
 .transaction-task h2 { margin: 0; }
+.transaction-player-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .4rem; padding: 0; list-style: none; }
+.transaction-player-options button { width: 100%; min-height: 44px; text-align: start; }
+.transaction-player-options button[aria-pressed=true] { outline: 2px solid var(--warm); outline-offset: -2px; }
+.transaction-task fieldset { display: grid; justify-items: start; gap: .5rem; border: 1px solid var(--line); margin: 1rem 0; }
+.transaction-task fieldset label { display: grid; gap: .2rem; max-width: 100%; }
+.transaction-task fieldset select { max-width: 100%; }
 .transaction-offer { border-inline-start: 3px solid var(--warm); background: var(--panel); padding: .8rem 1rem; margin-block-end: 1rem; }
 .transaction-offer h3 { margin: 0; }
 .transaction-offer button { margin-inline-end: .5rem; }

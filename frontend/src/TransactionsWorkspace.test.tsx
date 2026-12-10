@@ -1,6 +1,7 @@
 import {act, render, screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {App} from "./App";
+import {AcquisitionWorkspace} from "./AcquisitionWorkspace";
 import {discoveryDraft} from "./ProjectedOpportunities";
 import {activeRun, health, snapshot} from "./test/fixtures";
 import type {ProjectedOpportunityResult, SnapshotSummary} from "./types/api";
@@ -80,6 +81,7 @@ test("identifies and reopens a completed acquisition search for the selected man
         candidate_coverage_complete:false,evaluation_coverage_complete:false,statistical_precision_complete:false,ranking_resolved:false},
     }});
     if(path.includes("/candidates?"))return reply({run_id:saved.run_id,candidates:[],total:0});
+    if(path.endsWith("/runs/"+saved.run_id))return reply(saved);
     if(path.includes("/runs"))return reply([other,old,saved]);
     return fallback(input,init);
   });
@@ -93,7 +95,7 @@ test("identifies and reopens a completed acquisition search for the selected man
   expect(await screen.findByText(/Retained acquisition search for Sunday Union/)).toBeVisible();
   expect(screen.getByText(/saved snapshot's waiver pool/)).toBeVisible();
   expect(screen.getByText("Ranking unresolved",{exact:true})).toBeVisible();
-  expect(screen.getByRole("combobox",{name:"Completed action search"})).toHaveValue(saved.run_id);
+  expect(window.location.pathname).toBe("/transactions/evidence/"+saved.run_id);
   expect(localStorage.getItem("war-room-snapshot")).toBe(live.snapshot_id);
   expect(fetch.mock.calls.some(([url,init])=>String(url).includes("/runs/") && init?.method==="POST")).toBe(false);
 });
@@ -112,7 +114,7 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   expect(table.getByRole("row",{name:/North Harbor.*811.40.*812.75/})).toBeVisible();
   expect(table.getByRole("row",{name:/Sunday Union/})).toBeVisible();
   expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/projected-scenario"))).toBe(false);
-  await user.click(screen.getByRole("button",{name:"Open in Evaluate"}));
+  await user.click(screen.getByRole("button",{name:"Open in Trade Analyzer"}));
   expect(window.location.pathname).toBe("/transactions/evaluate");
   const nav=within(screen.getByRole("navigation",{name:"Transactions views"}));
   expect(screen.queryByRole("region",{name:"Discovered exchange"})).not.toBeInTheDocument();
@@ -122,10 +124,10 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   expect(screen.getByRole("button",{name:"Open roster editor"})).toHaveAttribute("aria-expanded","false");
   await user.click(screen.getByRole("button",{name:"Remove step 1"}));
   expect(screen.getByRole("region",{name:"Two-team trade builder"})).toBeVisible();
-  await user.click(nav.getByRole("button",{name:"Discover"}));
-  await user.click(screen.getByRole("button",{name:"Open in Evaluate"}));
-  await user.click(nav.getByRole("button",{name:"Discover"}));
-  expect(screen.getByRole("button",{name:"Open in Evaluate"})).toHaveFocus();
+  await user.click(nav.getByRole("button",{name:"Trade Finder"}));
+  await user.click(screen.getByRole("button",{name:"Open in Trade Analyzer"}));
+  await user.click(nav.getByRole("button",{name:"Trade Finder"}));
+  expect(screen.getByRole("button",{name:"Open in Trade Analyzer"})).toHaveFocus();
   await act(async()=>window.history.back());
   await user.click(await screen.findByRole("button",{name:"Evaluate Trade"}));
   const evaluation=within(screen.getByRole("region",{name:"Projected season comparison"}));
@@ -139,8 +141,8 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
     canonical_sha256:live.canonical_sha256,
     scenario:{changes:transfers,effective_trades:[{selected_week:9,transfers}]},
   });
-  await user.click(nav.getByRole("button",{name:"Discover"}));
-  await user.click(screen.getByRole("button",{name:"Open in Evaluate"}));
+  await user.click(nav.getByRole("button",{name:"Trade Finder"}));
+  await user.click(screen.getByRole("button",{name:"Open in Trade Analyzer"}));
   expect(screen.getByText(/replaces the current draft/)).toBeVisible();
   await user.click(screen.getByRole("button",{name:"Keep current draft"}));
   expect(evaluation.getByText(/Champion in each projection/)).toBeVisible();
@@ -173,14 +175,15 @@ test("advanced discovery opens the existing form with manager context and return
     }});
     if(path.includes("/candidates?"))return reply({run_id:run.run_id,candidates:[],total:0});
     if(path.endsWith("/progress"))return reply({run_id:run.run_id,stage:"evaluating"});
+    if(path.endsWith("/runs/"+run.run_id))return reply(finished?run:{...run,status:"running",result_available:false});
     if(path.includes("/runs"))return reply(submitted?[finished?run:{...run,status:"running",result_available:false},older]:[]);
     return fallback(input,init);
   });
-  window.history.replaceState(null,"","/transactions");
+  window.history.replaceState(null,"","/transactions/discover");
   const user=userEvent.setup();
   render(<App/>);
-  await user.click(await screen.findByText("Find more types of moves",{selector:"summary"}));
-  expect(window.location.pathname).toBe("/transactions");
+  await user.click(await screen.findByText("Advanced action searches",{selector:"summary"}));
+  expect(window.location.pathname).toBe("/transactions/discover");
   expect(screen.queryByRole("heading",{name:"Simulation Center"})).not.toBeInTheDocument();
   expect(within(document.getElementById("configure")!).getByLabelText("Requesting team")).toHaveValue("2");
   expect(submitted).toBe(false);
@@ -191,17 +194,11 @@ test("advanced discovery opens the existing form with manager context and return
   });
   expect(await screen.findByText(/Search running/i)).toBeVisible();
   finished=true;
-  const selector=await screen.findByRole("combobox",{name:"Completed action search"},{timeout:4000});
-  await waitFor(()=>expect(selector).toHaveValue(run.run_id));
-  expect(await screen.findByText("Ranking unresolved",{exact:true},{timeout:4000})).toBeVisible();
-  await user.selectOptions(selector,older.run_id);
+  await waitFor(()=>expect(window.location.pathname).toBe("/transactions/evidence/"+run.run_id),{timeout:4000});
   expect(await screen.findByText("Ranking unresolved",{exact:true})).toBeVisible();
-  expect(selector).toHaveValue(older.run_id);
-  await user.click(screen.getByRole("button",{name:"Prior analyses"}));
-  const reopen = (await screen.findAllByRole("button",{name:"Open opportunity search"}))[0];
-  expect(selector).toHaveValue(older.run_id);
-  await user.click(reopen);
-  await waitFor(()=>expect(selector).toHaveValue(run.run_id));
+  await user.click(screen.getByRole("button",{name:"Back to Saved Analyses"}));
+  await user.click((await screen.findAllByRole("button",{name:"Open opportunity search"}))[0]);
+  expect(window.location.pathname).toBe("/transactions/evidence/"+run.run_id);
   expect(await screen.findByText("Ranking unresolved",{exact:true})).toBeVisible();
 });
 
@@ -212,14 +209,14 @@ test.each([
   [{explicit_changes:[{...transfers[0],from_team_id:2},transfers[1]]},/ownership changes disagree/],
 ] as const)("shows unsupported candidates without offering a handoff",async (change,reason)=>{
   mockServer([{...candidate,...change}]);
-  window.history.replaceState(null,"","/transactions");
+  window.history.replaceState(null,"","/transactions/discover");
   const user=userEvent.setup();
   render(<App/>);
   await user.click(await screen.findByRole("button",{name:"Find projected trades"}));
   const row=await screen.findByText(/Sanitized Player \/ Harbor Receiver/);
   await user.click(row);
   expect(screen.getByText(reason)).toBeVisible();
-  expect(screen.queryByRole("button",{name:"Open in Evaluate"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Open in Trade Analyzer"})).not.toBeInTheDocument();
 });
 
 test("opens a canonical structural exchange without manufacturing a scoring week",()=>{
@@ -230,4 +227,40 @@ test("opens a canonical structural exchange without manufacturing a scoring week
   });
   expect(discoveryDraft({...canonical,roster_assignments:snapshot.roster_assignments},structural,1,2))
     .toMatch(/ownership differs from the active roster/);
+});
+
+
+test("submits only the selected acquisition and drop, after explicit manager action", async()=>{
+  const waiver={...live.players.at(-1)!,display_name:"Waiver Receiver",acquisition_status:"WAIVERS" as const};
+  const eligible={...live,players:[...live.players.slice(0,-1),waiver],live_scoring:undefined};
+  const saved={...activeRun,snapshot_id:eligible.snapshot_id,run_type:"action_search",status:"completed",result_available:true};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(()=>reply(saved));
+  const openResult=vi.fn(),user=userEvent.setup();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  expect(fetch).not.toHaveBeenCalled();
+  await user.type(screen.getByRole("searchbox"),"waiver");
+  await user.click(screen.getByRole("button",{name:/Waiver Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  expect(screen.getByText(/Claim success is unknown/)).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"Analyze this move"}));
+  const request=fetch.mock.calls.find(([,init])=>init?.method==="POST");
+  expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+    snapshot:{snapshot_id:eligible.snapshot_id},
+    candidate_search:{requesting_team_id:2,action_families:["acquisition"],
+      action_orderings:["standalone_acquisition"],acquisition_player_ids:[401],eligible_drop_player_ids:[201]},
+    resources:{worker_count:1,simulation_path_budget:125,wall_clock_seconds:30},
+  });
+  await user.click(await screen.findByRole("button",{name:"View saved acquisition analysis"}));
+  expect(openResult).toHaveBeenCalledWith(saved);
+});
+
+test("does not offer acquisition submission for an unsupported partial week",async()=>{
+  const fetch=vi.spyOn(globalThis,"fetch");
+  const user=userEvent.setup();
+  render(<AcquisitionWorkspace snapshot={live} team={2} openResult={vi.fn()}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  expect(screen.getByText(/requires a supported full-week start/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(fetch).not.toHaveBeenCalled();
 });

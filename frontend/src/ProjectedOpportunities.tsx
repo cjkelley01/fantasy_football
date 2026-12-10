@@ -123,7 +123,7 @@ export function ProjectedOpportunities({snapshot, managerTeamId, onHandoff}: {
           {candidate.caveats.length > 0 && <ul>{candidate.caveats.map(text =>
             <li key={text}>{text.replaceAll("_", " ")}</li>)}</ul>}
           {onHandoff && (typeof draft==="string" ? <p>Editable evaluation unavailable. {draft}</p> :
-            <button type="button" className="primary-button" onClick={event=>onHandoff(draft,event.currentTarget)}>Open in Evaluate</button>)}
+            <button type="button" className="primary-button" onClick={event=>onHandoff(draft,event.currentTarget)}>Open in Trade Analyzer</button>)}
           {result.baseline && season && <ProjectedTradeResult snapshot={snapshot} result={{
             ...candidate, scenario_id: candidate.candidate_id,
             baseline: result.baseline.season, hypothetical: season.season,

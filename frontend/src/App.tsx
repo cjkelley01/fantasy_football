@@ -9,6 +9,7 @@ import type { BackgroundRunRecord, HealthResponse, SnapshotSummary } from "./typ
 import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
 import { ObservedLineupProjection, ProjectedBaseline } from "./ProjectedBaseline";
 import { LeagueMatchups } from "./LeagueMatchups";
+import {SavedTransactionEvidence} from "./SavedTransactionEvidence";
 import { TransactionsWorkspace } from "./TransactionsWorkspace";
 import { SimulationCenter } from "./SimulationCenter";
 import { LeagueRefresh } from "./LeagueRefresh";
@@ -46,7 +47,6 @@ export function App() {
   const [automaticRefresh,setAutomaticRefresh]=useState(false);
   const [profileUnavailable,setProfileUnavailable]=useState(false);
   const [lastCheck, setLastCheck] = useState<{leagueId: number; season: number; finishedAt: string}>();
-  const [reopenVersion,setReopenVersion]=useState(0);
   const [preferredRun,setPreferredRun]=useState<string|null>(null);
   const requestVersion=useRef(0);
   const runRequestVersion=useRef(0);
@@ -177,8 +177,8 @@ export function App() {
     setMenuOpen(false);
   }
   const [matchProjectionInitially,setMatchProjectionInitially]=useState(false);
-  const navigate=(id:Destination)=>{setMatchProjectionInitially(false);go({destination:id});if(id!=="baselineEvidence"&&id!=="opportunities")setPreferredRun(null);};
-  const openRun=(run:BackgroundRunRecord)=>{if(run.snapshot_id!==selected?.snapshot_id)return;setPreferredRun(run.run_id);setReopenVersion(version=>version+1);go({destination:run.run_type==="baseline"?"baselineEvidence":run.run_type==="action_search"?"opportunities":"trades"});};
+  const navigate=(id:Destination)=>{if(id==="transactionEvidence")return;setMatchProjectionInitially(false);go({destination:id});if(id!=="baselineEvidence"&&id!=="opportunities")setPreferredRun(null);};
+  const openRun=(run:BackgroundRunRecord)=>{if(run.run_type==="baseline"){if(run.snapshot_id===selected?.snapshot_id){setPreferredRun(run.run_id);go({destination:"baselineEvidence"});}return;}go({destination:"transactionEvidence",runId:run.run_id});};
   const retry=()=>{retryRuns();activeController.current?.abort();const controller=new AbortController();activeController.current=controller;void load(controller.signal);};
   const [forecastRequests,setForecastRequests] = useState<ReadonlyMap<string,ForecastRequest>>(()=>new Map());
   const submitForecastBaseline: typeof api.submitBaseline = async (request, signal) => {
@@ -220,7 +220,7 @@ export function App() {
       <div className="workspace-sidebar"><NavButtons destination={actionSearch?"opportunities":destination} navigate={navigate}/></div>
       <div className="workspace-content">
     <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
-    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard snapshot={selected} profileUnavailable={profileUnavailable} projected={projection.state.status==="available"?projection.state.result:undefined} managerState={managerState}
+    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard snapshot={selected} profileUnavailable={profileUnavailable} projected={projection.state.status==="available"?projection.state.result:undefined} managerState={managerState}
       openTeam={()=>navigate("team")} openMatchups={()=>go({destination:"matchups",myTeam:true})}
       openLeague={()=>navigate("league")} openPlayoffRace={()=>navigate("playoffs")}
       lastSuccessfulCheck={lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined}
@@ -243,12 +243,12 @@ export function App() {
         {projection.state.status==="available" && <ProjectedBaseline snapshot={selected} projection={projection}/>}
       </details>
       <ObservedLineupProjection key={forecastSnapshotKey} snapshot={selected}/>
-    </div>:(["transactions","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
+    </div>:(["transactions","waivers","opportunities","trades","priorAnalyses"].includes(destination)||actionSearch)?managerState.loading?
       <p role="status" className="runtime-caveat">Loading Transactions context...</p>:<TransactionsWorkspace
       key={`${forecastSnapshotKey}:${managerState.selected}`} snapshot={selected}
-      managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":"discover"} advancedInitially={actionSearch}
-      runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun} reopenVersion={reopenVersion}
-      navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":"transactions"})}
+      managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="waivers"?"waivers":destination==="transactions"?"overview":"discover"} advancedInitially={actionSearch}
+      runs={runs} runListStatus={runListStatus}
+      navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactions"})}
       loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
       </div>
     </div>
@@ -269,7 +269,7 @@ export function App() {
 function NavButtons({
   destination, navigate,
 }: { destination: Destination; navigate: (id: Destination) => void }) {
-  const section = destination==="trades" || destination==="opportunities" || destination==="priorAnalyses" ? "transactions" :
+  const section = destination==="trades" || destination==="opportunities" || destination==="priorAnalyses" || destination==="waivers" || destination==="transactionEvidence" ? "transactions" :
     destination==="baselineEvidence" ? "playoffs" : destination;
   return (
     <nav className="product-primary" aria-label="Primary navigation">
