@@ -7,7 +7,7 @@ Review the roadmap before authorizing implementation.
 
 ## Capability inventory
 
-This inventory reflects merged revision f0a656b (#244). Reusable components
+This inventory began at #244. Transactions (#246 and #247), the Home and My Team integration (#248), and the shared postseason workspace (#249) are now merged at revision `4adfbc0bf38eb5071c2561f628dec0f63314a51e`. The following table records the original division of work. Use the reconciliation for current status and the redesign sequence below for proposed work. Reusable components
 are distinct from existing functionality that needs integration or redesign.
 Backend additions require verified inputs and reviewed contracts. Research
 and later product work follow the indicated gates.
@@ -41,9 +41,25 @@ review boundary.
 
 ## Decisions and first package
 
-Start with Transactions after roadmap approval. Its existing legal acquisition,
-trade and saved-analysis paths support a vertical improvement now. Home can then
-reuse verified decisions and links. Scope new recommendation logic separately.
+### Design documentation ownership
+
+The [GridironHQ design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual tokens, typography, responsive shell, navigation, shared components and their states. The [page specifications](gridironhq/PAGE_SPECIFICATIONS.md) own approved page layouts, interactions, cross-page behavior, reference images and visual acceptance. The product plan continues to own product requirements, and INTERFACE continues to describe implemented behavior. Use the domain contracts for evidence and analytical rules. The [reconciliation](gridironhq/RECONCILIATION.md) maps design requirements to the pinned implementation and identifies dependencies. Keep all actionable statuses and gates in BACKLOG.
+
+### GridironHQ redesign sequence
+
+| Order | Package | Dependency and acceptance focus |
+|---|---|---|
+| 0 | Documentation consolidation | Incorporate the detailed designs and visual references, map requirements to current evidence, and obtain product-lead review. |
+| 1 | Brand, shell and shared components | Establish dark Carolina Blue, Inter, the wordmark, collapsible desktop navigation, reusable evidence states and stable routes. Review shell and keyboard access before page redesign. |
+| 2 | Home and My Team | Reuse the verified weekly journey and exact transaction and forecast links. |
+| 3 | Transactions | Reuse existing search, comparison and retained jobs. Preserve advanced tools and fail-closed admission. |
+| 4 | Playoff Race | Reuse the eligible shared run, probability displays and separate deterministic bracket. |
+| 5 | League Overview and Matchups | Use shared standings and matchup components. Live and settlement additions retain WR-009 and WR-010 gates. |
+| 6 | Season Archive and Record Book | Preserve source provenance, manager mapping, historical coverage and the public Record Book until migration and publication are accepted. |
+| 7 | Settings and advanced tools | Confirm the Settings implementation scope. Keep configuration, credentials and operational permissions within the trusted local model. |
+| 8 | Cross-page acceptance | Verify the weekly journey, legacy routes, evidence states and visual consistency. |
+
+Reuse the merged functionality throughout. Review visual consistency and functional evidence separately in each implementation package. Include browser screenshots at 1440 ? 900 and 1280 ? 720, relevant automated checks and authentic evidence where authorized. Reserve cross-page acceptance for integration and consistency across the completed surfaces.
 
 Defer standings presets and recent-form windows to package 4. Agree freshness,
 precision/reuse, scheduling, host and access rules before unattended delivery.

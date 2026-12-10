@@ -20,9 +20,13 @@ Initial operating model: Local, trusted CGL application with no user accounts
 
 ## Manager experience specification
 
+GridironHQ is the product name. The official descriptor is **Fantasy football intelligence.** The marketing tagline is **Think ahead. Play smarter.** Start with a wordmark and defer final logo artwork. The visual baseline is one dark Carolina Blue theme with Inter typography and a persistent, collapsible desktop sidebar.
+
+See the [design package](gridironhq/README.md) for tokens, interactions and acceptance. The nine primary destinations are Home, My Team, Transactions, League Overview, Matchups, Playoff Race, Season Archive, Record Book and Settings. Matchups and Record Book replace the previous navigation labels. Preserve existing routes and exact evidence links. Settings is an approved design baseline with implementation scope to be determined from the detailed design. Manager decision support and analytics drive the product. The initial beta is trusted and local, with no account system. ESPN is the first integration. Preserve league-agnostic analytical contracts.
+
+
 The ordinary manager experience centers on choosing a lineup, improving a roster
-and understanding the postseason outlook. Keep the navy and gold visual
-identity. Use shared standings, bracket, matchup, player and evidence components.
+and understanding the postseason outlook. Use the approved GridironHQ visual identity. Use shared standings, bracket, matchup, player and evidence components.
 Each statistic has one owning source. Keep the selected manager's perspective
 while scouting other teams and make the active team, period, snapshot and result
 clear. Differentiate source check, snapshot time and result time. Pair each
