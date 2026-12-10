@@ -38,6 +38,8 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   const context = period?.matchup_period_id===currentPeriod?.matchup_period_id && currentPeriod ? "Current" :
     selectedWeek!==undefined && scoringWeek!==undefined ? (selectedWeek<scoringWeek ? "Past" : "Upcoming") : "Selected";
   const currentView=viewingPeriod===undefined || context==="Current";
+  const snapshotWeeks = currentPeriod?.scoring_weeks ?? (scoringWeek===undefined ? [] : [scoringWeek]);
+  const savedSnapshot = snapshotWeeks.length ? `saved Week ${snapshotWeeks.join("/")} snapshot` : "saved snapshot";
   const team = state.team;
   const periodId=period?.matchup_period_id;
   const snapshotId=snapshot.snapshot_id;
@@ -90,6 +92,10 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         {profileUnavailable && <p className="home-freshness" role="status">ESPN connection unavailable. This snapshot has not been verified against the configured league.</p>}
       </div>
     </section>
+    {period && !currentView && <p className="home-freshness">
+      Matchup shows Week {period.scoring_weeks.join("/")}. Standings and points reflect the {savedSnapshot}.
+      {" "}Championship outlook uses eligible saved forecast evidence for that snapshot context.
+    </p>}
     {team ? <>
       <dl className="home-headline-metrics" role="region" aria-label="Headline metrics">
         <div><dt>Record</dt><dd>{record(team)}</dd><small>Regular season</small></div>

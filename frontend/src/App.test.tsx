@@ -81,7 +81,7 @@ test.each([true, false])("My Team compares saved and legal projected starters wh
   });
   render(<App/>);
   const lineup = within(await screen.findByRole("region", {name: "Weekly lineup decision"}));
-  expect(screen.getByText(/Snapshot retrieved/)).toBeVisible();
+  expect(within(screen.getByRole("heading",{name:"My Team",level:1}).closest("header")!).getByText(/Snapshot retrieved/)).toBeVisible();
   if (supported) {
     expect(await lineup.findByText("Projected starts: Player 202.")).toBeVisible();
     expect(lineup.getByText("Projected sits: Sanitized Player.")).toBeVisible();
@@ -821,7 +821,7 @@ test("a successful publication replaces the remembered league and season on relo
   localStorage.removeItem("gridironhq-league-season");
 });
 
-test("Home respects the viewing week and withholds incompatible lineup guidance",async()=>{
+test("Home distinguishes saved-snapshot metrics from past and upcoming matchups",async()=>{
   const detail={...snapshot,live_scoring:{current_scoring_period:8},matchup_periods:[
     ...snapshot.matchup_periods,
     {matchup_period_id:9,scoring_weeks:[9],phase:"regular_season"},
@@ -838,9 +838,11 @@ test("Home respects the viewing week and withholds incompatible lineup guidance"
   await user.selectOptions(picker,await within(picker).findByRole("option",{name:"Week 7"}));
   expect(within(await screen.findByRole("region",{name:"Past matchup"})).getByText("Reconciled score")).toBeVisible();
   expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
+  expect(screen.getByText(/Matchup shows Week 7\. Standings and points reflect the saved Week 8 snapshot\. Championship outlook uses eligible saved forecast evidence/)).toBeVisible();
   const checks=vi.mocked(fetch).mock.calls.length;
   await user.selectOptions(picker,"9");
   expect(await screen.findByRole("region",{name:"Upcoming matchup"})).toBeVisible();
+  expect(screen.getByText(/Matchup shows Week 9\. Standings and points reflect the saved Week 8 snapshot\. Championship outlook uses eligible saved forecast evidence/)).toBeVisible();
   expect(screen.getByText(/not requested for this viewing period/)).toBeVisible();
   expect(vi.mocked(fetch).mock.calls.slice(checks).some(([url,init])=>
     String(url).includes("weekly-lineup") || init?.method==="POST")).toBe(false);
