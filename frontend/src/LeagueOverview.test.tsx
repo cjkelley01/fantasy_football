@@ -713,11 +713,17 @@ test("the ordinary postseason page leads with the manager and uses only shared r
   const {container}=render(<PostseasonWorkspace snapshot={snapshot} teamId={2}
     projection={{state:{status:"not_requested"},retry:vi.fn()}} prepareProjection={prepare}
     openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={<p>Advanced run configuration</p>}/>);
-  const outlook=within(await screen.findByRole("region",{name:"Your postseason outlook"}));
-  expect(outlook.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
+  await screen.findByText("Preliminary forecast",{exact:true});
+  const outlook=within(screen.getByRole("region",{name:"Your postseason outlook"}));
+  expect(screen.getByRole("heading",{name:"Sunday Union"})).toBeVisible();
   expect(outlook.getByText("76%")).toBeVisible();
   expect(outlook.getByText("29%")).toBeVisible();
   expect(outlook.getByText(/73% to 79% sampling interval/)).toBeVisible();
+  expect(outlook.getByText("First-round bye")).toBeVisible();
+  expect(outlook.getByText("No. 1 seed")).toBeVisible();
+  expect(outlook.getAllByText("No saved probability")).toHaveLength(2);
+  expect(screen.getByText("Preliminary forecast",{exact:true})).toBeVisible();
+  await user.click(screen.getByText("Source and exact retained run"));
   expect(screen.getByText(/league-wide precision target was not reached/)).toBeVisible();
   expect(screen.getByRole("region",{name:"Placement probabilities by team"})).toHaveAttribute("tabindex","0");
   await user.click(screen.getByText("Accessible exact placement table"));
@@ -749,4 +755,30 @@ test.each(["earlier","wrong digest","wrong run"] as const)("shared fallback is l
     expect(await screen.findByText(/Saved forecasts could not be checked/)).toBeVisible();
     expect(screen.queryByRole("region",{name:"Title race"})).not.toBeInTheDocument();
   }
+});
+
+
+test("saved bracket supports period and keyboard team focus without requesting a projection",async()=>{
+  const detail={...snapshot,matchup_periods:[
+    {matchup_period_id:15,scoring_weeks:[15],phase:"postseason"},
+    {matchup_period_id:16,scoring_weeks:[16,17],phase:"postseason"},
+  ],matchups:[
+    {matchup_id:15,matchup_period_id:15,home_team_id:1,away_team_id:null,entry_status:"bye",bracket_type:"championship"},
+    {matchup_id:16,matchup_period_id:16,home_team_id:1,away_team_id:2,entry_status:"scheduled",bracket_type:"championship"},
+  ]};
+  vi.spyOn(api,"sharedForecast").mockResolvedValue(null);
+  vi.spyOn(api,"snapshotBaselineStatus").mockResolvedValue(null);
+  const prepare=vi.fn();
+  const user=userEvent.setup();
+  render(<PostseasonWorkspace snapshot={detail} teamId={1} projection={{state:{status:"not_requested"},retry:vi.fn()}}
+    prepareProjection={prepare} openEvidence={vi.fn()} openSimulation={vi.fn()} advanced={null}/>);
+  const pairings=within(screen.getByRole("region",{name:"Saved championship pairings"}));
+  expect(pairings.getByText("Saved bye")).toBeVisible();
+  await user.selectOptions(pairings.getByLabelText("Bracket period"),"16");
+  pairings.getByRole("button",{name:"Sunday Union"}).focus();
+  await user.keyboard("{Enter}");
+  expect(pairings.getByRole("button",{name:"Sunday Union"})).toHaveAttribute("aria-pressed","true");
+  await user.click(screen.getByText("Projected season details",{selector:"summary"}));
+  expect(screen.getByText("Projected postseason matchups are unavailable.")).toBeVisible();
+  expect(prepare).not.toHaveBeenCalled();
 });

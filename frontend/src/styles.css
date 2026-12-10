@@ -1060,3 +1060,27 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .trade-finder-evidence { margin-block:8px; color:var(--muted); }
 .trade-finder-evidence summary { cursor:pointer; }
 .trade-staged-sides > div { border:1px solid var(--line); background:var(--panel); padding:6px; border-radius:6px; overflow-wrap:anywhere; }
+.postseason-workspace { min-width:0; }
+.race-overview-heading, .race-run-status { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 16px; }
+.race-overview-heading h2 { margin:0; }
+.race-overview-heading p, .race-run-status { color:var(--muted); margin:4px 0; }
+.race-run-status { justify-content:flex-start; border-block:1px solid var(--line); padding-block:6px; }
+.race-preliminary { color:var(--uncertainty); }
+.race-headline dd { font-size:clamp(16px,1.8vw,25px); }
+.postseason-workspace .postseason-charts { grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:start; }
+.postseason-charts > .card { margin:0; min-width:0; }
+.postseason-workspace :is(.card, .analytics-panel) h3 { margin:0 0 8px; }
+.race-bracket-context { color:var(--muted); }
+.race-observed-pairings { list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:8px; }
+.race-observed-pairings li { display:grid; gap:4px; background:var(--panel-2); border:1px solid var(--line); padding:8px; border-radius:8px; }
+.race-observed-pairings button { text-align:start; }
+.race-observed-pairings button[aria-pressed=true] { color:var(--primary); border-color:var(--primary); }
+.postseason-workspace details > summary { cursor:pointer; }
+.postseason-workspace :is(#postseason-overview,#postseason-bracket) { scroll-margin-top:80px; }
+.postseason-workspace .race-bracket :is(.analytics-panel,.home-bracket-pane) { min-width:0; max-width:100%; }
+.postseason-workspace .race-bracket .analytics-panel { overflow-x:auto; }
+@media(max-width:960px) { .postseason-workspace .postseason-charts { grid-template-columns:minmax(0,1fr); } }
+.postseason-workspace .transaction-views a { display:inline-block; color:var(--primary); padding:6px 8px; border-radius:4px; }
+.postseason-workspace .transaction-views a:hover { background:var(--panel-2); }
+.race-overview .race-headline .race-note { font-size:12px; color:var(--muted); font-weight:400; margin-top:3px; }
+.race-overview .race-headline .race-note.race-preliminary { color:var(--uncertainty); }

@@ -222,6 +222,8 @@ The observed section shows standings and the known team pairings for the snapsho
 
 ## Playoff Race
 
+The overview reads the same eligible shared forecast as Home. The four headline slots show qualification, first-round bye, No. 1 seed and championship. Bye and seed probabilities are unavailable without approved evidence. The bracket groups saved, identified championship pairings and explicit byes by the authoritative matchup period. Scores and advancement are withheld when the saved pairing data cannot establish them. Opening the bracket, disclosures or advanced tools does not request a new projection. The separately labeled deterministic view may reuse a compatible completed projection or explicitly request one.
+
 Open **Retained forecast evidence** from Playoff Race or open an applicable baseline result from run operations. Select a retained completed baseline with available result for the active snapshot. The newest usable matching run is the deterministic default (finish/creation time, then run ID); explicit selection or a preferred run from Simulation Center changes the complete evidence context. The viewer never submits work.
 
 | Implemented form | Meaning |
