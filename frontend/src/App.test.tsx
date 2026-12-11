@@ -180,11 +180,32 @@ test("browses verified results and scheduled pairings without mixing their score
   await user.click(screen.getByRole("button", { name: "All matchups" }));
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
   expect(picker).toHaveValue("8");
-  expect(screen.getByRole("table", { name: "Scheduled pairings" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "League scoreboard" })).toBeInTheDocument();
   await user.selectOptions(picker, await within(picker).findByRole("option", { name: "Week 7" }));
-  expect(within(screen.getByRole("table", { name: "Reconciled scores" })).getByText("North Harbor · 0")).toBeInTheDocument();
+  expect(screen.getByText("0.00")).toBeInTheDocument();
   await user.selectOptions(picker, "8");
   expect(screen.queryByText("Sunday Union · 20.25")).not.toBeInTheDocument();
+});
+
+test("Matchups separates partial multiweek games, explicit byes and remaining pairings without submitting analysis",async()=>{
+  window.history.replaceState(null,"","/league/matchups");
+  mockApi({detail:{...snapshot,first_simulation_week:3,
+    live_scoring:{current_scoring_period:8,last_fully_completed_period:7,partial_week_simulation_required:true},
+    matchup_periods:[{matchup_period_id:8,scoring_weeks:[7,8],phase:"regular_season"},
+      {matchup_period_id:9,scoring_weeks:[9],phase:"regular_season"}],
+    matchups:[snapshot.matchups[0],{...snapshot.matchups[1],entry_status:"bye",away_team_id:null},
+      {...snapshot.matchups[0],matchup_id:3,matchup_period_id:9}]},
+  });
+  const user=userEvent.setup();
+  render(<App/>);
+  expect(await screen.findByText("Partial · final score pending")).toBeVisible();
+  expect(screen.getAllByText("Bye",{exact:true}).length).toBeGreaterThan(0);
+  expect(screen.getByText(/Final scores cover the entire matchup period/)).toBeVisible();
+  const picker=screen.getByRole("combobox",{name:"Matchup period"});
+  await user.selectOptions(picker,"9");
+  expect(await screen.findByText("Scheduled",{exact:true})).toBeVisible();
+  expect(screen.queryByText("Partial · final score pending")).not.toBeInTheDocument();
+  expect(vi.mocked(fetch).mock.calls.some(([,options])=>options?.method && options.method!=="GET")).toBe(false);
 });
 
 test("remembers a manager perspective without changing the active snapshot", async () => {
@@ -214,13 +235,13 @@ test("remembers a manager perspective without changing the active snapshot", asy
   await user.click(screen.getByRole("button", { name: "Home" }));
   expect(await screen.findByRole("combobox", { name: "Manager perspective" })).toHaveValue(value);
   await user.click(screen.getByRole("button", { name: "View my matchups" }));
-  expect(screen.getByRole("heading", { name: "League Matchups" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Matchups" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/league/matchups/my-team");
   const matches = screen.getByRole("region", { name: "My team matchups" });
   expect(within(matches).getByText("Red Zone Club")).toBeVisible();
   expect(within(matches).queryByText("Sunday Union")).not.toBeInTheDocument();
   await user.click(within(matches).getByRole("button", { name: "View all league matchups" }));
-  expect(screen.getByRole("table", { name: "Scheduled pairings" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "League scoreboard" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Explore roster moves" })).not.toBeInTheDocument();
   expect(window.location.pathname).toBe("/league/matchups");
   window.history.back();
@@ -256,11 +277,11 @@ test("a reopened personal matchup view filters verified scores as the manager ch
   const picker = await screen.findByRole("combobox", { name: "Matchup period" });
   await user.selectOptions(picker, await within(picker).findByRole("option", { name: "Week 7" }));
   const region = screen.getByRole("region", {name: "My team matchups"});
-  expect(await within(region).findByText("North Harbor · 0")).toBeVisible();
-  expect(within(region).queryByText("Sunday Union · 30")).not.toBeInTheDocument();
+  expect(await within(region).findByText("0.00")).toBeVisible();
+  expect(within(region).queryByText("Sunday Union")).not.toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", {name: "Manager perspective"}), JSON.stringify(["manager-b", 2]));
-  expect(within(region).getByText("Sunday Union · 30")).toBeVisible();
-  expect(within(region).queryByText("North Harbor · 0")).not.toBeInTheDocument();
+  expect(within(region).getByText("Sunday Union")).toBeVisible();
+  expect(within(region).queryByText("0.00")).not.toBeInTheDocument();
   expect(window.location.pathname).toBe("/league/matchups/my-team");
   const beforeNavigation = vi.mocked(fetch).mock.calls.length;
   await user.click(within(region).getByRole("button", { name: "Explore roster moves" }));
@@ -704,7 +725,7 @@ test("Back restores the contextual matchup trigger and active snapshot", async (
   await screen.findByRole("heading", {name:snapshot.league_name!});
   await user.click(screen.getByRole("button",{name:"League Overview"}));
   await user.click(screen.getByRole("button",{name:"All matchups"}));
-  expect(await screen.findByRole("heading",{name:"League Matchups"})).toBeInTheDocument();
+  expect(await screen.findByRole("heading",{name:"Matchups"})).toBeInTheDocument();
   window.history.back();
   await waitFor(()=>expect(screen.getByRole("button",{name:"All matchups"})).toHaveFocus());
   expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id);

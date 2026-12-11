@@ -213,7 +213,7 @@ export function WeeklyLineup({snapshot, teamId, compact=false, openTeam, enabled
   return <LineupFinding snapshot={snapshot} lineup={lineup} compact={compact} openTeam={openTeam}/>;
 }
 
-function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested:boolean) {
+export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested:boolean) {
   const [attempt,setAttempt]=useState(0);
   const [outcome, setOutcome] = useState<
     {key: string; result: WeeklyLineupDecision} | {key: string; error: string; blocked?:boolean}

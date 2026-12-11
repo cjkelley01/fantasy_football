@@ -213,18 +213,18 @@ export function App() {
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
   const viewingKey = selected ? `gridironhq-week:${leagueSeason(selected)}` : "";
-  const [resultPeriods,setResultPeriods]=useState<{id:string;rows:readonly RecentLeagueResults[]}>();
+  const [resultPeriods,setResultPeriods]=useState<{id:string;rows:readonly RecentLeagueResults[]|null}>();
   const selectedId=selected?.snapshot_id;
   useEffect(()=>{
     if(!selectedId) return;
     const controller=new AbortController();
     void api.leagueResults(selectedId,controller.signal).then(value=>{
-      if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:Array.isArray(value)?value.filter(row=>
-        row.snapshot_id===selectedId && Array.isArray(row.scoring_weeks) && row.scoring_weeks.length>0 && Array.isArray(row.results)):[]});
-    },()=>{if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:[]});});
+      if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:value===null?[]:Array.isArray(value)&&value.every(row=>
+        row.snapshot_id===selectedId && Array.isArray(row.scoring_weeks) && row.scoring_weeks.length>0 && Array.isArray(row.results))?value:null});
+    },()=>{if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:null});});
     return ()=>controller.abort();
   },[selectedId]);
-  const reconciled=resultPeriods && resultPeriods.id===selectedId ? resultPeriods.rows : [];
+  const reconciled=resultPeriods && resultPeriods.id===selectedId ? resultPeriods.rows ?? [] : [];
   const availablePeriods=new Map((selected?.matchup_periods ?? []).map(row=>[row.matchup_period_id,row]));
   for(const row of reconciled) {
     if(!availablePeriods.has(row.matchup_period_id))availablePeriods.set(row.matchup_period_id,{...row,phase:"regular_season"});
@@ -327,7 +327,7 @@ export function App() {
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
       <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
-        periods={resultPeriods?.id===selectedId?reconciled:undefined}
+        periods={resultPeriods && resultPeriods.id===selectedId?resultPeriods.rows:undefined}
         openArchive={year=>go({destination:"history",year},true)} openPlayoffRace={()=>navigate("playoffs")}
         openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
       <div className="home-detail-links">
@@ -352,7 +352,7 @@ export function App() {
       managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="transactionOverview"?"overview":(destination==="waivers" || destination==="transactions")?"waivers":"discover"} advancedInitially={actionSearch}
       runs={runs} runListStatus={runListStatus}
       navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactionOverview"})}
-      loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} myTeam={route.destination==="matchups"&&route.myTeam===true} changeScope={myTeam=>go({destination:"matchups",myTeam:myTeam?true:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
+      loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups periods={resultPeriods && resultPeriods.id===selectedId?resultPeriods.rows:undefined} openLeague={()=>navigate("league")} key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} view={route.destination==="matchups" ? route.view ?? (route.myTeam?"personal":"scoreboard") : "scoreboard"} show={view=>go({destination:"matchups",myTeam:view==="personal"?true:undefined,view:view==="schedule" || view==="rooting"?view:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       projectionStatus={projection.state} viewingPeriod={viewingPeriod}
       openPlayoffRace={()=>navigate("playoffs")}

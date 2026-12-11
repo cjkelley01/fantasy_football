@@ -1126,3 +1126,31 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .league-dashboard .league-team-link { color:var(--text); background:transparent; border:0; padding:0; text-align:start; font-weight:650; }
 .league-dashboard .league-team-link:hover { color:var(--primary); text-decoration:underline; }
 .league-dashboard [data-manager=true] th small { margin-inline-start:4px; }
+
+/* Matchups workspace */
+.matchup-workspace .matchup-lead { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:1rem; align-items:start; }
+.matchup-workspace .matchup-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.matchup-workspace .matchup-rosters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.matchup-tile { min-width:0; }
+.matchup-featured { border-top:2px solid var(--primary); }
+.matchup-tile .card-head h3 { margin:0; font-size:0.92rem; }
+.matchup-state { font-size:.78rem; color:var(--muted); }
+.matchup-state[data-state=final] { color:var(--primary); }
+.matchup-state[data-state=partial] { color:var(--uncertainty); }
+.matchup-side { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.7rem 0; }
+.matchup-side + .matchup-side, .matchup-context li + li { border-top:1px solid var(--line); }
+.matchup-side small,.matchup-context small { display:block; font-size:.75rem; margin-top:.2rem; }
+.matchup-side > :last-child { text-align:right; font-size:1.05rem; font-variant-numeric:tabular-nums; }
+.matchup-side .matchup-winner { color:var(--primary); }
+.matchup-context ul { list-style:none; padding:0; margin:.5rem 0; }
+.matchup-context li { padding:.45rem 0; }
+.matchup-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin:.65rem 0 1rem; }
+.matchup-roster { min-width:0; }
+.matchup-lead > div > .workspace-action { margin:.65rem 0; }
+@media(max-width:1050px) {
+  .matchup-workspace .matchup-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .matchup-workspace .matchup-rosters { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:700px) {
+  .matchup-workspace .matchup-grid,.matchup-workspace .matchup-lead { grid-template-columns:minmax(0,1fr); }
+}

@@ -1,3 +1,4 @@
+import {comparableRecentWindow,isRemainingPeriod,reconciledPeriods} from "./leagueMatchupEvidence";
 import {useState} from "react";
 import {Activity, BarChart3, GitCompare, Trophy} from "lucide-react";
 import {CurrentMatchups, ObservedScoresTable, PreviousChampionship} from "./LeagueOverviewContext";
@@ -14,14 +15,14 @@ const format = (value:number|undefined) => value===undefined ? "Unavailable" : p
 const record = (team:TeamSummary) => [team.wins,team.losses,team.ties].join("-");
 const periodLabel = (weeks:readonly number[]) => `${weeks.length===1?"Week":"Weeks"} ${weeks.join("/")}`;
 type Props = {
-  snapshot:SnapshotSummary; managerId?:number; periods?:readonly RecentLeagueResults[];
+  snapshot:SnapshotSummary; managerId?:number; periods?:readonly RecentLeagueResults[]|null;
   openArchive:(year:number)=>void; openForecast:(run:string)=>void; openPlayoffRace:()=>void;
 };
 
 function observed(snapshot:SnapshotSummary, periods:readonly RecentLeagueResults[]) {
   const teams = new Map(snapshot.teams.map(team=>[team.team_id,team.display_name]));
-  const ordered = periods.filter(period=>period.snapshot_id===snapshot.snapshot_id)
-    .slice().sort((a,b)=>a.scoring_weeks[0]-b.scoring_weeks[0]);
+  const verified=reconciledPeriods(snapshot,periods);
+  const ordered=verified ?? [];
   const rowsFor=(id:number)=>ordered.flatMap(period=>period.results.flatMap(match=>{
     const home=match.home_team_id===id;
     if (!home && match.away_team_id!==id) return [];
@@ -33,7 +34,7 @@ function observed(snapshot:SnapshotSummary, periods:readonly RecentLeagueResults
       outcome:(match.winner==="TIE"?"T":(match.winner==="HOME")===home?"W":"L") as "W"|"L"|"T",
     }];
   }));
-  return {ordered,rowsFor};
+  return {ordered,rowsFor,invalid:verified===null};
 }
 
 const sum=(values:readonly number[])=>values.reduce((total,value)=>total+value,0);
@@ -49,9 +50,10 @@ export function LeagueDashboard({snapshot,managerId,periods,openArchive,openFore
   const manager=snapshot.teams.find(team=>team.team_id===managerId);
   const teams=[...snapshot.teams].sort((a,b)=>
     (a.standing ?? Infinity)-(b.standing ?? Infinity) || a.display_name.localeCompare(b.display_name) || a.team_id-b.team_id);
-  const {ordered,rowsFor}=observed(snapshot,periods ?? []);
+  const {ordered,rowsFor,invalid:invalidRows}=observed(snapshot,periods ?? []);
+  const invalid=periods===null || invalidRows;
   const rowIndex=new Map(teams.map(team=>[team.team_id,rowsFor(team.team_id)]));
-  const window=ordered.filter(row=>row.scoring_weeks.length===ordered.at(-1)?.scoring_weeks.length).slice(-4);
+  const window=comparableRecentWindow(snapshot,ordered);
   const recent=new Map(teams.flatMap(team=>{
     const rows=rowIndex.get(team.team_id)!.filter(row=>window.some(period=>period.matchup_period_id===row.period));
     if(!window.length || rows.length!==window.length || new Set(rows.map(row=>row.period)).size!==window.length)return [];
@@ -72,10 +74,10 @@ export function LeagueDashboard({snapshot,managerId,periods,openArchive,openFore
   const firstTeam=teams.find(team=>team.team_id===left) ?? manager ?? teams[0];
   const secondTeam=teams.find(team=>team.team_id===right && team.team_id!==firstTeam?.team_id) ??
     teams.find(team=>team.team_id!==firstTeam?.team_id);
-  const recentScope=!periods?"Checking reconciled results..." : window.length ?
+  const recentScope=invalid?"Recent form unavailable: matchup-period evidence is inconsistent." : !periods?"Checking reconciled results..." : window.length ?
     `${window.length} comparable completed periods: ${window.map(p=>periodLabel(p.scoring_weeks)).join(", ")}.` +
     (ordered.some(p=>p.scoring_weeks.length!==window[0].scoring_weeks.length) ? " Periods of a different length are excluded." : "") :
-    "No comparable completed regular-season periods are available.";
+    ordered.length?"Recent form unavailable: completed matchup periods are missing from the comparison window.":"No comparable completed regular-season periods are available.";
   function streak(team:TeamSummary) {
     if(!complete(team))return "Unavailable";
     const rows=rowIndex.get(team.team_id)!;
@@ -98,7 +100,7 @@ export function LeagueDashboard({snapshot,managerId,periods,openArchive,openFore
       .flatMap(match=>{
         const period=snapshot.matchup_periods.find(row=>row.matchup_period_id===match.matchup_period_id);
         const other=teams.find(row=>row.team_id===(match.home_team_id===team.team_id?match.away_team_id:match.home_team_id));
-        return period && other && period.scoring_weeks.some(week=>week>=snapshot.first_simulation_week) ?
+        return period && other && isRemainingPeriod(snapshot,period.scoring_weeks) ?
           [{id:match.matchup_id,weeks:period.scoring_weeks,name:other.display_name}] : [];
       }).sort((a,b)=>a.weeks[0]-b.weeks[0]);
     return <article className="card"><h3>{team.display_name}</h3>
@@ -112,7 +114,7 @@ export function LeagueDashboard({snapshot,managerId,periods,openArchive,openFore
       {headToHead.length>0 && <p className="home-freshness">Head-to-head coverage: {headToHead.map(row=>periodLabel(row.weeks)).join(", ")}</p>}
       <h4>Saved roster composition</h4>
       {composition.size?<ul className="team-position-summary">{[...composition].sort(([a],[b])=>a-b).map(([id,count])=><li key={id}>{positionName(id)} <b>{count}</b></li>)}</ul>:<p>Unavailable</p>}
-      <h4>Next confirmed pairings</h4>
+      <h4>Next confirmed pairings at the saved snapshot</h4>
       {upcoming.length?<ul>{upcoming.slice(0,3).map(match=><li key={match.id}>{periodLabel(match.weeks)} · {match.name}</li>)}</ul>:<p>No remaining pairing verified.</p>}
     </article>;
   }
