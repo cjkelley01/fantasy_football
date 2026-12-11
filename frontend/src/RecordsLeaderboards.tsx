@@ -60,7 +60,8 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
   navigate:(view:RecordBookView)=>void;managerNames:Map<string,string>;
 }){
   const [minimum,setMinimum]=useState(0);
-  const [scope,setScope]=useState<RecordScope>("regular");
+  const scopeKey="gridironhq-records-scope:"+leagueId;
+  const [scope,setScope]=useState<RecordScope>(()=>recordScopes.find(id=>id===sessionStorage.getItem(scopeKey)) ?? "regular");
   const [query,setQuery]=useState("");
   const [left,setLeft]=useState(()=>localStorage.getItem("gridironhq-records-left:"+leagueId) ?? "");
   const [right,setRight]=useState(()=>localStorage.getItem("gridironhq-records-right:"+leagueId) ?? "");
@@ -90,13 +91,14 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
     {label:"Regular-season points",value:team.regular_season.points_for,season:year,team:team.team_name,view:"standings",
       definition:"Raw total for this completed team-season"},
   ]);
-  const corpora=view==="overview" || view==="records"?seasons.map(season=>({season,games:gameCorpus(season,scope)})):[];
+  const scoreScope=overview?"regular":scope;
+  const corpora=view==="overview" || view==="records"?seasons.map(season=>({season,games:gameCorpus(season,scoreScope)})):[];
   const covered=corpora.every(row=>row.games!==null);
   const gameRecords:RecordRow[]=covered?corpora.flatMap(({season,games})=>(games ?? []).flatMap(game=>{
     const home=season.teams.find(team=>team.team_id===game.home_team_id)!.team_name;
     const away=season.teams.find(team=>team.team_id===game.away_team_id)!.team_name;
     const base={season:season.season,view:archiveView(game) as ArchiveView,game:game.matchup_id};
-    const unit=scope==="series"?game.scoring_periods.length+"-week matchup total":"single-week matchup";
+    const unit=scoreScope==="series"?game.scoring_periods.length+"-week matchup total":"single-week matchup";
     return [
       {...base,label:"Team score",value:game.home_score,team:home,definition:unit},
       {...base,label:"Team score",value:game.away_score,team:away,definition:unit},
@@ -120,8 +122,8 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
     <dl className="home-headline-metrics archive-honors" aria-label="Historical league summary">
       <div><dt>Seasons</dt><dd>{seasons.length}</dd><small>Validated completed years</small></div>
       <div><dt>Titles</dt><dd>{seasons.filter(season=>championshipResult(season).champion).length}</dd><small>Verified champions by season</small></div>
-      <div><dt>Settled matchups</dt><dd>{seasons.reduce((sum,season)=>sum+season.matchups.filter(isSettled).length,0)}</dd>
-        <small>Saved regular season and championship</small></div>
+      <div><dt>Saved settled matchups</dt><dd>{seasons.reduce((sum,season)=>sum+season.matchups.filter(isSettled).length,0)}</dd>
+        <small>Available results, not a coverage measure</small></div>
       <div><dt>High score</dt><dd>{featured.length?amount(featured[0].value):"Unavailable"}</dd>
         <small>Regular-season single-week matchup</small></div>
     </dl>
@@ -134,6 +136,7 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
       <section className="card"><h2>Featured scoring record</h2>
         {featured.length?featured.map(row=><p key={row.season+":"+row.game+":"+row.team}>
           <strong>{amount(row.value)}</strong> · {row.team} · {row.season}</p>):<p>Verified comparable scores are unavailable.</p>}
+        <p>League-wide regular-season matchup records require complete reconciliation to the saved standings.</p>
         <button className="workspace-action" onClick={()=>navigate("records")}>Explore records</button>
       </section>
     </div></>:<section className="card record-book-filters"><h2>Regular-season leaderboards</h2>
@@ -196,14 +199,16 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
       <div className="record-book-filters">{picker("Manager 1",leftId,chooseLeft)}{picker("Manager 2",rightId,chooseRight,leftId)}</div>
       {canTotal && regularMeetings.length?<p>Regular-season W–L–T from Manager 1's side <strong>{totals}</strong>. Championship games are listed separately by scope.</p>:
         <p>Manager totals are unavailable for shared teams, ambiguous memberships or incomplete head-to-head coverage.</p>}
-      {comparison.length===0?<p>No seasons verify two distinct team memberships for this pair.</p>:comparison.map(({season,a,b,shared,rows})=>
+      {comparison.length===0?<p>No seasons verify two distinct team memberships for this pair.</p>:comparison.map(({season,a,b,shared,complete,rows})=>
         <section key={season.season} className="record-book-meetings"><h3>{season.season} · {a.team_name} / {b.team_name}</h3>
           {shared && <p>Shared team membership. Meetings describe the teams.</p>}
+          {!complete && <p>Available settled meetings only. This season's results do not fully reconcile.</p>}
           {rows.length?<RecordTable title={season.season+" settled meetings"} headings={["Period","Competition","Team 1","Team 2","Result for Team 1","Archive"]}>
             {rows.map(({game,result,pointsFor,pointsAgainst})=><tr key={game.matchup_id}>
               <th scope="row">{historicalPeriod(game)}</th><td>{game.stage==="regular_season"?"Regular season":"Championship playoffs"}
                 {game.scoring_periods.length>1?" · Combined total":""}</td><td>{amount(pointsFor)}</td><td>{amount(pointsAgainst)}</td>
-              <td>{result}</td><td><button className="workspace-action" onClick={()=>openSeason(season.season,archiveView(game),game.matchup_id)}>View matchup</button></td>
+              <td>{result}</td><td><button id={"record-book-meeting-"+season.season+"-"+game.matchup_id}
+                className="workspace-action" onClick={()=>openSeason(season.season,archiveView(game),game.matchup_id)}>View matchup</button></td>
             </tr>)}
           </RecordTable>:<p>No exact settled meeting is available for this season.</p>}
         </section>)}
@@ -216,12 +221,17 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
   ].filter(row=>[row.label,row.team,row.season,row.definition].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return <section className="card"><div className="card-head"><h2>Historical records</h2></div>
     <div className="record-book-filters"><label className="snapshot-control"><span>Record scope</span>
-      <select aria-label="Record scope" value={scope} onChange={event=>setScope(event.target.value as RecordScope)}>
+      <select aria-label="Record scope" value={scope} onChange={event=>{
+        const next=event.target.value as RecordScope;
+        setScope(next);
+        sessionStorage.setItem(scopeKey,next);
+      }}>
         {recordScopes.map(id=><option value={id} key={id}>{scopeLabel[id]}</option>)}
       </select></label><label className="snapshot-control"><span>Search records</span>
       <input type="search" value={query} onChange={event=>setQuery(event.target.value)} aria-label="Search records"/>
     </label></div>
     <p>All tied holders in the selected scope are shown. Matchup scoring uses the stated period total.</p>
+    {scope!=="regular" && <p>Championship scoring leaders are among saved, verified championship matchups. The archive cannot establish full bracket coverage.</p>}
     {!covered && <p role="status">Matchup records require complete, consistent evidence for the selected season scope.</p>}
     {rows.length?<RecordTable title="Supported records" headings={["Record","Holder or pairing","Value","Definition","Source"]}>
       {rows.map((row,index)=><tr key={row.label+":"+row.season+":"+row.game+":"+row.team+":"+index}>
@@ -256,7 +266,7 @@ function Leaderboard({title,heading,entries,openSeason}:{
   return <section className="card"><div className="card-head"><h2>{title}</h2><span>Top five ranks, including ties</span></div>
     {rows.length?<RecordTable title={title} headings={["Rank","Team","Season",heading]}>
       {rows.map(({rank,year,team,value})=><tr key={year+":"+team.team_id}><td>{rank}</td><th scope="row">{team.team_name}</th>
-        <td><button className="workspace-action" onClick={()=>openSeason(year,"standings")}
+        <td><button id={"record-book-"+heading.replace(" ","-")+"-"+year+"-"+team.team_id} className="workspace-action" onClick={()=>openSeason(year,"standings")}
           aria-label={"View "+year+" standings for "+team.team_name}>{year}</button></td><td>{amount(value)}</td></tr>)}
     </RecordTable>:<p>No eligible completed team-seasons.</p>}
   </section>;

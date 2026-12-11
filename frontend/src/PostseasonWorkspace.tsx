@@ -11,9 +11,9 @@ import type {ProbabilityValue,ProjectedBaselineResult,SharedForecast,SnapshotSum
 
 const dateTime = new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"});
 
-export default function PostseasonWorkspace({snapshot,teamId,projection,prepareProjection,openEvidence,openSimulation,advanced}:{
+export default function PostseasonWorkspace({snapshot,teamId,projection,prepareProjection,openEvidence,openSimulation,openArchive,advanced}:{
   snapshot:SnapshotSummary;teamId?:number;projection:ProjectedSeasonState;prepareProjection:()=>void;
-  openEvidence:(runId:string)=>void;openSimulation:()=>void;advanced:ReactNode;
+  openEvidence:(runId:string)=>void;openSimulation:()=>void;openArchive?:()=>void;advanced:ReactNode;
 }) {
   const {forecast,status,loading,failed,incompatible,retry}=useSharedForecast(snapshot);
   const [advancedOpen,setAdvancedOpen]=useState(false);
@@ -44,6 +44,9 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
     </section>
     <section id="postseason-bracket" className="card race-bracket" aria-labelledby="race-bracket-heading">
       <h2 id="race-bracket-heading">Playoff bracket</h2>
+      {openArchive && <button id="playoff-season-archive" className="workspace-action" type="button" onClick={openArchive}>
+        Browse historical championship results
+      </button>}
       <SavedChampionshipBracket key={JSON.stringify([snapshot.snapshot_id,teamId])} snapshot={snapshot} teamId={teamId}/>
       <details onToggle={event=>setProjectionOpen(event.currentTarget.open)}>
         <summary>Projected season details</summary>

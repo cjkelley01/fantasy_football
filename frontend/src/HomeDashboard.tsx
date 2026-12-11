@@ -11,7 +11,7 @@ const standing = (rank:number|null) => rank===null?"Unavailable":`#${rank}`;
 const record = (team:TeamSummary) => `${team.wins}-${team.losses}-${team.ties}`;
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openSavedForecast, lastSuccessfulCheck, viewingPeriod,reconciled}: {
+export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openArchive, openSavedForecast, lastSuccessfulCheck, viewingPeriod,reconciled}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   runs: readonly BackgroundRunRecord[];
@@ -23,6 +23,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   openTeam: () => void;
   openMatchups: () => void;
   openLeague: () => void;
+  openArchive?: () => void;
   openSavedForecast: (runId: string) => void;
   lastSuccessfulCheck?: string;
   viewingPeriod?: number;
@@ -170,6 +171,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         </table></div>
         {cutoff && <p className="home-freshness">{cutoff} championship playoff spots. The standings above are a snapshot.</p>}
         <button id="home-league-overview" className="workspace-action" type="button" onClick={openLeague}>View league overview</button>
+        {openArchive && <button id="home-season-archive" className="workspace-action" type="button" onClick={openArchive}>Browse season archive</button>}
       </section>
     </div>
   </div>;

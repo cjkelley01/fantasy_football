@@ -10,8 +10,10 @@ export const scopeLabel:Record<RecordScope,string>={
 export function hasCompleteRegularResults(season:HistoricalSeason,team:HistoricalTeam){
   const rows=season.matchups.filter(row=>row.stage==="regular_season" && involvesTeam(row,team.team_id));
   const {wins,losses,ties}=team.regular_season;
+  const ids=new Set(season.teams.map(row=>row.team_id));
   return rows.length>0 && new Set(rows.map(row=>row.matchup_id)).size===rows.length &&
-    rows.every(isSettled) && rows.filter(row=>teamResult(row,team.team_id)==="Win").length===wins &&
+    rows.every(row=>isSettled(row) && ids.has(row.home_team_id) && ids.has(row.away_team_id)) &&
+    rows.filter(row=>teamResult(row,team.team_id)==="Win").length===wins &&
     rows.filter(row=>teamResult(row,team.team_id)==="Loss").length===losses &&
     rows.filter(row=>teamResult(row,team.team_id)==="Tie").length===ties;
 }

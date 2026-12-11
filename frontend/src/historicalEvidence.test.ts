@@ -50,3 +50,25 @@ test("keys meetings by scoped manager identity, not renamed teams, and keeps sha
   expect(invalid.complete).toBe(false);
   expect(invalid.rows.map(row=>row.game.matchup_id)).toEqual([4]);
 });
+
+test("preserves exact meeting identity and reverses wins and losses without reversing ties",()=>{
+  const tie={...single,matchup_id:8,scoring_periods:[2],home_score:90,away_score:90,winner:"TIE"} as const;
+  const fixture={...season,teams:season.teams.map((team,index)=>({...team,manager_ids:[index===0?"a":"b"],
+    regular_season:{...team.regular_season,ties:1}})),matchups:[single,{...tie,scoring_periods:[2]},winner]};
+  const [forward]=historicalMeetings([fixture],"a","b");
+  const [reverse]=historicalMeetings([fixture],"b","a");
+  expect(forward.complete && reverse.complete).toBe(true);
+  expect(forward.rows.map(row=>[row.game.matchup_id,row.result,row.pointsFor])).toEqual([[1,"Win",103],[8,"Tie",90],[4,"Win",103]]);
+  expect(reverse.rows.map(row=>[row.game.matchup_id,row.result,row.pointsAgainst])).toEqual([[1,"Loss",103],[8,"Tie",90],[4,"Loss",103]]);
+});
+
+test("keeps verified meetings inspectable while rejecting totals for absent or contradictory results",()=>{
+  const tie:HistoricalGame={...single,matchup_id:8,scoring_periods:[2],home_score:90,away_score:90,winner:"TIE"};
+  const fixture={...season,teams:season.teams.map((team,index)=>({...team,manager_ids:[index===0?"a":"b"],
+    regular_season:{...team.regular_season,ties:1}}))};
+  for(const matchups of [[single,winner],[single,winner,{...tie,winner:"AWAY"} as HistoricalGame]]){
+    const [partial]=historicalMeetings([{...fixture,matchups}],"a","b");
+    expect(partial.complete).toBe(false);
+    expect(partial.rows.map(row=>row.game.matchup_id)).toEqual([1,4]);
+  }
+});

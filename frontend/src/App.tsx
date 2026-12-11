@@ -165,7 +165,8 @@ export function App() {
     if (focusedRoute.current === route || (!selected && loading && destination !== "history")) return;
     const previous = focusedRoute.current;
     focusedRoute.current = route;
-    const target = returnFocus.current ??
+    const restored = returnFocus.current;
+    const target = restored ??
       (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : destination === "records" ? "record-book-heading" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
@@ -174,7 +175,23 @@ export function App() {
     const element = target ? document.getElementById(target) : null;
     const disclosure = element?.parentElement?.closest("details");
     if (disclosure) disclosure.open = true;
-    (element ?? document.getElementById("main-content"))?.focus();
+    const main=document.getElementById("main-content");
+    (element ?? main)?.focus();
+    if (!element && main && restored &&
+      (restored.startsWith("record-book-") || restored.startsWith("archive-") ||
+        restored==="home-previous-championship" || restored==="playoff-season-archive")) {
+      // Archive-backed rows can arrive after the destination mounts.
+      const observer=new MutationObserver(()=>{
+        const trigger=document.getElementById(restored);
+        if(!trigger)return;
+        stop();
+        if(document.activeElement===main)trigger.focus();
+      });
+      const timeout=window.setTimeout(()=>observer.disconnect(),5000);
+      const stop=()=>{observer.disconnect();window.clearTimeout(timeout);};
+      observer.observe(main,{childList:true,subtree:true});
+      return stop;
+    }
   }, [route, destination, loading, selected?.snapshot_id]);
 
   function go(next: WorkspaceRoute, focusBracket = false) {
@@ -332,6 +349,7 @@ export function App() {
       openSavedAnalyses={()=>navigate("priorAnalyses")}
       openTeam={()=>navigate("team")} openMatchups={()=>go({destination:"matchups",myTeam:true})}
       openLeague={()=>navigate("league")}
+      openArchive={()=>navigate("history")}
       lastSuccessfulCheck={lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined}
       openSavedForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :destination==="league"?<div className="surface workspace-page">
@@ -351,6 +369,7 @@ export function App() {
       prepareProjection={()=>setProjectionRequest({route,snapshotId:selected.snapshot_id})}
       openEvidence={runId=>go({destination:"baselineEvidence",runId})}
       openSimulation={()=>navigate("simulation")}
+      openArchive={()=>navigate("history")}
       advanced={<CommandCenter key={forecastSnapshotKey} snapshot={selected} projection={projection} runs={runs}
         runListStatus={runListStatus} loadRuns={readRuns} forecastRequests={forecastRequests} layered
         modePreference={{choice:forecastMode?.snapshotKey===forecastSnapshotKey?forecastMode.mode:undefined,select:mode=>setForecastMode({snapshotKey:forecastSnapshotKey,mode})}}
