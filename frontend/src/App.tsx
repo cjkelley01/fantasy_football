@@ -1,3 +1,4 @@
+import { LeagueDashboard } from "./LeagueDashboard";
 import { RecordsLeaderboards } from "./RecordsLeaderboards";
 import { SavedForecastEvidence } from "./SavedForecast";
 import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
@@ -6,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Activity, CalendarDays, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, RecentLeagueResults, SnapshotSummary } from "./types/api";
-import { CommandCenter, LeagueSnapshotDetails, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
+import { CommandCenter, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
 import { LeagueMatchups } from "./LeagueMatchups";
 import {SavedTransactionEvidence} from "./SavedTransactionEvidence";
 import { TransactionsWorkspace } from "./TransactionsWorkspace";
@@ -325,7 +326,10 @@ export function App() {
       openSavedForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
-      <LeagueSnapshotDetails snapshot={selected} openArchive={year=>go({destination:"history",year},true)}/>
+      <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
+        periods={resultPeriods?.id===selectedId?reconciled:undefined}
+        openArchive={year=>go({destination:"history",year},true)} openPlayoffRace={()=>navigate("playoffs")}
+        openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
       <div className="home-detail-links">
         <button id="home-all-matchups" className="workspace-action" type="button" onClick={()=>navigate("matchups")}>All matchups</button>
         <button id="home-past-seasons" className="workspace-action" type="button" onClick={()=>navigate("history")}>Past seasons</button>

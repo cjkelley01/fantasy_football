@@ -1099,3 +1099,30 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .race-evidence-navigation .card { margin:0; min-width:0; }
 .race-evidence-navigation h2 { margin-top:0; }
 .race-evidence-navigation a { color:var(--primary); }
+.league-dashboard { display:grid; gap:16px; min-width:0; }
+.league-dashboard-heading,.league-card-heading { display:flex; gap:10px 16px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+.league-dashboard h2,.league-dashboard h3,.league-dashboard p { margin-block:0 8px; }
+.league-dashboard .card { min-width:0; margin:0; }
+.league-dashboard-grid { display:grid; grid-template-columns:minmax(0,2.5fr) minmax(0,1fr); gap:16px; align-items:start; }
+.league-dashboard-aside { display:grid; gap:12px; min-width:0; }
+.league-dashboard .workspace-table table { width:100%; }
+.league-dashboard .workspace-table :is(th,td) { padding:8px; }
+.league-dashboard .workspace-table tbody [scope=row] { text-transform:none; letter-spacing:normal; color:var(--text); }
+.league-dashboard [data-manager=true] { background:var(--panel-2); }
+.league-dashboard [data-manager=true] small { color:var(--primary); }
+.league-dashboard [data-cutoff=true] > * { border-bottom:2px solid var(--primary); }
+.league-dashboard td small { display:block; }
+.league-dashboard details { margin-block:12px; }
+.league-dashboard summary { color:var(--primary); cursor:pointer; }
+.league-leaders { list-style:none; padding:0; margin:0; }
+.league-leaders li { display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid var(--line); padding-block:7px; }
+.league-comparison-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-block:12px; }
+.league-comparison-selects,.league-comparison-facts { display:flex; flex-wrap:wrap; gap:10px 20px; }
+.league-comparison-facts dt { color:var(--muted); }
+.league-comparison-facts dd { margin:3px 0 0; font-weight:650; }
+.league-metrics dd { font-size:clamp(16px,1.75vw,25px); }
+@media(max-width:950px) { .league-dashboard-grid { grid-template-columns:1fr; } }
+@media(max-width:650px) { .league-comparison-grid { grid-template-columns:1fr; } }
+.league-dashboard .league-team-link { color:var(--text); background:transparent; border:0; padding:0; text-align:start; font-weight:650; }
+.league-dashboard .league-team-link:hover { color:var(--primary); text-decoration:underline; }
+.league-dashboard [data-manager=true] th small { margin-inline-start:4px; }

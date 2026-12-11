@@ -293,17 +293,18 @@ test("opens the matching historical bracket without changing the active snapshot
   };
   mockApi({
     history: records, detail: { ...snapshot, live_scoring: { current_scoring_period: 8 } },
-    recentResults: {
+    leagueResults: [{
       snapshot_id: snapshot.snapshot_id, source_id: "fixture", matchup_period_id: 7, scoring_weeks: [7],
       results: [{ matchup_id: 17, home_team_id: 1, away_team_id: 2, home_score: 0, away_score: 20.25, winner: "AWAY" }],
-    },
+    }],
   });
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("heading", {name:snapshot.league_name!});
   await user.click(screen.getByRole("button",{name:"League Overview"}));
+  await user.click(screen.getByRole("button",{name:"League Activity"}));
   expect(await screen.findByText("Red Zone Club at North Harbor")).toBeInTheDocument();
-  const resultsTable = within(await screen.findByRole("table", { name: "Recent results" }));
+  const resultsTable = within(await screen.findByRole("table", { name: "Week 7 results" }));
   expect(resultsTable.getByText("North Harbor · 0")).toBeInTheDocument();
   expect(resultsTable.getByText("Sunday Union · 20.25")).toBeInTheDocument();
   await user.click(await screen.findByRole("button", { name: "View 2025 championship bracket" }));
@@ -317,6 +318,7 @@ test("keeps history for a different league out of the current league overview", 
   render(<App />);
   await screen.findByRole("heading", {name:snapshot.league_name!});
   await userEvent.setup().click(screen.getByRole("button",{name:"League Overview"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:"League Activity"}));
   expect(await screen.findByText("No earlier completed season is available for this league.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /championship bracket/i })).not.toBeInTheDocument();
 });

@@ -120,6 +120,10 @@ to that result without a page reload. A status read does not start work.
 
 ## League Overview
 
+League Overview opens with the active saved standings and observed scoring leaders. Official rank is preserved in either table ordering. A championship cutoff is displayed only where published ranks and imported field size describe a clear boundary. PA and streaks require the reconciled regular-season record to match the saved W-L-T. Playoff probabilities require an eligible active-snapshot shared forecast, with preliminary precision and exact run disclosure.
+
+Power Rankings offers sortable observed season scoring and a recent window of up to four completed periods matching the latest reconciled period length. Team comparison uses the same window and withholds aggregates for a team missing any period. It also shows same-snapshot head-to-head coverage, saved roster composition, confirmed pairings and observed scoring history. League Activity reuses the reconciled score table and verified archive championship context. Historical rank trajectories require a verified observed standings sequence. Bye boundaries, composite strength, all-play, luck and swaps retain their source or analytical gates. The workspace submits no analysis on navigation.
+
 League Overview contains observed standings, recent results and current pairings.
 The championship archive, complete matchup browser and archive index have direct links.
 
