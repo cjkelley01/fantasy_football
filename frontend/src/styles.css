@@ -1154,3 +1154,12 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 @media(max-width:700px) {
   .matchup-workspace .matchup-grid,.matchup-workspace .matchup-lead { grid-template-columns:minmax(0,1fr); }
 }
+
+.matchup-results-strip { margin:.5rem 0 .75rem; }
+.matchup-results-strip h3 { font-size:.85rem; margin:0 0 .4rem; }
+.matchup-results-strip ul { display:flex; gap:.35rem; flex-wrap:wrap; list-style:none; padding:0; margin:0; }
+.matchup-results-strip .workspace-action { display:inline-flex; gap:.35rem; padding:.32rem .5rem; font-size:.78rem; }
+.matchup-workspace [data-outcome=W]:is(td,b), .matchup-results-strip [data-outcome=W] b { color:var(--positive); }
+.matchup-workspace [data-outcome=L]:is(td,b), .matchup-results-strip [data-outcome=L] b { color:var(--negative); }
+.matchup-period-note { display:block; margin-top:.25rem; color:var(--muted); }
+.matchup-context .matchup-actions { margin-bottom:0; }

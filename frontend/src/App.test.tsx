@@ -165,9 +165,18 @@ test("resolves archive seasons by the selected manager identity, including co-ow
   localStorage.removeItem(key);
 });
 
+function withSavedWeekSeven(...games:readonly (readonly [number,number,number])[]) {
+  return {...snapshot,live_scoring:{current_scoring_period:8},
+    matchup_periods:[...snapshot.matchup_periods,{matchup_period_id:7,scoring_weeks:[7],phase:"regular_season"}],
+    matchups:[...snapshot.matchups,...games.map(([matchup_id,home_team_id,away_team_id])=>({
+      matchup_id,home_team_id,away_team_id,matchup_period_id:7,entry_status:"scheduled",bracket_type:null,
+    }))],
+  };
+}
+
 test("browses verified results and scheduled pairings without mixing their scores", async () => {
   mockApi({
-    detail: { ...snapshot, live_scoring: { current_scoring_period: 8 } },
+    detail: withSavedWeekSeven([17,1,2]),
     leagueResults: [{
       snapshot_id: snapshot.snapshot_id, source_id: "fixture", matchup_period_id: 7, scoring_weeks: [7],
       results: [{ matchup_id: 17, home_team_id: 1, away_team_id: 2, home_score: 0, away_score: 20.25, winner: "AWAY" }],
@@ -206,6 +215,50 @@ test("Matchups separates partial multiweek games, explicit byes and remaining pa
   expect(await screen.findByText("Scheduled",{exact:true})).toBeVisible();
   expect(screen.queryByText("Partial · final score pending")).not.toBeInTheDocument();
   expect(vi.mocked(fetch).mock.calls.some(([,options])=>options?.method && options.method!=="GET")).toBe(false);
+});
+
+test("My Matchup compares only compatible saved lineup totals",async()=>{
+  window.history.replaceState(null,"","/league/matchups/my-team");
+  const week=snapshot.first_simulation_week;
+  mockApi({detail:{...snapshot,live_scoring:{current_scoring_period:week,supported_simulation_week:week,
+    next_fully_unplayed_period:week,weeks:[{scoring_week:week,status:"unplayed"}]}},
+    managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
+      {manager_id:"manager",display_name:"Manager",team_id:1,is_primary:true},
+    ]}});
+  const fetch=vi.mocked(globalThis.fetch), fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const match=String(input).match(/teams\/(\d+)\/weekly-lineup$/);
+    if(!match)return fallback(input,init);
+    const team_id=Number(match[1]);
+    return response({snapshot_id:snapshot.snapshot_id,canonical_sha256:snapshot.canonical_sha256,
+      team_id,scoring_week:team_id===1?week:week-1,retrieval_finished_at_utc:snapshot.retrieval_finished_at_utc,
+      saved_projected_points:team_id===1?121.25:109.5,saved_starters:[]});
+  });
+  render(<App/>);
+  expect(await screen.findByText("A compatible projection for both teams is unavailable.")).toBeVisible();
+  expect(screen.queryByText("Saved lineup projection")).not.toBeInTheDocument();
+});
+
+test("My Schedule reports a multiweek tie with points for and against from the manager's seat",async()=>{
+  window.history.replaceState(null,"","/league/matchups/schedule");
+  const detail=withSavedWeekSeven([17,2,1]);
+  mockApi({detail:{...detail,matchup_periods:detail.matchup_periods.map(period=>period.matchup_period_id===7
+    ? {...period,scoring_weeks:[6,7]}:period)},
+    managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
+      {manager_id:"manager",display_name:"Manager",team_id:1,is_primary:true},
+    ]},
+    leagueResults:[{snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:7,scoring_weeks:[6,7],
+      results:[{matchup_id:17,home_team_id:2,away_team_id:1,home_score:90,away_score:100,winner:"TIE"}]}]});
+  const user=userEvent.setup();
+  render(<App/>);
+  await user.click(await screen.findByRole("button",{name:"Completed"}));
+  const schedule=within(screen.getByRole("region",{name:"Manager schedule"}));
+  const row=schedule.getByRole("row",{name:/Multiweek total/});
+  expect(within(row).getAllByRole("cell").map(cell=>cell.textContent)).
+    toEqual(["@ Sunday Union","Final · reconciled","Tie","100.00","90.00"]);
+  const strip=within(screen.getByRole("list",{name:"Observed results by period"}));
+  await user.click(strip.getByRole("button",{name:/Tie, Sunday Union/}));
+  expect(screen.getByRole("region",{name:"My team matchups"})).toBeVisible();
 });
 
 test("remembers a manager perspective without changing the active snapshot", async () => {
@@ -258,7 +311,7 @@ test("a reopened personal matchup view filters verified scores as the manager ch
   const key = `war-room-manager:${snapshot.league_id}:${snapshot.season}`;
   localStorage.removeItem(key);
   mockApi({
-    detail: { ...snapshot, live_scoring: { current_scoring_period: 8 } },
+    detail: withSavedWeekSeven([17,1,3],[18,2,4]),
     managers: { snapshot_id: snapshot.snapshot_id, unresolved_owner_count: 0, default_team_id: 1,
       choices: [
         { manager_id: "manager-a", display_name: "Avery", team_id: 1, is_primary: true },

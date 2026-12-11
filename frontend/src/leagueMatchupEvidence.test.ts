@@ -1,4 +1,4 @@
-import {comparableRecentWindow,isRemainingPeriod,reconciledPeriods} from "./leagueMatchupEvidence";
+import {comparableRecentWindow,isRemainingPeriod,joinMatchupResults,reconciledPeriods} from "./leagueMatchupEvidence";
 import {snapshot} from "./test/fixtures";
 import type {LiveScoringSummary,RecentLeagueResults} from "./types/api";
 
@@ -36,4 +36,60 @@ test("uses saved scoring status for upcoming pairings independently of the simul
   expect(isRemainingPeriod(saved,[7])).toBe(true);
   expect(isRemainingPeriod({...saved,live_scoring:{...live,weeks:[{scoring_week:6,status:"unplayed",rationale:""}]}},[6])).toBe(true);
   expect(isRemainingPeriod({...saved,live_scoring:null},[7])).toBe(false);
+});
+
+const savedSchedule={
+  ...saved,
+  matchups:[
+    {matchup_id:1,matchup_period_id:1,home_team_id:1,away_team_id:2,entry_status:"scheduled",bracket_type:null},
+    {matchup_id:6,matchup_period_id:1,home_team_id:3,away_team_id:4,entry_status:"scheduled",bracket_type:null},
+    {matchup_id:2,matchup_period_id:2,home_team_id:1,away_team_id:2,entry_status:"scheduled",bracket_type:null},
+  ],
+};
+const final={...periods[0],results:[periods[0].results[0],
+  {...periods[0].results[0],matchup_id:6,home_team_id:3,away_team_id:4}]};
+
+test("requires a complete one-to-one schedule join for each reconciled period",()=>{
+  expect(joinMatchupResults(savedSchedule,[final]).scoresByPeriod.get(1)).toEqual(final.results);
+  for(const results of [
+    [final.results[0]],
+    [final.results[0],{...final.results[1],matchup_id:99}],
+    [final.results[0],{...final.results[1],home_team_id:4,away_team_id:3}],
+    [final.results[0],{...final.results[1],matchup_id:2}],
+    [final.results[0],final.results[0]],
+  ]){
+    const checked=joinMatchupResults(savedSchedule,[{...final,results}]);
+    expect(checked.invalidPeriods.has(1)).toBe(true);
+    expect(checked.scoresByPeriod.has(1)).toBe(false);
+  }
+  expect(joinMatchupResults(savedSchedule,[{...final,scoring_weeks:[2]}]).scoresByPeriod.size).toBe(0);
+  expect(joinMatchupResults(savedSchedule,[final,final]).scoresByPeriod.size).toBe(0);
+});
+
+test("withholds results when a saved entry is missing or duplicated and marks both implicated periods",()=>{
+  const [first,second,third]=savedSchedule.matchups;
+  expect(joinMatchupResults({...savedSchedule,matchups:[first,third]},[final]).invalidPeriods.has(1)).toBe(true);
+  const duplicate=joinMatchupResults({...savedSchedule,matchups:[first,second,third,
+    {...first,matchup_period_id:2}]},[final,periods[1]]);
+  expect([...duplicate.invalidPeriods]).toEqual([1,2]);
+  expect(duplicate.scoresByPeriod.size).toBe(0);
+  expect(joinMatchupResults(savedSchedule,[]).scoresByPeriod.size).toBe(0);
+});
+
+test("keeps independently reconciled history separate from missing entries in the saved schedule",()=>{
+  const historic={...final,source_id:snapshot.source_ids[0]};
+  const forwardOnly={...savedSchedule,matchup_periods:savedSchedule.matchup_periods.slice(1),
+    matchups:savedSchedule.matchups.filter(row=>row.matchup_period_id!==1)};
+  expect(joinMatchupResults(forwardOnly,[historic]).historicalPeriods.get(1)).toEqual([1]);
+  expect(joinMatchupResults(forwardOnly,[{...historic,source_id:"other"}]).scoresByPeriod.size).toBe(0);
+  expect(joinMatchupResults(forwardOnly,[{...historic,results:historic.results.slice(0,1)}]).scoresByPeriod.size).toBe(0);
+  expect(joinMatchupResults({...forwardOnly,matchup_periods:savedSchedule.matchup_periods},[historic]).
+    historicalPeriods.has(1)).toBe(false);
+});
+
+test("does not treat a result attached to the open scoring period as a final",()=>{
+  const open={...savedSchedule,live_scoring:{...live,current_scoring_period:1,last_fully_completed_period:null}};
+  const joined=joinMatchupResults(open,[final]);
+  expect(joined.invalidPeriods.has(1)).toBe(true);
+  expect(joined.scoresByPeriod.size).toBe(0);
 });
