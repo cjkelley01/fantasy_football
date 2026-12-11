@@ -91,7 +91,7 @@ Home opens with the active league, season, current scoring week when supplied,
 and snapshot freshness. It centers the selected manager?s weekly decisions.
 Playoff Race shows the full deterministic season projection and its preparation,
 unsupported evidence, retryable failures and analytical limitations. The projected
-season is prepared once for the selected snapshot and policy during the session.
+season is prepared on explicit request and reused for the selected snapshot and policy during the session.
 
 The optional header manager selector restores a valid remembered choice, then
 uses the configured local default when it resolves to one primary team. The
@@ -120,6 +120,10 @@ to that result without a page reload. A status read does not start work.
 
 ## League Overview
 
+League Overview opens with the active saved standings and observed scoring leaders. Official rank is preserved in either table ordering. A championship cutoff is displayed only where published ranks and imported field size describe a clear boundary. PA and streaks require the reconciled regular-season record to match the saved W-L-T. Playoff probabilities require an eligible active-snapshot shared forecast, with preliminary precision and exact run disclosure.
+
+Power Rankings offers sortable observed season scoring and a recent window of up to four completed periods matching the latest reconciled period length. Team comparison uses the same window and withholds aggregates for a team missing any period. It also shows same-snapshot head-to-head coverage, saved roster composition, confirmed pairings and observed scoring history. League Activity reuses the reconciled score table and verified archive championship context. Historical rank trajectories require a verified observed standings sequence. Bye boundaries, composite strength, all-play, luck and swaps retain their source or analytical gates. The workspace submits no analysis on navigation.
+
 League Overview contains observed standings, recent results and current pairings.
 The championship archive, complete matchup browser and archive index have direct links.
 
@@ -131,7 +135,7 @@ The ordinary Playoff Race workspace uses the same read-only shared forecast look
 
 Projected season details are a separate, explicitly opened deterministic view with the existing postseason bracket. Its seeds and matchups describe one projected season. The observed-lineup projection keeps its separate admission boundary. Opening the ordinary Playoff Race route does not submit a simulation. **Advanced forecast tools** exposes the existing Command Center and links to Simulation Center.
 
-The Command Center starts with the automatically prepared projected season.
+The Command Center can reuse the explicitly prepared projected season.
 Automatic promotion uses the newest compatible completed baseline requested in
 the current browser session. The submitted request must match the projection's
 snapshot, IR, waiver, incomplete-valuation, roster and standings policies,
@@ -240,9 +244,13 @@ League-wide and metric precision warnings remain prominent after completion. Nul
 
 ## League Matchups
 
-From My Matchups, **Explore roster moves** opens Transactions with the same manager and saved snapshot. Transactions shows the snapshot's analysis horizon and retrieval time. The matchup period stays a scoreboard selection. Opening Transactions does not submit an analysis, and each tool retains its existing availability and timing rules.
+The Matchups workspace offers Scoreboard, My Matchup, My Schedule and Rooting Guide. The period selector uses the shared viewing context; it defaults to the snapshot's current matchup period when known. The scoreboard features the selected manager's unique pairing, then orders the other pairings by saved matchup ID. It displays completed scores only from reconciled records tied to the selected snapshot and an exact schedule join by period, matchup ID and home/away team for every confirmed pairing in a scheduled period. Where the saved calendar starts later, independently reconciled earlier periods appear as labeled historical results only when the source belongs to the snapshot and league coverage is complete. An unmatched result within the saved calendar or an incomplete or duplicate join withholds the affected scores. Source winner labels remain authoritative. Scheduled, partial, bye and unresolved entries have distinct labels. Multiweek totals cover the full matchup period. Saved standings and records use the snapshot's period, including when the viewed matchup is historical or upcoming.
 
-The League Matchups scoreboard groups the active snapshot's schedule and verified prior regular-season scores by matchup period. It defaults to the current period when known. Select a week or multiweek period to view its pairings or reconciled scores. Scores are tied to the selected snapshot and use captured ESPN winner labels. Unverified periods show known pairings and an explicit score-availability message. Archived postseason results remain in Season Archive. Home opens **My matchups**, scoped to the validated manager perspective and current matchup period. The selected period uses the same verified scores and schedule as the league view. The full scoreboard is available from either scope. The personal route can be reopened and asks for a manager selection if none is resolved.
+My Matchup reuses My Team's saved roster and player identity display when the selected period matches the snapshot's current pairing. Pregame player projections and lineup permissions use the existing weekly lineup read. The response must match the snapshot identity, canonical digest, retrieval time, team and scoring week. A verified unplayed, supported single-week boundary is required to request this evidence, and the endpoint still enforces lineup permission. The top comparison shows both saved-starter projections only when both reads match the same pregame snapshot and period. Historical and future periods do not reuse current roster or lock evidence. **Explore roster moves** opens Transactions with the same manager and snapshot, while Transactions retains its own analysis horizon and eligibility.
+
+My Schedule filters the selected team's saved entries into all, completed and confirmed remaining games. Byes and unsettled results remain visible in All. Completed rows and the results strip use the source W/L/T from the selected manager's perspective. Points for and against retain home/away context and multiweek totals are labeled. The chart reuses descriptive scoring and margin views, and period controls open the exact personal matchup. The Rooting Guide explains why each nearby team appears and links to League Overview, My Matchup and Playoff Race. It does not calculate a game's playoff effect or recommend outcomes. Weekly forecasts, conditional rooting effects and joint scenarios require the separate evidence and methodology gates in the backlog. Matchup navigation and evidence reads do not submit a run or refresh the source.
+
+League Overview uses the same four latest comparable reconciled periods when four are available, with a shorter window only when the saved completed coverage supports it. Period identifiers, configured scoring weeks and team appearances must be consistent. Missing periods within the comparison window invalidate it; a team without a score for each selected period has no recent-form aggregate. Next confirmed pairings are labeled relative to the saved scoring boundary, independently of the simulation start and viewing period.
 
 ## Opportunity Explorer
 
@@ -331,7 +339,7 @@ Completed runs navigate by explicit preferred run ID and matching snapshot: base
 
 Home leads with the selected team, current matchup, source freshness, verified weekly lineup guidance and exact saved acquisition links. When a different viewing period is selected, the matchup follows that period. Standings and points retain the saved snapshot period, and the championship outlook retains the eligible shared forecast and its labeled source. Matchup scores require reconciled evidence. A deterministic pregame score projection requires the same snapshot and pairing, complete projection inputs and a supported fully unplayed single week. Saved acquisition links are limited to current-snapshot results attributed to the selected team. They open retained evidence, with its coverage and uncertainty, and do not imply a current recommendation. Older evidence remains accessible in Saved Analyses. The shared forecast separately labels source, run completion and precision.
 
-Home follows the viewing matchup period when one is selected and labels past, current and upcoming pairings. Reconciled scores belong to their saved period. Current pregame lineup guidance and matchup estimates are withheld in other periods. My Team automatically checks the same deterministic saved lineup endpoint for the current period. A blocked or unrequested check is disclosed separately from a successful comparison.
+Home follows the viewing matchup period when one is selected and labels past, current and upcoming pairings. Home, My Team, League Overview and Matchups use the same validated reconciled score read for the active snapshot. Reconciled scores belong to their saved period. Current pregame lineup guidance and matchup estimates are withheld in other periods. Home and My Team can reuse a compatible deterministic season projection explicitly prepared in Playoff Race. Opening either page does not request a season projection. My Team automatically checks the same deterministic saved lineup endpoint for the current period. A blocked or unrequested check is disclosed separately from a successful comparison.
 
 My Team Performance reports the observed standings average per recorded matchup, and extrema and recent average from reconciled regular-season results. The score chart, results timeline and table use the same reconciled games. Multiweek matchups contribute their combined score once. Ties and partial coverage are labeled. These are descriptive results. Historical lineup efficiency and new predictive analytics remain separately gated.
 

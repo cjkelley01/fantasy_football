@@ -25,10 +25,12 @@ export type WorkspaceRoute =
   | { destination: "transactionEvidence"; runId: string }
   | { destination: "simulation"; actionSearch?: true }
   | { destination: "history"; year?: number }
-  | { destination: "matchups"; myTeam?: true };
+  | { destination: "matchups"; myTeam?: true; view?: "schedule" | "rooting" };
 
 export function readWorkspaceRoute(pathname: string): WorkspaceRoute {
   const path = pathname.replace(/\/$/, "");
+  if (path === "/league/matchups/schedule") return {destination:"matchups",view:"schedule"};
+  if (path === "/league/matchups/rooting") return {destination:"matchups",view:"rooting"};
   if (path === "/league/matchups/my-team") return {destination:"matchups",myTeam:true};
   if (path === "/tools/simulation/action-search") return {destination:"simulation",actionSearch:true};
   if (path === "/players-moves/opportunities") return {destination:"opportunities"};
@@ -51,6 +53,7 @@ export function workspacePath(route: WorkspaceRoute): string {
   if (route.destination === "baselineEvidence" && route.runId) {
     return `${paths.baselineEvidence}/${encodeURIComponent(route.runId)}`;
   }
+  if (route.destination === "matchups" && route.view) return `${paths.matchups}/${route.view}`;
   if (route.destination === "matchups" && route.myTeam) return `${paths.matchups}/my-team`;
   if (route.destination === "simulation" && route.actionSearch) return "/tools/simulation/action-search";
   return route.destination === "history" && route.year !== undefined

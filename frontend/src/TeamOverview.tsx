@@ -18,7 +18,7 @@ type TeamProps = {
   snapshot: SnapshotSummary; managerState: ReturnType<typeof useManagerPerspective>;
   projected?: ProjectedBaselineResult; openTransactions?: () => void;
   openPlayoffRace?:()=>void; openMatchup?:(period:number)=>void;
-  projectionStatus?:ProjectedSeasonState["state"]; viewingPeriod?:number;
+  projectionStatus?:ProjectedSeasonState["state"]; viewingPeriod?:number; periods?:readonly RecentLeagueResults[]|null;
 };
 
 export function TeamOverview(props:TeamProps) {
@@ -33,7 +33,7 @@ export function TeamOverview(props:TeamProps) {
   </div>;
 }
 
-function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,openTransactions,openPlayoffRace,openMatchup}: TeamProps & {team:SnapshotSummary["teams"][number]}) {
+function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,openTransactions,openPlayoffRace,openMatchup,periods}: TeamProps & {team:SnapshotSummary["teams"][number]}) {
   const [view,setView] = useState("Lineup");
   const currentPeriod=currentMatchupPeriod(snapshot);
   const eligibleView=viewingPeriod===undefined || viewingPeriod===currentPeriod?.matchup_period_id;
@@ -72,7 +72,9 @@ function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,o
           <div><dt>Projected record</dt><dd>{outlook.final_regular_standing.wins}-{outlook.final_regular_standing.losses}-{outlook.final_regular_standing.ties}</dd></div>
           <div><dt>Projected points for</dt><dd>{outlook.final_regular_standing.points_for.toFixed(1)}</dd></div>
         </dl></> : <>
-        <p>{projectionStatus?.status==="preparing"?"Checking the saved season projection...":"A supported season projection is unavailable for this snapshot."}</p>
+        <p>{projectionStatus?.status==="preparing"?"Preparing the season projection...":
+          projectionStatus?.status==="not_requested"?"No season projection has been prepared for this snapshot. Open Playoff Race to request one.":
+            "A supported season projection is unavailable for this snapshot."}</p>
         {projectionStatus && "message" in projectionStatus && <details><summary>Projection limitation</summary><p>{projectionStatus.message}</p></details>}
       </>}
       <RemainingSchedule snapshot={snapshot} teamId={team.team_id}/>
@@ -81,7 +83,7 @@ function TeamWorkspace({snapshot,team,projected,projectionStatus,viewingPeriod,o
       <RosterIntelligence snapshot={snapshot} teamId={team.team_id}/>
       {openTransactions && <button type="button" className="workspace-action" onClick={openTransactions}>Explore roster improvements</button>}
     </aside></div>}
-    {view==="Performance" && <TeamPerformance snapshot={snapshot} team={team} openMatchup={openMatchup}/>}
+    {view==="Performance" && <TeamPerformance periods={periods} snapshot={snapshot} team={team} openMatchup={openMatchup}/>}
   </>;
 }
 
@@ -114,16 +116,9 @@ function RemainingSchedule({snapshot,teamId}:{snapshot:SnapshotSummary;teamId:nu
   </>;
 }
 
-function TeamPerformance({snapshot,team,openMatchup}:{snapshot:SnapshotSummary;team:SnapshotSummary["teams"][number];openMatchup?:TeamProps["openMatchup"]}) {
-  const [periods,setPeriods]=useState<readonly RecentLeagueResults[]|null>();
-  const snapshotId=snapshot.snapshot_id;
-  useEffect(()=>{
-    const controller=new AbortController();
-    void api.leagueResults(snapshotId,controller.signal).then(value=>{
-      if(!controller.signal.aborted)setPeriods(Array.isArray(value)?value.filter(period=>period.snapshot_id===snapshotId && Array.isArray(period.scoring_weeks) && period.scoring_weeks.length>0 && Array.isArray(period.results)):null);
-    },()=>{if(!controller.signal.aborted)setPeriods(null);});
-    return ()=>controller.abort();
-  },[snapshotId]);
+function TeamPerformance({snapshot,team,openMatchup,periods}:{
+  snapshot:SnapshotSummary;team:SnapshotSummary["teams"][number];openMatchup?:TeamProps["openMatchup"];periods:TeamProps["periods"];
+}){
   const teamIds=new Set(snapshot.teams.map(row=>row.team_id));
   const scores=(periods ?? []).flatMap(period=>{
     const entries=period.results.flatMap(match=>[
@@ -213,7 +208,7 @@ export function WeeklyLineup({snapshot, teamId, compact=false, openTeam, enabled
   return <LineupFinding snapshot={snapshot} lineup={lineup} compact={compact} openTeam={openTeam}/>;
 }
 
-function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested:boolean) {
+export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested:boolean) {
   const [attempt,setAttempt]=useState(0);
   const [outcome, setOutcome] = useState<
     {key: string; result: WeeklyLineupDecision} | {key: string; error: string; blocked?:boolean}

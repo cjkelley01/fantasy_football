@@ -56,8 +56,9 @@ export function useProjectedSeason(snapshot: SnapshotSummary | undefined, observ
   }, [key, attempt, observedLineup, requestEnabled]);
 
   const saved = key ? completed.current.get(key) : undefined;
+  const pending = progress?.state.status === "preparing";
   const state: ProjectionState = saved ? {status: "available", result: saved}
-    : key && progress?.key === key && progress.attempt === attempt ? progress.state : idle;
+    : key && progress?.key === key && progress.attempt === attempt && (!pending || requestEnabled) ? progress.state : idle;
   return {state, retry: () => setAttempt(value => value + 1)};
 }
 
