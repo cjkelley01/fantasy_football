@@ -38,7 +38,6 @@ export function App() {
   const [focusArchiveBracket, setFocusArchiveBracket] = useState(false);
   const { destination } = route;
   const actionSearch = route.destination==="simulation" && route.actionSearch===true;
-  const archiveYear = route.destination === "history" ? route.year : undefined;
   const [health, setHealth] = useState<HealthResponse>();
   const [snapshots, setSnapshots] = useState<readonly SnapshotSummary[]>([]);
   const [selected, setSelected] = useState<SnapshotSummary>();
@@ -167,7 +166,7 @@ export function App() {
     const previous = focusedRoute.current;
     focusedRoute.current = route;
     const target = returnFocus.current ??
-      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : undefined);
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -310,7 +309,7 @@ export function App() {
       </aside>
       <div className="workspace-content">
     <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
-    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<div className="surface workspace-page">
+    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year,view:"standings"})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} selection={route.destination==="history"?route:undefined} focusBracket={focusArchiveBracket} navigate={selection=>go({destination:"history",...selection})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<div className="surface workspace-page">
       <header className="workspace-page-heading"><h1>Settings</h1><p>Think ahead. Play smarter.</p></header>
       <section className="card"><h2>Local workspace</h2>
         <p>{health?"Local service connected":"Local service unavailable"}</p>
@@ -335,7 +334,7 @@ export function App() {
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
       <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
         periods={verifiedResults} invalidPeriods={matchupEvidence?.invalidPeriods}
-        openArchive={year=>go({destination:"history",year},true)} openPlayoffRace={()=>navigate("playoffs")}
+        openArchive={year=>go({destination:"history",year,view:"playoffs"},true)} openPlayoffRace={()=>navigate("playoffs")}
         openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
       <div className="home-detail-links">
         <button id="home-all-matchups" className="workspace-action" type="button" onClick={()=>navigate("matchups")}>All matchups</button>

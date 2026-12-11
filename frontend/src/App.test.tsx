@@ -104,16 +104,16 @@ test("opens a bookmarked archive year and restores it with browser Back", async 
   window.history.replaceState(null, "", "/history/seasons/2024");
   const user = userEvent.setup();
   const app = render(<App />);
-  expect(await screen.findByRole("heading", { name: "2024 final standings" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "2024 champion" })).toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "2025");
   expect(window.location.pathname).toBe("/history/seasons/2025");
   window.history.back();
-  expect(await screen.findByRole("heading", { name: "2024 final standings" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "2024 champion" })).toBeInTheDocument();
   window.history.forward();
-  expect(await screen.findByRole("heading", { name: "2025 final standings" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "2025 champion" })).toBeInTheDocument();
   app.unmount();
   render(<App />);
-  expect(await screen.findByRole("heading", { name: "2025 final standings" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "2025 champion" })).toBeInTheDocument();
 });
 
 test("moves keyboard focus to the destination after mobile navigation", async () => {
@@ -155,11 +155,12 @@ test("resolves archive seasons by the selected manager identity, including co-ow
   expect(await screen.findByRole("heading", { name: "Avery in 2025" })).toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", { name: "Manager perspective" }), JSON.stringify(["manager-b", 1]));
   expect(screen.getByRole("heading", { name: "Blair in 2025" })).toBeInTheDocument();
-  expect(screen.getByText(/Final rank 1/)).toBeInTheDocument();
+  expect(screen.getByText("Shared team. These are this team's results for the season.")).toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "2024");
   expect(screen.getByText(/no team mapping/)).toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "2026");
   expect(screen.getByText(/lists this manager on multiple teams/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"Standings"}));
   expect(within(screen.getByRole("table", { name: "Final standings" })).getByText("Archived Union")).toBeInTheDocument();
   expect(localStorage.getItem("war-room-snapshot")).toBe(snapshot.snapshot_id);
   localStorage.removeItem(key);
@@ -435,7 +436,7 @@ test("ranks completed season records with ties and links to the filtered year", 
     .toEqual(["1","1","3"]);
   await user.click(within(wins).getByRole("button",{name:"View 2024 standings for Team 1"}));
   expect(await screen.findByRole("heading",{name:"2024 final standings"})).toBeInTheDocument();
-  expect(window.location.pathname).toBe("/history/seasons/2024");
+  expect(window.location.pathname).toBe("/history/seasons/2024/standings");
 });
 
 test("loads the source-backed overview without fabricating analytics", async()=>{ mockApi(); render(<App/>); await screen.findByRole("heading", {name:snapshot.league_name!}); await userEvent.setup().click(screen.getByRole("button",{name:"League Overview"})); expect(await screen.findByRole("heading",{name:"League Overview"})).toBeInTheDocument(); expect(screen.queryByRole("region",{name:"Playoff Race"})).not.toBeInTheDocument(); expect(screen.getByRole("heading",{name:"Current league standings"})).toBeInTheDocument(); expect(screen.queryByText("Championship probability")).not.toBeInTheDocument(); expect(screen.getByText("1 active")).toBeInTheDocument(); });
