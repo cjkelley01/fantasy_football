@@ -38,7 +38,6 @@ export function App() {
   const [focusArchiveBracket, setFocusArchiveBracket] = useState(false);
   const { destination } = route;
   const actionSearch = route.destination==="simulation" && route.actionSearch===true;
-  const archiveYear = route.destination === "history" ? route.year : undefined;
   const [health, setHealth] = useState<HealthResponse>();
   const [snapshots, setSnapshots] = useState<readonly SnapshotSummary[]>([]);
   const [selected, setSelected] = useState<SnapshotSummary>();
@@ -166,8 +165,9 @@ export function App() {
     if (focusedRoute.current === route || (!selected && loading && destination !== "history")) return;
     const previous = focusedRoute.current;
     focusedRoute.current = route;
-    const target = returnFocus.current ??
-      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : undefined);
+    const restored = returnFocus.current;
+    const target = restored ??
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : destination === "records" ? "record-book-heading" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -175,7 +175,23 @@ export function App() {
     const element = target ? document.getElementById(target) : null;
     const disclosure = element?.parentElement?.closest("details");
     if (disclosure) disclosure.open = true;
-    (element ?? document.getElementById("main-content"))?.focus();
+    const main=document.getElementById("main-content");
+    (element ?? main)?.focus();
+    if (!element && main && restored &&
+      (restored.startsWith("record-book-") || restored.startsWith("archive-") ||
+        restored==="home-previous-championship" || restored==="playoff-season-archive")) {
+      // Archive-backed rows can arrive after the destination mounts.
+      const observer=new MutationObserver(()=>{
+        const trigger=document.getElementById(restored);
+        if(!trigger)return;
+        stop();
+        if(document.activeElement===main)trigger.focus();
+      });
+      const timeout=window.setTimeout(()=>observer.disconnect(),5000);
+      const stop=()=>{observer.disconnect();window.clearTimeout(timeout);};
+      observer.observe(main,{childList:true,subtree:true});
+      return stop;
+    }
   }, [route, destination, loading, selected?.snapshot_id]);
 
   function go(next: WorkspaceRoute, focusBracket = false) {
@@ -310,7 +326,11 @@ export function App() {
       </aside>
       <div className="workspace-content">
     <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
-    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards openSeason={year=>go({destination:"history",year})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} initialYear={archiveYear} focusBracket={focusArchiveBracket} onYearChange={year=>go({destination:"history",year})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<div className="surface workspace-page">
+    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards
+      view={route.destination==="records"?route.view:undefined} year={route.destination==="records"?route.year:undefined}
+      managerContext={selected?{leagueId:selected.league_id,choices:managerState.choices}:undefined}
+      navigate={(view,year)=>go({destination:"records",view,year})}
+      openSeason={(year,view,matchupId)=>go({destination:"history",year,view,matchupId})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} selection={route.destination==="history"?route:undefined} focusBracket={focusArchiveBracket} navigate={selection=>go({destination:"history",...selection})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<div className="surface workspace-page">
       <header className="workspace-page-heading"><h1>Settings</h1><p>Think ahead. Play smarter.</p></header>
       <section className="card"><h2>Local workspace</h2>
         <p>{health?"Local service connected":"Local service unavailable"}</p>
@@ -329,13 +349,14 @@ export function App() {
       openSavedAnalyses={()=>navigate("priorAnalyses")}
       openTeam={()=>navigate("team")} openMatchups={()=>go({destination:"matchups",myTeam:true})}
       openLeague={()=>navigate("league")}
+      openArchive={()=>navigate("history")}
       lastSuccessfulCheck={lastCheck?.leagueId===selected.league_id && lastCheck.season===selected.season ? lastCheck.finishedAt : undefined}
       openSavedForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
       <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
         periods={verifiedResults} invalidPeriods={matchupEvidence?.invalidPeriods}
-        openArchive={year=>go({destination:"history",year},true)} openPlayoffRace={()=>navigate("playoffs")}
+        openArchive={year=>go({destination:"history",year,view:"playoffs"},true)} openPlayoffRace={()=>navigate("playoffs")}
         openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
       <div className="home-detail-links">
         <button id="home-all-matchups" className="workspace-action" type="button" onClick={()=>navigate("matchups")}>All matchups</button>
@@ -348,6 +369,7 @@ export function App() {
       prepareProjection={()=>setProjectionRequest({route,snapshotId:selected.snapshot_id})}
       openEvidence={runId=>go({destination:"baselineEvidence",runId})}
       openSimulation={()=>navigate("simulation")}
+      openArchive={()=>navigate("history")}
       advanced={<CommandCenter key={forecastSnapshotKey} snapshot={selected} projection={projection} runs={runs}
         runListStatus={runListStatus} loadRuns={readRuns} forecastRequests={forecastRequests} layered
         modePreference={{choice:forecastMode?.snapshotKey===forecastSnapshotKey?forecastMode.mode:undefined,select:mode=>setForecastMode({snapshotKey:forecastSnapshotKey,mode})}}

@@ -353,6 +353,7 @@ export interface CglHistory {
       team_name: string;
       manager_ids: string[];
       final_rank: number;
+      playoff_seed?: number | null;
       regular_season: { wins: number; losses: number; ties: number; points_for: number; points_against: number };
     }[];
     matchups: {

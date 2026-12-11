@@ -40,7 +40,8 @@ function observed(snapshot:SnapshotSummary, periods:readonly RecentLeagueResults
 const sum=(values:readonly number[])=>values.reduce((total,value)=>total+value,0);
 
 export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openArchive,openForecast,openPlayoffRace}:Props) {
-  const [tab,setTab]=useState<typeof tabs[number]>("Standings");
+  const [tab,setTab]=useState<typeof tabs[number]>(()=>
+    globalThis.history.state?.warRoomFocus==="home-previous-championship"?"League Activity":"Standings");
   const [ranking,setRanking]=useState<"season"|"recent">("season");
   const [sort,setSort]=useState<"official"|"scoring">("official");
   const [left,setLeft]=useState<number>();
