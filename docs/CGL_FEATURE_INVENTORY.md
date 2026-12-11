@@ -44,3 +44,24 @@ Canonical snapshots own current league facts. Retained War Room simulations own 
 - **Recurring history:** Use a versioned local archive for discovery. Month-to-month updates, rollover and corrections remain a [separate follow-up](BACKLOG.md#cgl-integration-follow-up).
 
 This inventory records source inspection. Historical row reconciliation, identity validation and the combined interface still need acceptance on their owning work items.
+
+## Package 6 source recheck and parity disposition
+
+Source inspection compared [public CGL Record Book at e0be58e](https://github.com/cjkelley01/CGL-Record-Book/tree/e0be58e499d1743826a444e7c24ccb3898a84421) and [integrated War Room at 4b277ac](https://github.com/tdkelley2001/fantasy_football/tree/4b277ac85c8acf4b5b4eb78263fa1b70296f3e33). The public navigation, feature components, generated asset schemas and historical reader establish available fields and behavior. They do not establish parity. The pinned public history lists 2024 and 2025 as complete with 12 teams each and 2026 as partial with 14 teams. Official calculations begin in 2024. Keep earlier League Legend material as editorial history.
+
+| Public feature | Existing capability and Package 6 disposition |
+|---|---|
+| Overview | Current summary and historic highlights. Keep current facts in Home and League Overview and settled highlights in Archive/Record Book with exact year/source links. Editorial highlights remain public until covered. |
+| 2026 Live | Current standings, week scores and storylines. Package 5 covers supported saved results and context; public live and narrative coverage remains in place. |
+| Standings | Regular record, points and playoff qualification context. Preserve current snapshot authority and archived finish versus seed. Reconcile labels and standings columns before public parity. |
+| Playoff Odds | Saved qualification, bye, finalist and title probabilities. Preserve public forecast independently. Integrated Playoff Race uses eligible War Room evidence; unapproved bye/finalist outputs and forecast migration remain gated. |
+| Champions | Champion and title context with season and manager links. Archive can reuse verified champion, final rank and settled final; preserve public honors and any title-series detail outside local coverage. |
+| Seasons | Final standings, brackets, weekly results, season awards and storylines. Package 6 starts from validated completed seasons and supported rounds. Awards, routing, raw weekly coverage and stories must be separately verified where absent. |
+| Records | Regular-season, championship-playoff and multiweek series records; career wins/scoring, season leaders and streaks. Local reader currently has completed-season wins and PF leaderboards. Add supported descriptive categories with source links; preserve the remaining distinct categories and consolation-policy evidence. |
+| Managers | Profiles, season histories, records by opponent and links from season-era team names. Build supported mapped season histories first. Public shared-team links currently choose the first listed owner; preserve/share all validated memberships locally and treat credit and comparison rules as open. |
+| Head-to-Head | Rivalry comparison, complete meetings, playoff meetings and streak context. Start with verified shared-season settled meetings and exact drilldown. Gated joins or ambiguity must remain visible. |
+| Drafts | Season draft board, team draft history and franchise favorites. Keep public links until an approved provenance-preserving draft/pick and ownership contract is implemented and reconciled. |
+| League Analytics | All-play and expected wins, schedule difficulty/luck and schedule swaps, relative power rankings. Preserve as public capabilities; Package 5 observed rankings are a different supported view. Do not promote public formulas without the existing methodology gates. |
+| Moves That Mattered | Editorial stories, season filters, recurring patterns and starter-point transaction impact generated from observed ownership and contribution. Keep public content and evidence recoverable. Exact historical transactions/lineups and comparison methodology remain gated. |
+
+The public app's fragment filters include section, season, manager and two comparison IDs. Validate the existing share links, direct entry and navigation behavior before any redirect or replacement. Keep the pipeline, static site, current forecast asset and public links operational throughout local acceptance. The first local milestone closes only its reviewed supported scope.
