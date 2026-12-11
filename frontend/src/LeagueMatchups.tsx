@@ -72,28 +72,27 @@ function SavedMatchupRoster({snapshot,team,pregame,result,error}:{
 }
 
 export function LeagueMatchups({snapshot,managerState,view,show,openTransactions,openLeague,openPlayoffs,
-  viewingPeriod,selectViewingPeriod,periods}:{
+  viewingPeriod,selectViewingPeriod,evidence}:{
   snapshot:SnapshotSummary;managerState:ReturnType<typeof useManagerPerspective>;
   view:MatchupsView;show:(view:MatchupsView)=>void;openTransactions:()=>void;openLeague:()=>void;openPlayoffs:()=>void;
   viewingPeriod?:number;selectViewingPeriod:(id:number)=>boolean;
-  periods?:readonly RecentLeagueResults[]|null;
+  evidence:ReturnType<typeof joinMatchupResults>|null|undefined;
 }){
   const team=managerState.team;
   const [scheduleFilter,setScheduleFilter]=useState<"All"|"Completed"|"Remaining">("All");
-  const evidence=joinMatchupResults(snapshot,periods ?? []);
   const calendar=new Map(snapshot.matchup_periods.map(row=>[row.matchup_period_id,row.scoring_weeks]));
-  for(const [id,weeks] of evidence.historicalPeriods)calendar.set(id,weeks);
+  for(const [id,weeks] of evidence?.historicalPeriods ?? [])calendar.set(id,weeks);
   const ordered=[...calendar].sort(([,a],[,b])=>a[0]-b[0]);
   const live=snapshot.live_scoring;
   const current=ordered.find(([,weeks])=>weeks.includes(live?.current_scoring_period ?? -1));
   const period=ordered.find(([id])=>id===viewingPeriod) ?? current ?? ordered.at(-1);
   const teams=new Map(snapshot.teams.map(row=>[row.team_id,row]));
   const gamesFor=(id:number,weeks:readonly number[])=>{
-    const scores=evidence.scoresByPeriod.get(id) ?? [];
-    if(evidence.historicalPeriods.has(id))return scores.map(score=>({
+    const scores=evidence?.scoresByPeriod.get(id) ?? [];
+    if(evidence?.historicalPeriods.has(id))return scores.map(score=>({
       id:score.matchup_id,home:score.home_team_id,away:score.away_team_id,status:"Final · reconciled history",score,
     })).sort((a,b)=>a.id-b.id);
-    return pairings(snapshot,id,weeks,scores,evidence.invalidPeriods.has(id));
+    return pairings(snapshot,id,weeks,scores,evidence?.invalidPeriods.has(id) ?? false);
   };
   const games=period?gamesFor(...period):[];
   const own=games.filter(game=>involves(game,team?.team_id));
@@ -154,14 +153,14 @@ export function LeagueMatchups({snapshot,managerState,view,show,openTransactions
     <p>These facts describe the standings and schedule. Conditional playoff effects are unavailable.</p>
     <nav className="matchup-actions" aria-label="Related league views">
       {team && <button className="workspace-action" onClick={()=>show("personal")}>Open My Matchup</button>}
-      <button className="workspace-action" onClick={openLeague}>Open League Overview</button>
-      <button className="workspace-action" onClick={openPlayoffs}>Open Playoff Race</button>
+      <button className="workspace-action" id="matchups-open-league" onClick={openLeague}>Open League Overview</button>
+      <button className="workspace-action" id="matchups-open-playoffs" onClick={openPlayoffs}>Open Playoff Race</button>
     </nav>
   </section>;
 
   return <div className="surface workspace-page matchup-workspace">
     <section className="hero workspace-page-heading">
-      <div><h1>Matchups</h1><p>{snapshot.league_name ?? "Current league"} · {snapshot.season}{team && " · "+team.display_name}</p></div>
+      <div><h1 id="matchups-heading" tabIndex={-1}>Matchups</h1><p>{snapshot.league_name ?? "Current league"} · {snapshot.season}{team && " · "+team.display_name}</p></div>
       {period && <label className="snapshot-control"><span>Matchup period</span>
         <select aria-label="Matchup period" value={period[0]} onChange={event=>selectViewingPeriod(Number(event.target.value))}>
           {ordered.map(([id,weeks])=><option key={id} value={id}>{periodLabel(weeks)}</option>)}
@@ -169,19 +168,19 @@ export function LeagueMatchups({snapshot,managerState,view,show,openTransactions
     </section>
     <nav className="transaction-views" aria-label="Matchups views">
       {([["scoreboard","Scoreboard"],["personal","My Matchup"],["schedule","My Schedule"],["rooting","Rooting Guide"]] as const)
-        .map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined}
+        .map(([id,label])=><button key={id} id={"matchups-tab-"+id} type="button" aria-current={view===id?"page":undefined}
           aria-pressed={view===id} onClick={()=>show(id)}>{label}</button>)}
     </nav>
     <p className="workspace-panel-note">{period?periodLabel(period[1])+" · ":""}Saved {new Date(snapshot.retrieval_finished_at_utc).toLocaleString()}. Records and ranks reflect this snapshot.
-      {period && evidence.historicalPeriods.has(period[0]) && " Results come from the reconciled scoring history. This period precedes the saved schedule."}
+      {period && evidence?.historicalPeriods.has(period[0]) && " Results come from the reconciled scoring history. This period precedes the saved schedule."}
       {period && period[1].length>1 && " Final scores cover the entire matchup period."}</p>
-    {periods===undefined?<p role="status">Checking reconciled scores…</p>:periods===null || evidence.invalidPeriods.size>0?<p role="status">Some completed scores could not be verified against the saved schedule.</p>:null}
+    {evidence===undefined?<p role="status">Checking reconciled scores…</p>:evidence===null || evidence.invalidPeriods.size>0?<p role="status">Some completed scores could not be verified against the saved schedule.</p>:null}
     {view!=="scoreboard" && !team?<ManagerSelectionStatus state={managerState}/>:
       view==="scoreboard"?<>
         <div className="matchup-lead">
           <div>{featured?<MatchupCard pair={featured} teams={teams} featured/>:
             <section className="card"><h2>Your matchup</h2><p>{team?"No unique saved pairing for this period.":"Select a manager to feature your matchup."}</p></section>}
-            {team && <button className="workspace-action" onClick={()=>show("personal")}>View my matchups</button>}</div>
+            {team && <button className="workspace-action" id="matchups-open-personal" onClick={()=>show("personal")}>View my matchups</button>}</div>
           {rooting}
         </div>
         <section aria-label="League scoreboard"><h2>{featured?"Other league matchups":"League scoreboard"}</h2>
@@ -192,7 +191,7 @@ export function LeagueMatchups({snapshot,managerState,view,show,openTransactions
         <div className="matchup-lead"><div>
           {featured?<MatchupCard pair={featured} teams={teams} featured projections={projections}/>:<div className="card"><h2>My Matchup</h2><p>No unique pairing is available for this team in this period.</p></div>}
           <div className="matchup-actions"><button className="workspace-action" onClick={()=>show("scoreboard")}>View all league matchups</button>
-          <button className="workspace-action" onClick={openTransactions}>Explore roster moves</button></div>
+          <button className="workspace-action" id="matchups-open-transactions" onClick={openTransactions}>Explore roster moves</button></div>
         </div><section className="card"><h2>Matchup evidence</h2><p>Final totals require reconciled scores. Live totals and weekly win probabilities are unavailable here.</p>
           <p>Roster assignments describe the saved snapshot. Player projections and permissions require verified pregame evidence.</p>
           {pregame && <p role="status">{projections?"Both totals use the saved starters for this scoring week.":

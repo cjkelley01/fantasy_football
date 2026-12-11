@@ -3,11 +3,12 @@ import { RecordsLeaderboards } from "./RecordsLeaderboards";
 import { SavedForecastEvidence } from "./SavedForecast";
 import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
 import {useProjectedSeason} from "./useProjectedSeason";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, CalendarDays, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
 import type { BackgroundRunRecord, HealthResponse, RecentLeagueResults, SnapshotSummary } from "./types/api";
 import { CommandCenter, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
+import {joinMatchupResults} from "./leagueMatchupEvidence";
 import { LeagueMatchups } from "./LeagueMatchups";
 import {SavedTransactionEvidence} from "./SavedTransactionEvidence";
 import { TransactionsWorkspace } from "./TransactionsWorkspace";
@@ -166,7 +167,7 @@ export function App() {
     const previous = focusedRoute.current;
     focusedRoute.current = route;
     const target = returnFocus.current ??
-      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : undefined);
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -208,7 +209,7 @@ export function App() {
   const viewUsesProjection=destination==="home" || destination==="team";
   const projectionOpened=projectionRequest?.route===route && projectionRequest.snapshotId===selected?.snapshot_id;
   const projection=useProjectedSeason(viewUsesProjection || destination==="playoffs" ? selected : undefined,
-    false,viewUsesProjection || projectionOpened);
+    false,projectionOpened);
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
@@ -220,11 +221,17 @@ export function App() {
     const controller=new AbortController();
     void api.leagueResults(selectedId,controller.signal).then(value=>{
       if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:value===null?[]:Array.isArray(value)&&value.every(row=>
-        row.snapshot_id===selectedId && Array.isArray(row.scoring_weeks) && row.scoring_weeks.length>0 && Array.isArray(row.results))?value:null});
+        row?.snapshot_id===selectedId && Array.isArray(row.scoring_weeks) && row.scoring_weeks.length>0 && Array.isArray(row.results))?value:null});
     },()=>{if(!controller.signal.aborted)setResultPeriods({id:selectedId,rows:null});});
     return ()=>controller.abort();
   },[selectedId]);
-  const reconciled=resultPeriods && resultPeriods.id===selectedId ? resultPeriods.rows ?? [] : [];
+  const savedResults=resultPeriods && resultPeriods.id===selectedId ? resultPeriods.rows : undefined;
+  const matchupEvidence=useMemo(()=>selected && savedResults
+    ? joinMatchupResults(selected,savedResults) : savedResults===null ? null : undefined,[selected,savedResults]);
+  const verifiedResults=matchupEvidence && savedResults
+    ? savedResults.filter(period=>matchupEvidence.scoresByPeriod.has(period.matchup_period_id))
+    : matchupEvidence===null ? null : undefined;
+  const reconciled=verifiedResults ?? [];
   const availablePeriods=new Map((selected?.matchup_periods ?? []).map(row=>[row.matchup_period_id,row]));
   for(const row of reconciled) {
     if(!availablePeriods.has(row.matchup_period_id))availablePeriods.set(row.matchup_period_id,{...row,phase:"regular_season"});
@@ -327,7 +334,7 @@ export function App() {
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
       <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
-        periods={resultPeriods && resultPeriods.id===selectedId?resultPeriods.rows:undefined}
+        periods={verifiedResults} invalidPeriods={matchupEvidence?.invalidPeriods}
         openArchive={year=>go({destination:"history",year},true)} openPlayoffRace={()=>navigate("playoffs")}
         openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
       <div className="home-detail-links">
@@ -352,9 +359,9 @@ export function App() {
       managerTeamId={managerState.team?.team_id} view={destination==="trades"?"evaluate":destination==="priorAnalyses"?"prior":destination==="transactionOverview"?"overview":(destination==="waivers" || destination==="transactions")?"waivers":"discover"} advancedInitially={actionSearch}
       runs={runs} runListStatus={runListStatus}
       navigate={view=>go({destination:view==="evaluate"?"trades":view==="prior"?"priorAnalyses":view==="waivers"?"waivers":view==="discover"?"opportunities":"transactionOverview"})}
-      loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups periods={resultPeriods && resultPeriods.id===selectedId?resultPeriods.rows:undefined} openLeague={()=>navigate("league")} openPlayoffs={()=>navigate("playoffs")} key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} view={route.destination==="matchups" ? route.view ?? (route.myTeam?"personal":"scoreboard") : "scoreboard"} show={view=>go({destination:"matchups",myTeam:view==="personal"?true:undefined,view:view==="schedule" || view==="rooting"?view:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
+      loadRuns={readRuns} openResult={openRun}/>:destination==="matchups"?<LeagueMatchups evidence={matchupEvidence} openLeague={()=>navigate("league")} openPlayoffs={()=>navigate("playoffs")} key={selected.snapshot_id} snapshot={selected} managerState={managerState} viewingPeriod={viewingPeriod} selectViewingPeriod={selectViewingPeriod} view={route.destination==="matchups" ? route.view ?? (route.myTeam?"personal":"scoreboard") : "scoreboard"} show={view=>go({destination:"matchups",myTeam:view==="personal"?true:undefined,view:view==="schedule" || view==="rooting"?view:undefined})} openTransactions={()=>navigate("transactions")}/>:destination==="team"?<TeamOverview managerState={managerState} key={selected.snapshot_id} snapshot={selected}
       projected={projection.state.status==="available"?projection.state.result:undefined}
-      projectionStatus={projection.state} viewingPeriod={viewingPeriod}
+      projectionStatus={projection.state} viewingPeriod={viewingPeriod} periods={verifiedResults}
       openPlayoffRace={()=>navigate("playoffs")}
       openMatchup={period=>{if(selectViewingPeriod(period))go({destination:"matchups",myTeam:true});}}
       openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>

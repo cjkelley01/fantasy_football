@@ -91,7 +91,7 @@ Home opens with the active league, season, current scoring week when supplied,
 and snapshot freshness. It centers the selected manager?s weekly decisions.
 Playoff Race shows the full deterministic season projection and its preparation,
 unsupported evidence, retryable failures and analytical limitations. The projected
-season is prepared once for the selected snapshot and policy during the session.
+season is prepared on explicit request and reused for the selected snapshot and policy during the session.
 
 The optional header manager selector restores a valid remembered choice, then
 uses the configured local default when it resolves to one primary team. The
@@ -135,7 +135,7 @@ The ordinary Playoff Race workspace uses the same read-only shared forecast look
 
 Projected season details are a separate, explicitly opened deterministic view with the existing postseason bracket. Its seeds and matchups describe one projected season. The observed-lineup projection keeps its separate admission boundary. Opening the ordinary Playoff Race route does not submit a simulation. **Advanced forecast tools** exposes the existing Command Center and links to Simulation Center.
 
-The Command Center starts with the automatically prepared projected season.
+The Command Center can reuse the explicitly prepared projected season.
 Automatic promotion uses the newest compatible completed baseline requested in
 the current browser session. The submitted request must match the projection's
 snapshot, IR, waiver, incomplete-valuation, roster and standings policies,
@@ -339,7 +339,7 @@ Completed runs navigate by explicit preferred run ID and matching snapshot: base
 
 Home leads with the selected team, current matchup, source freshness, verified weekly lineup guidance and exact saved acquisition links. When a different viewing period is selected, the matchup follows that period. Standings and points retain the saved snapshot period, and the championship outlook retains the eligible shared forecast and its labeled source. Matchup scores require reconciled evidence. A deterministic pregame score projection requires the same snapshot and pairing, complete projection inputs and a supported fully unplayed single week. Saved acquisition links are limited to current-snapshot results attributed to the selected team. They open retained evidence, with its coverage and uncertainty, and do not imply a current recommendation. Older evidence remains accessible in Saved Analyses. The shared forecast separately labels source, run completion and precision.
 
-Home follows the viewing matchup period when one is selected and labels past, current and upcoming pairings. Reconciled scores belong to their saved period. Current pregame lineup guidance and matchup estimates are withheld in other periods. My Team automatically checks the same deterministic saved lineup endpoint for the current period. A blocked or unrequested check is disclosed separately from a successful comparison.
+Home follows the viewing matchup period when one is selected and labels past, current and upcoming pairings. Home, My Team, League Overview and Matchups use the same validated reconciled score read for the active snapshot. Reconciled scores belong to their saved period. Current pregame lineup guidance and matchup estimates are withheld in other periods. Home and My Team can reuse a compatible deterministic season projection explicitly prepared in Playoff Race. Opening either page does not request a season projection. My Team automatically checks the same deterministic saved lineup endpoint for the current period. A blocked or unrequested check is disclosed separately from a successful comparison.
 
 My Team Performance reports the observed standings average per recorded matchup, and extrema and recent average from reconciled regular-season results. The score chart, results timeline and table use the same reconciled games. Multiweek matchups contribute their combined score once. Ties and partial coverage are labeled. These are descriptive results. Historical lineup efficiency and new predictive analytics remain separately gated.
 

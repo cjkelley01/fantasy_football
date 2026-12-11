@@ -366,7 +366,7 @@ test("opens the matching historical bracket without changing the active snapshot
     })),
   };
   mockApi({
-    history: records, detail: { ...snapshot, live_scoring: { current_scoring_period: 8 } },
+    history: records, detail: withSavedWeekSeven([17,1,2]),
     leagueResults: [{
       snapshot_id: snapshot.snapshot_id, source_id: "fixture", matchup_period_id: 7, scoring_weeks: [7],
       results: [{ matchup_id: 17, home_team_id: 1, away_team_id: 2, home_score: 0, away_score: 20.25, winner: "AWAY" }],
@@ -551,7 +551,7 @@ test("startup storage failure offers refresh and retry against the same store", 
   expect(await screen.findByText(snapshot.league_name!, {selector: "header strong"})).toBeInTheDocument();
 });
 
-test("Home automatically prepares one outlook and reuses it in League without starting jobs", async () => {
+test("passive manager navigation is read-only and explicit projection is reused", async () => {
   const user = userEvent.setup();
   mockApi({runs: []});
   const fetch = vi.mocked(globalThis.fetch);
@@ -559,13 +559,56 @@ test("Home automatically prepares one outlook and reuses it in League without st
   expect(await screen.findByRole("heading", {name:snapshot.league_name!})).toBeInTheDocument();
   expect(await screen.findByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   expect(screen.getByRole("button", {name:"Home"})).toHaveAttribute("aria-current", "page");
-  await user.click(screen.getByRole("button", {name:"Playoff Race"}));
+  for(const name of ["My Team","League Overview","Matchups","Transactions","Playoff Race"]){
+    await user.click(screen.getByRole("button",{name}));
+  }
   await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  expect(fetch.mock.calls.filter(([,init])=>init?.method==="POST")).toEqual([]);
+  await user.click(screen.getByRole("button",{name:"Prepare deterministic projection"}));
   expect(await screen.findByText(/Champion in this projected season/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", {name:"Home"}));
   expect(screen.getByRole("region",{name:"Saved forecast"})).toBeInTheDocument();
   const submissions = fetch.mock.calls.filter(([,init]) => init?.method === "POST");
   expect(submissions.map(([url])=>String(url))).toEqual(["/api/v1/analyses/projected-baseline"]);
+});
+
+test("an interrupted explicit projection does not leave Playoff Race stuck preparing",async()=>{
+  window.history.replaceState(null,"","/league/playoff-race");
+  mockApi({runs:[]});
+  const fetch=vi.mocked(globalThis.fetch), fallback=fetch.getMockImplementation()!;
+  let cancelledSignal:AbortSignal|null|undefined;
+  fetch.mockImplementation((input,init)=>{
+    if(!String(input).endsWith("/analyses/projected-baseline"))return fallback(input,init);
+    cancelledSignal=init?.signal;
+    return new Promise(()=>{});
+  });
+  const user=userEvent.setup();
+  render(<App/>);
+  await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  await user.click(await screen.findByRole("button",{name:"Prepare deterministic projection"}));
+  await waitFor(()=>expect(cancelledSignal).toBeDefined());
+  await user.click(screen.getByRole("button",{name:"Home"}));
+  expect(cancelledSignal?.aborted).toBe(true);
+  await user.click(screen.getByRole("button",{name:"Playoff Race"}));
+  await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  expect(await screen.findByRole("button",{name:"Prepare deterministic projection"})).toBeVisible();
+});
+
+test("a disagreement with the saved pairing withholds scores across Home and Matchups",async()=>{
+  const detail=withSavedWeekSeven([17,1,2]);
+  mockApi({detail,managers:{snapshot_id:snapshot.snapshot_id,default_team_id:1,choices:[
+    {manager_id:"manager",display_name:"Manager",team_id:1,is_primary:true},
+  ]},leagueResults:[{snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:7,scoring_weeks:[7],
+    results:[{matchup_id:17,home_team_id:1,away_team_id:3,home_score:140,away_score:130,winner:"HOME"}]}]});
+  const user=userEvent.setup();
+  render(<App/>);
+  const selector=await screen.findByRole("combobox",{name:"Viewing week"});
+  await user.selectOptions(selector,"7");
+  const matchup=await screen.findByRole("region",{name:"Past matchup"});
+  expect(within(matchup).getByText(/Verified matchup score or projection unavailable/)).toBeVisible();
+  await user.click(within(matchup).getByRole("button",{name:"View my matchups"}));
+  expect(await screen.findByText("Pairing evidence unavailable")).toBeVisible();
+  expect(screen.queryByText("Final · reconciled")).not.toBeInTheDocument();
 });
 
 test.each(["completed", "failed"] as const)("startup observes existing ESPN refresh and preserves saved results until publication (%s)", async (status) => {
@@ -655,7 +698,7 @@ test("run list failure and retry are independent of the saved snapshot and proje
   await user.click(screen.getByRole("button", {name:"Playoff Race"}));
   expect(await screen.findByText(/No compatible saved forecast is available/)).toBeInTheDocument();
   await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
-  expect(screen.getByText(/Champion in this projected season/)).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Prepare deterministic projection"})).toBeVisible();
   await user.click(await screen.findByText("Advanced forecast tools",{selector:"summary"}));
   await user.click(await screen.findByText("Forecast details",{selector:"summary"}));
   await user.click(screen.getByRole("button", {name:"Retained forecast evidence"}));
@@ -670,7 +713,7 @@ test("run list failure and retry are independent of the saved snapshot and proje
   complete(await response([]));
   expect(await screen.findByText("No completed baseline analysis")).toBeInTheDocument();
   expect(screen.getByText("No active runs")).toBeInTheDocument();
-  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/analyses/projected-baseline"))).toHaveLength(1);
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/analyses/projected-baseline"))).toHaveLength(0);
 });
 
 test("a failed run-history reload withdraws previously loaded run information", async () => {
@@ -736,6 +779,9 @@ test("League opens existing baseline setup with matching policies and waits for 
   render(<App/>);
   await screen.findByRole("heading", {name:snapshot.league_name!});
   await user.click(screen.getByRole("button",{name:"Playoff Race"}));
+  await user.click(await screen.findByText("Projected season details",{selector:"summary"}));
+  await user.click(await screen.findByRole("button",{name:"Prepare deterministic projection"}));
+  await screen.findByText(/Champion in this projected season/);
   await user.click(await screen.findByText("Advanced forecast tools",{selector:"summary"}));
   await user.click(await screen.findByRole("button",{name:"Monte Carlo"}));
   expect(screen.getByRole("button",{name:"Monte Carlo"})).toHaveAttribute("aria-pressed","true");
@@ -754,6 +800,7 @@ test("League opens existing baseline setup with matching policies and waits for 
 
 test.each([
   ["/league/overview", "league-overview-heading", "League Overview"],
+  ["/league/matchups/schedule", "matchups-heading", "Matchups"],
   ["/league/playoff-race", "playoff-race-heading", "Playoff Race"],
 ])("opens the dedicated league workspace from %s", async (path, target, heading) => {
   window.history.replaceState(null, "", path);
@@ -764,11 +811,13 @@ test.each([
   if (heading === "League Overview") {
     expect(screen.getByRole("region",{name:"Current league standings"})).toBeVisible();
     expect(screen.queryByRole("region",{name:"League Command Center"})).not.toBeInTheDocument();
-  } else {
+  } else if (heading === "Playoff Race") {
     expect(await screen.findByRole("region",{name:"Shared postseason forecast"})).toBeVisible();
     expect(screen.queryByRole("region",{name:"League Command Center"})).not.toBeInTheDocument();
-    expect(vi.mocked(globalThis.fetch).mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+  } else {
+    expect(screen.getByRole("button",{name:"My Schedule"})).toHaveAttribute("aria-current","page");
   }
+  expect(vi.mocked(globalThis.fetch).mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
 });
 
 test("Back restores the contextual matchup trigger and active snapshot", async () => {
@@ -901,8 +950,9 @@ test("a successful publication replaces the remembered league and season on relo
 });
 
 test("Home distinguishes saved-snapshot metrics from past and upcoming matchups",async()=>{
-  const detail={...snapshot,live_scoring:{current_scoring_period:8},matchup_periods:[
-    ...snapshot.matchup_periods,
+  const historical=withSavedWeekSeven([7,1,4]);
+  const detail={...historical,matchup_periods:[
+    ...historical.matchup_periods,
     {matchup_period_id:9,scoring_weeks:[9],phase:"regular_season"},
   ]};
   mockApi({detail,leagueResults:[{snapshot_id:snapshot.snapshot_id,source_id:"fixture",

@@ -100,15 +100,15 @@ test("keeps observed assignments, verified bench projections and a vacant starte
 
 test("performance preserves ties, multiweek totals and partial coverage",async()=>{
   vi.spyOn(api,"weeklyLineup").mockResolvedValue(lineup);
-  vi.spyOn(api,"leagueResults").mockResolvedValue([
+  const periods:import("./types/api").RecentLeagueResults[]=[
     {snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:5,scoring_weeks:[5,6],
       results:[{matchup_id:15,home_team_id:1,away_team_id:3,home_score:140,away_score:140,winner:"TIE"},
         {matchup_id:16,home_team_id:2,away_team_id:4,home_score:100,away_score:100,winner:"TIE"}]},
     {snapshot_id:snapshot.snapshot_id,source_id:"fixture",matchup_period_id:7,scoring_weeks:[7],
       results:[{matchup_id:17,home_team_id:2,away_team_id:1,home_score:130,away_score:140,winner:"AWAY"}]},
-  ]);
+  ];
   const user=userEvent.setup();
-  render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
+  render(<TeamOverview snapshot={snapshot} managerState={managerState} periods={periods}/>);
   await user.click(screen.getByRole("button",{name:"Performance"}));
   await screen.findByText(/Partial coverage: 2 reconciled matchups/);
   expect(screen.getByText("View all results").closest("details")).not.toHaveAttribute("open");

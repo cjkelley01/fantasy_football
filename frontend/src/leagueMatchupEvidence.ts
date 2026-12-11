@@ -14,7 +14,7 @@ export function reconciledPeriods(snapshot:SnapshotSummary, periods:readonly Rec
     ids.add(period.matchup_period_id);
     period.scoring_weeks.forEach(week=>weeks.add(week));
     for(const match of period.results){
-      if(matches.has(match.matchup_id) || match.home_team_id===match.away_team_id ||
+      if(!match || !Number.isInteger(match.matchup_id) || matches.has(match.matchup_id) || match.home_team_id===match.away_team_id ||
         !["HOME","AWAY","TIE"].includes(match.winner) ||
         !Number.isFinite(match.home_score) || !Number.isFinite(match.away_score))return null;
       for(const team of [match.home_team_id,match.away_team_id]){
@@ -111,6 +111,7 @@ export function joinMatchupResults(snapshot:SnapshotSummary, periods:readonly Re
       invalidPeriods.add(id);
     }
     for(const score of period.results){
+      if(!score)continue;
       const saved=savedById.get(score.matchup_id);
       if(!saved || saved.matchup_period_id!==id || saved.entry_status!=="scheduled" ||
         saved.home_team_id!==score.home_team_id || saved.away_team_id!==score.away_team_id){
