@@ -66,3 +66,27 @@ test("partial or unavailable years do not inherit another season's champion",asy
   expect(await screen.findByText(/Completed results for 2026 are unavailable/)).toBeVisible();
   expect(screen.queryByRole("heading",{name:/champion/})).not.toBeInTheDocument();
 });
+
+test("withholds a conflicting final and excludes its scores and an unresolved score from weekly highlights",async()=>{
+  const detail=season(2025,"Coast");
+  detail.teams.push({...detail.teams[0],team_id:2,team_name:"Harbor",final_rank:2});
+  detail.matchups.push(
+    {...detail.matchups[0],matchup_id:2,playoff_round:2,away_team_id:2,home_score:10,away_score:900,winner:"HOME"},
+    {...detail.matchups[0],matchup_id:3,stage:"regular_season",playoff_round:null,scoring_periods:[1],
+      away_team_id:2,home_score:25,away_score:12,winner:"HOME"},
+    {...detail.matchups[0],matchup_id:4,stage:"regular_season",playoff_round:null,scoring_periods:[2],
+      away_team_id:2,home_score:10000,away_score:12,winner:"UNDECIDED"},
+  );
+  vi.spyOn(api,"cglHistory").mockResolvedValue({league_id:7,source:{revision:"a".repeat(40),sha256:"b".repeat(64)},seasons:[detail]});
+  const user=userEvent.setup();
+  render(<SeasonArchive/>);
+  expect(await screen.findByRole("heading",{name:"Coast"})).toBeVisible();
+  expect(screen.queryByText(/Runner-up/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/900/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"Playoffs"}));
+  expect(screen.getAllByText("Conflicting result evidence").length).toBeGreaterThan(0);
+  expect(screen.queryByText(/900/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"Weekly results"}));
+  expect(screen.getByText(/High score/)).toHaveTextContent("25");
+  expect(screen.queryByText(/10,000/)).not.toBeInTheDocument();
+});

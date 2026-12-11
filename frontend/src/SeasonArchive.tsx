@@ -1,22 +1,15 @@
 import {useEffect,useState} from "react";
 import {useCglHistory} from "./useCglHistory";
 import {archiveViews,type ArchiveView} from "./workspaceRoutes";
-import type {CglHistory} from "./types/api";
+import {championshipResult,comparableScores,historicalPoints,historicalRecord as record,
+  historicalPeriod as period,involvesTeam as contains,observedResult,periodKey,teamResult,verifiedWinner,
+  type HistoricalGame,type HistoricalSeason} from "./historicalEvidence";
 
-type Season=CglHistory["seasons"][number];
-type Game=Season["matchups"][number];
+const points=(value:number|null)=>value===null?"Unavailable":historicalPoints.format(value);
+type Season=HistoricalSeason;
+type Game=HistoricalGame;
 type ArchiveSelection={year:number;view:ArchiveView;matchupId?:number};
 type Manager={leagueId:number;id:string;name:string};
-
-const number=new Intl.NumberFormat(undefined,{maximumFractionDigits:15});
-const points=(value:number|null)=>value===null?"Unavailable":number.format(value);
-const record=(team:Season["teams"][number])=>[team.regular_season.wins,team.regular_season.losses,team.regular_season.ties].join("–");
-const period=(game:Game)=>game.scoring_periods.length===1?"Week "+game.scoring_periods[0]:"Weeks "+game.scoring_periods.join(", ");
-const periodKey=(game:Game)=>game.scoring_periods.join(",");
-const contains=(game:Game,id:number)=>game.home_team_id===id || game.away_team_id===id;
-const winner=(game:Game)=>game.winner==="HOME"?game.home_team_id:game.winner==="AWAY"?game.away_team_id:null;
-const isBye=(game:Game)=>game.stage==="championship_playoffs" && game.winner==="UNDECIDED" &&
-  (game.home_team_id===null)!==(game.away_team_id===null);
 const labels:Record<ArchiveView,string>={overview:"Overview",standings:"Standings",playoffs:"Playoffs",results:"Weekly results","my-season":"My Season",replay:"Season replay"};
 
 export function SeasonArchive({selection,focusBracket=false,navigate,manager}:{
@@ -77,13 +70,10 @@ function SeasonContent({season,view,matchupId,manager,next,focusBracket}:{
 }){
   const names=new Map(season.teams.map(team=>[team.team_id,team.team_name]));
   const name=(id:number|null)=>id===null?"—":names.get(id) ?? "Unavailable";
-  const champion=season.teams.find(team=>team.team_id===season.champion_team_id);
+  const {champion,final,runnerUp}=championshipResult(season);
   const championship=season.matchups.filter(row=>row.stage==="championship_playoffs");
   const regular=season.matchups.filter(row=>row.stage==="regular_season").sort((a,b)=>a.scoring_periods[0]-b.scoring_periods[0] || a.matchup_id-b.matchup_id);
   const rounds=[...new Set(championship.flatMap(row=>row.playoff_round===null?[]:[row.playoff_round]))].sort((a,b)=>a-b);
-  const last=championship.filter(row=>row.playoff_round===rounds.at(-1));
-  const final=last.length===1 && winner(last[0])===champion?.team_id?last[0]:undefined;
-  const runnerUp=season.teams.find(team=>team.final_rank===2 && final && contains(final,team.team_id));
   const memberships=manager?season.teams.filter(team=>team.manager_ids?.includes(manager.id)):[];
   const managed=memberships.length===1?memberships[0]:undefined;
   const identityNote=!manager?"Select a manager with a verified archive mapping.":memberships.length>1
@@ -91,9 +81,9 @@ function SeasonContent({season,view,matchupId,manager,next,focusBracket}:{
     :"This archive has no team mapping for this manager in this season.";
   const games=managed?regular.filter(row=>contains(row,managed.team_id)):[];
   const gamePoints=(row:Game)=>row.home_team_id===managed?.team_id?row.home_score:row.away_score;
-  const single=games.filter(row=>row.scoring_periods.length===1 && gamePoints(row)!==null && row.winner!=="UNDECIDED");
+  const single=comparableScores(games);
   const best=Math.max(...single.map(row=>gamePoints(row)!));
-  const postseason=managed?championship.filter(row=>contains(row,managed.team_id) && !isBye(row))
+  const postseason=managed?championship.filter(row=>contains(row,managed.team_id) && observedResult(row)!=="bye")
     .sort((a,b)=>(b.playoff_round ?? 0)-(a.playoff_round ?? 0)): [];
   const managerCard=<section className="card archive-manager">
     <div className="card-head"><h2>{manager?manager.name+" in "+season.season:"My Season"}</h2></div>
@@ -111,9 +101,15 @@ function SeasonContent({season,view,matchupId,manager,next,focusBracket}:{
   const selected=selectedGames.find(row=>row.matchup_id===matchupId);
   const periods=[...new Map(regular.map(row=>[periodKey(row),period(row)])).entries()];
   const visible=filter?regular.filter(row=>periodKey(row)===filter):regular;
-  const outcome=(row:Game)=>isBye(row)?"Bye":row.winner==="TIE"?"Tie":winner(row)!==null?name(winner(row))+" won":"Result unavailable";
-  const comparable=visible.filter(row=>(filter || row.scoring_periods.length===1) &&
-    row.home_score!==null && row.away_score!==null && row.winner!=="UNDECIDED");
+  const outcome=(row:Game)=>{
+    const status=observedResult(row);
+    if(status==="inconsistent")return "Conflicting result evidence";
+    if(status==="bye")return "Bye";
+    if(status==="TIE")return "Tie";
+    const winningTeam=verifiedWinner(row);
+    return winningTeam===null?"Result unavailable":name(winningTeam)+" won";
+  };
+  const comparable=comparableScores(visible,filter);
   const high=Math.max(...comparable.flatMap(row=>[row.home_score!,row.away_score!]));
   const close=Math.min(...comparable.map(row=>Math.abs(row.home_score!-row.away_score!)));
   useEffect(()=>{
@@ -123,7 +119,8 @@ function SeasonContent({season,view,matchupId,manager,next,focusBracket}:{
   const matchupText=(row:Game,side:"home"|"away")=>{
     const id=side==="home"?row.home_team_id:row.away_team_id;
     const score=side==="home"?row.home_score:row.away_score;
-    return id===null?"—":name(id)+" · "+points(score);
+    const result=observedResult(row);
+    return id===null?"—":name(id)+" · "+points(result==="HOME" || result==="AWAY" || result==="TIE"?score:null);
   };
   const gameTable=(title:string,rows:Game[],target:"playoffs"|"results")=>rows.length?<div className="table-wrap workspace-table"
     role="region" aria-label={title+" table"} tabIndex={0}><table aria-label={title}>
@@ -181,7 +178,7 @@ function SeasonContent({season,view,matchupId,manager,next,focusBracket}:{
     {rounds.length>0 && <div className="bracket-scroll race-saved-scroll" role="region" aria-label="Archived championship rounds" tabIndex={0}>
       <ol className="race-round-grid">{rounds.map(round=><li className="race-round" key={round}><h3>Round {round}</h3>
         <ul className="race-observed-pairings">{championship.filter(row=>row.playoff_round===round).map(row=><li key={row.matchup_id}>
-          <strong>{isBye(row)?name(row.home_team_id ?? row.away_team_id):name(row.away_team_id)+" / "+name(row.home_team_id)}</strong>
+          <strong>{observedResult(row)==="bye"?name(row.home_team_id ?? row.away_team_id):name(row.away_team_id)+" / "+name(row.home_team_id)}</strong>
           <small>{period(row)} · {outcome(row)}</small>
           <button id={"archive-round-"+row.matchup_id} type="button" onClick={()=>next("playoffs",row.matchup_id)}
             aria-label={period(row)+" championship matchup "+row.matchup_id}>View matchup</button>
@@ -208,7 +205,7 @@ function SeasonContent({season,view,matchupId,manager,next,focusBracket}:{
   if(view==="my-season")return <>{managerCard}{managed && <section className="card">
     <h2>Saved regular-season results</h2>
     <ul className="archive-results-strip" aria-label="Observed manager results">{games.map(row=>{
-      const result=row.winner==="TIE"?"Tie":winner(row)===null?"Unavailable":winner(row)===managed.team_id?"Win":"Loss";
+      const result=teamResult(row,managed.team_id);
       return <li key={row.matchup_id}><button className="workspace-action" onClick={()=>next("results",row.matchup_id)}>
         {period(row)} · {result}</button></li>;
     })}</ul>

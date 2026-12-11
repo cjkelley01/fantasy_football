@@ -21,8 +21,11 @@ const paths = {
 export type Destination = keyof typeof paths;
 export const archiveViews = ["overview","standings","playoffs","results","my-season","replay"] as const;
 export type ArchiveView = typeof archiveViews[number];
+export const recordBookViews = ["overview","leaderboards","careers","championships","head-to-head","records"] as const;
+export type RecordBookView = typeof recordBookViews[number];
 export type WorkspaceRoute =
-  | { destination: Exclude<Destination, "history" | "simulation" | "baselineEvidence" | "matchups" | "transactionEvidence"> }
+  | { destination: Exclude<Destination, "history" | "records" | "simulation" | "baselineEvidence" | "matchups" | "transactionEvidence"> }
+  | { destination:"records"; view?:RecordBookView; year?:number }
   | { destination: "baselineEvidence"; runId?: string }
   | { destination: "transactionEvidence"; runId: string }
   | { destination: "simulation"; actionSearch?: true }
@@ -48,11 +51,19 @@ export function readWorkspaceRoute(pathname: string): WorkspaceRoute {
     const matchupId=(view==="playoffs" || view==="results") && archive[3] ? Number(archive[3]) : undefined;
     return { destination: "history", year: Number(archive[1]), view, matchupId };
   }
+  const records=/^\/history\/records\/([a-z-]+)(?:\/(\d{4}))?$/.exec(path);
+  const recordView=recordBookViews.find(view=>view===records?.[1]);
+  if(recordView)return {destination:"records",view:recordView,year:records?.[2]?Number(records[2]):undefined};
   const destination = (Object.keys(paths) as Destination[]).find(key => paths[key] === path);
   return { destination: destination === "transactionEvidence" ? "priorAnalyses" : destination ?? "home" };
 }
 
 export function workspacePath(route: WorkspaceRoute): string {
+  if(route.destination==="records"){
+    const view=route.view ?? "overview";
+    return paths.records+(view!=="overview" || route.year!==undefined?"/"+view:"")+
+      (route.year!==undefined?"/"+route.year:"");
+  }
   if (route.destination === "transactionEvidence") return `${paths.transactionEvidence}/${encodeURIComponent(route.runId)}`;
   if (route.destination === "baselineEvidence" && route.runId) {
     return `${paths.baselineEvidence}/${encodeURIComponent(route.runId)}`;
