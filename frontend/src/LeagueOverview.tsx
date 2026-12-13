@@ -293,7 +293,7 @@ export function CommandCenter({layered=false, snapshot, projection, runs=noRuns,
         <summary>Forecast details</summary>
         {runPicker}
         {openBaselineEvidence && <button id="home-baseline-evidence" className="workspace-action" type="button"
-          onClick={()=>openBaselineEvidence(overflow ? summary?.run.run_id : undefined)}>Retained forecast evidence</button>}
+          onClick={()=>openBaselineEvidence(summary?.run.run_id)}>Retained forecast evidence</button>}
         {openCompatibleSimulation && summary && <button className="workspace-action" type="button"
           id="home-forecast-configure" onClick={openCompatibleSimulation}>Configure matching Monte Carlo</button>}
       </details>}

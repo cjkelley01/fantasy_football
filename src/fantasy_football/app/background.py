@@ -278,8 +278,7 @@ class BackgroundRunStore:
                 run_id=run_id,
             )
         if row["status"] in _TERMINAL and _parse(row["expires_at"]) <= _now():
-            with self._connection() as connection:
-                connection.execute("DELETE FROM runs WHERE run_id=?", (run_id,))
+            # Keep lookup read-only; the retention sweep removes expired rows.
             raise ApplicationServiceError(
                 "run_expired", "not_found", "The requested analysis run has expired.",
                 run_id=run_id,

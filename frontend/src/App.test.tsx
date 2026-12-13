@@ -167,7 +167,7 @@ test("refresh details wrap keyboard focus and restore the Settings trigger",asyn
 });
 
 test("opens the Settings monitor by exact run URL and preserves the selected retained run",async()=>{
-  const run={...activeRun,run_id:"fixture-monitor",run_type:"baseline",status:"completed",result_available:true};
+  const run={...activeRun,run_id:"fixture-monitor",run_type:"baseline",status:"completed",result_available:true,expires_at_utc:"2099-01-01T00:00:00Z"};
   mockApi({runs:[run]});
   const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
   fetch.mockImplementation((input,init)=>String(input).endsWith("/runs/"+run.run_id)?response(run):fallback(input,init));
@@ -181,6 +181,7 @@ test("opens the Settings monitor by exact run URL and preserves the selected ret
   await user.click(screen.getByRole("button",{name:/Completed.*Baseline season simulation/}));
   expect(window.location.pathname).toBe("/tools/simulation/monitor/fixture-monitor");
   app.unmount();
+  fetch.mockImplementation((input,init)=>String(input).includes("/runs?")?response([]):String(input).endsWith("/runs/"+run.run_id)?response(run):fallback(input,init));
   app=render(<App/>);
   expect(await screen.findByRole("heading",{name:"Run fixture-monitor"})).toBeVisible();
   await user.click(within(screen.getByRole("region",{name:"Run monitor"})).getByRole("button",{name:"Open results"}));
@@ -188,6 +189,26 @@ test("opens the Settings monitor by exact run URL and preserves the selected ret
   window.history.back();
   await screen.findByRole("heading",{name:"Run fixture-monitor"});
   expect(fetch.mock.calls.some(([,init])=>init?.method==="POST" || init?.method==="DELETE")).toBe(false);
+});
+
+test.each([
+  ["missing", null, "missing or no longer retained"],
+  ["expired", {expires_at_utc:"2000-01-01T00:00:00Z"}, "has expired"],
+  ["foreign", {snapshot_id:"other-snapshot"}, "belongs to a different snapshot"],
+  ["incompatible", {run_type:"future_type"}, "type is incompatible"],
+  ["mismatch", {run_id:"another-run"}, "identity does not match"],
+])("rejects a %s exact monitor run without substituting history",async(id,override,reason)=>{
+  mockApi({runs:[{...activeRun,run_id:"distractor",status:"completed",result_available:true}]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/runs/"+id)
+    ? override===null?response({error:{code:"run_not_found",message:"No such run."}},404):response({...activeRun,status:"completed",run_id:id,expires_at_utc:"2099-01-01T00:00:00Z",...override})
+    :fallback(input,init));
+  window.history.replaceState(null,"","/tools/simulation/monitor/"+id);
+  render(<App/>);
+  const monitor=await screen.findByRole("region",{name:"Run monitor"});
+  expect(await within(monitor).findByText(new RegExp(reason))).toBeVisible();
+  expect(within(monitor).queryByRole("button",{name:"Open results"})).not.toBeInTheDocument();
+  expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
 });
 
 afterEach(() => {
