@@ -275,6 +275,8 @@ Completed and merged in [PR #264](https://github.com/tdkelley2001/fantasy_footba
 
 Preview on a separate worktree and loopback port using copied authorized evidence and sanitized fixtures. Leave protected data, worktrees, preview processes and scheduled captures intact. The product decision before implementation is whether to ship the proposed opt-in browser-local startup defaults or keep only the existing remembered behavior. Nothing here changes credentials, access permissions, active automation or hosting.
 
+<a id="package-8-final-cross-page-acceptance-plan"></a>
+
 ## Package 8 - Final cross-page acceptance plan
 
 Package 8 verifies the complete FantasyOS manager journey on a pinned revision after the branding merge at `9ac851f4e6189a7b6d45c92659e413504d736376`. The [Master Plan](MASTER_PLAN.md#delivery-sequence-and-release), [design system](gridironhq/DESIGN_SYSTEM.md), [page specifications](gridironhq/PAGE_SPECIFICATIONS.md), [interface contracts](INTERFACE.md#identity-and-request-isolation), [data authority](DATA.md), and [WR-027 backlog](BACKLOG.md#cgl-record-book-integration) continue to govern scope. Use the approved layouts and capabilities. After plan approval, limit changes to reproduced integration defects with focused regression coverage. Escalate anything that requires a new source, permission, policy, or analytical method.
