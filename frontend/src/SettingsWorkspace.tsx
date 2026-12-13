@@ -1,6 +1,6 @@
 import type {MouseEvent} from "react";
 import type {useManagerPerspective} from "./ManagerPerspective";
-import type {Destination} from "./workspaceRoutes";
+import type {Destination,WorkspaceRoute} from "./workspaceRoutes";
 import {newestSavedSnapshot,savedLeagueSeason,startupManagerChoice,type StartupDefaults} from "./startupDefaults";
 import {useSharedForecast} from "./useSharedForecast";
 import type {HealthResponse,LeagueRefreshProfile,SnapshotRefreshRecord,SnapshotSummary} from "./types/api";
@@ -10,14 +10,16 @@ const timestamp=(value?:string|null)=>value && Number.isFinite(Date.parse(value)
 const leagueName=(snapshot:SnapshotSummary)=>snapshot.league_name ?? "League "+snapshot.league_id;
 
 export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,lastCheck,lastRefresh,loading,defaults,
-  saveDefaults,collapsed,toggleSidebar,openSnapshots,openRefresh,navigate,openForecast,openAdvancedSearch}:{
+  saveDefaults,collapsed,toggleSidebar,openSnapshots,openRefresh,navigate,openForecast,openTool}:{
   snapshot?:SnapshotSummary;snapshots:readonly SnapshotSummary[];
   manager:ReturnType<typeof useManagerPerspective>;health?:HealthResponse;profile?:LeagueRefreshProfile;
   lastCheck?:{leagueId:number;season:number;finishedAt:string};lastRefresh?:SnapshotRefreshRecord;
   loading:boolean;defaults:StartupDefaults;saveDefaults:(value:StartupDefaults)=>void;
   collapsed:boolean;toggleSidebar:()=>void;openSnapshots:(event:MouseEvent<HTMLButtonElement>)=>void;
-  openRefresh:()=>void;navigate:(destination:Destination)=>void;openForecast:(run:string)=>void;openAdvancedSearch:()=>void;
+  openRefresh:()=>void;navigate:(destination:Destination)=>void;openForecast:(run:string)=>void;openTool:(route:WorkspaceRoute)=>void;
 }){
+  const lookup=useSharedForecast(snapshot);
+  const retainedRunId=lookup.forecast?.run.run_id;
   const group=snapshot?savedLeagueSeason(snapshot):undefined;
   const latest=defaults.leagueSeason?newestSavedSnapshot(snapshots,defaults.leagueSeason):undefined;
   const managerTarget=defaults.manager?newestSavedSnapshot(snapshots,defaults.manager.leagueSeason):undefined;
@@ -86,7 +88,7 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
         <button id="settings-refresh" className="workspace-action" type="button" onClick={openRefresh}>Refresh details</button>
       </section>
       <section className="card"><h2>Retained forecast</h2>
-        {snapshot?<ForecastSettings snapshot={snapshot} openForecast={openForecast}/>:<p>No snapshot selected for forecast lookup.</p>}
+        {snapshot?<ForecastSettings snapshot={snapshot} lookup={lookup} openForecast={openForecast}/>:<p>No snapshot selected for forecast lookup.</p>}
       </section>
       <section className="card"><h2>Imported league rules</h2>
         {rules && snapshot?<><p>Validated saved snapshot · {leagueName(snapshot)} · {snapshot.season}. These rules are read-only.</p>
@@ -119,18 +121,36 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
           <div><dt>Build revision</dt><dd><code>{health?.build_revision ?? "Unavailable"}</code></dd></div></dl>
         <p>Service reachability does not verify ESPN connectivity or worker health.</p>
       </section>
-      <section className="card"><h2>Advanced tools</h2>
-        <div className="matchup-actions">
-          <button className="workspace-action" type="button" onClick={()=>navigate("simulation")}>Simulation Center</button>
-          <button className="workspace-action" type="button" onClick={openAdvancedSearch}>Advanced action search</button>
-        </div>
-      </section>
+      <details className="card settings-tools" id="settings-advanced-tools">
+        <summary>Advanced Tools</summary>
+        <h3>Analysis and saved results</h3>
+        <ul>
+          <li><button id="settings-tool-simulation" className="workspace-action" type="button" onClick={()=>navigate("simulation")}>Simulation Center</button>
+            <p>Configure and submit a season simulation when you want to evaluate a saved league state.</p></li>
+          <li><button id="settings-tool-search" className="workspace-action" type="button" onClick={()=>openTool({destination:"simulation",actionSearch:true})}>Advanced action search</button>
+            <p>Choose the teams, candidate moves and analysis budget for a custom search.</p></li>
+          <li><button id="settings-tool-command" className="workspace-action" type="button" onClick={()=>openTool({destination:"playoffs",commandCenter:true})}>Playoff Race Command Center</button>
+            <p>Inspect deterministic projections and compatible Monte Carlo evidence in Playoff Race.</p></li>
+          <li>{retainedRunId?<button id="settings-tool-forecast" className="workspace-action" type="button"
+            onClick={()=>openForecast(retainedRunId)}>Open exact retained forecast</button>:
+            <button id="settings-tool-forecast" className="workspace-action" type="button" onClick={()=>navigate("baselineEvidence")}>Browse retained forecast evidence</button>}
+            <p>{lookup.forecast?"Reopen the same run shown in Retained forecast, with its original snapshot and precision.":
+              lookup.loading && snapshot?"Checking for an eligible forecast.":"No eligible exact forecast is available here. Browse saved baseline evidence."}</p></li>
+        </ul>
+        <h3>Run monitoring and local diagnostics</h3>
+        <ul><li><button id="settings-tool-monitor" className="workspace-action" type="button"
+          onClick={()=>openTool({destination:"simulation",monitor:true})}>Run monitor</button>
+          <p>Check progress, inspect failures or reopen a completed run. Monitoring reads existing work.</p></li></ul>
+        <p>See About and local service for build information. The operator guide covers credentials, storage recovery and shutdown.</p>
+      </details>
     </div>
   </div>;
 }
 
-function ForecastSettings({snapshot,openForecast}:{snapshot:SnapshotSummary;openForecast:(id:string)=>void}){
-  const {forecast,status,loading,failed,incompatible}=useSharedForecast(snapshot);
+function ForecastSettings({snapshot,lookup,openForecast}:{
+  snapshot:SnapshotSummary;lookup:ReturnType<typeof useSharedForecast>;openForecast:(id:string)=>void;
+}){
+  const {forecast,status,loading,failed,incompatible}=lookup;
   const preliminary=forecast && (!forecast.result.league_wide_precision_reached ||
     forecast.result.teams.some(team=>[team.championship,team.playoff_qualification,
       ...team.final_placements.map(row=>row.estimate)].some(estimate=>!estimate.precision_reached)));

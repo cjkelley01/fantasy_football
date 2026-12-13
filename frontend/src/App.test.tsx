@@ -114,6 +114,82 @@ test("unavailable startup league falls back to remembered saved evidence and ref
   expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
 });
 
+test("a manager-only startup preference applies only to its verified league and season",async()=>{
+  const other={...snapshot,snapshot_id:"fixture-other",league_id:99,league_name:"Other saved league"};
+  const choices=[{manager_id:"shared",display_name:"Avery",team_id:1,is_primary:false},
+    {manager_id:"local",display_name:"Blair",team_id:2,is_primary:true}];
+  mockApi({snapshots:[snapshot,other]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const url=String(input);
+    if(url.endsWith("/"+other.snapshot_id))return response(other);
+    if(url.endsWith("/managers"))return response({snapshot_id:url.includes(other.snapshot_id)?other.snapshot_id:snapshot.snapshot_id,
+      default_team_id:2,choices,unresolved_owner_count:0});
+    return fallback(input,init);
+  });
+  localStorage.setItem("gridironhq-startup-defaults",JSON.stringify({manager:{leagueSeason:"42:2026",managerId:"shared",teamId:1}}));
+  localStorage.setItem("gridironhq-league-season","99:2026");
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  const app=render(<App/>);
+  const picker=()=>screen.getByRole("combobox",{name:"Manager perspective"});
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["local",2])));
+  expect(screen.getByText(/Saved for Sanitized Gridiron League/)).toBeVisible();
+  await user.selectOptions(screen.getByRole("combobox",{name:"League and season"}),"42:2026");
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["local",2])));
+  app.unmount();
+  render(<App/>);
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["shared",1])));
+});
+
+test("refresh details wrap keyboard focus and restore the Settings trigger",async()=>{
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/refresh/profile")
+    ? response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"public",manual_rule_configuration_available:false})
+    : String(input).endsWith("/refreshes/current")?response(null):fallback(input,init));
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  render(<App/>);
+  const trigger=await screen.findByRole("button",{name:"Refresh details"});
+  await user.click(trigger);
+  const last=await screen.findByRole("button",{name:"Refresh now"});
+  await waitFor(()=>expect(last).toBeEnabled());
+  const close=screen.getByRole("button",{name:"Close refresh"});
+  expect(close).toHaveFocus();
+  await user.tab({shift:true});
+  expect(last).toHaveFocus();
+  await user.tab();
+  expect(close).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
+test("opens the Settings monitor by exact run URL and preserves the selected retained run",async()=>{
+  const run={...activeRun,run_id:"fixture-monitor",run_type:"baseline",status:"completed",result_available:true};
+  mockApi({runs:[run]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/runs/"+run.run_id)?response(run):fallback(input,init));
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  let app=render(<App/>);
+  await user.click(await screen.findByText("Advanced Tools",{selector:"summary"}));
+  await user.click(screen.getByRole("button",{name:"Run monitor"}));
+  expect(window.location.pathname).toBe("/tools/simulation/monitor");
+  expect(screen.getByRole("region",{name:"Run monitor"})).toHaveFocus();
+  await user.click(screen.getByRole("button",{name:/Completed.*Baseline season simulation/}));
+  expect(window.location.pathname).toBe("/tools/simulation/monitor/fixture-monitor");
+  app.unmount();
+  app=render(<App/>);
+  expect(await screen.findByRole("heading",{name:"Run fixture-monitor"})).toBeVisible();
+  await user.click(within(screen.getByRole("region",{name:"Run monitor"})).getByRole("button",{name:"Open results"}));
+  expect(window.location.pathname).toBe("/league/baseline-evidence/fixture-monitor");
+  window.history.back();
+  await screen.findByRole("heading",{name:"Run fixture-monitor"});
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST" || init?.method==="DELETE")).toBe(false);
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");

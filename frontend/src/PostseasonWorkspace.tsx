@@ -1,5 +1,5 @@
 import {SavedChampionshipBracket} from "./SavedChampionshipBracket";
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {PlacementHeatmap,PlayoffBands,PrecisionNotice,ProbabilityPlot,RunDisclosure} from "./LeagueOverview";
 import {ProjectedBracket} from "./ProjectedBracket";
 import {ObservedLineupProjection,ProjectedBaseline} from "./ProjectedBaseline";
@@ -11,12 +11,14 @@ import type {ProbabilityValue,ProjectedBaselineResult,SharedForecast,SnapshotSum
 
 const dateTime = new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"});
 
-export default function PostseasonWorkspace({snapshot,teamId,projection,prepareProjection,openEvidence,openSimulation,openArchive,advanced}:{
+export default function PostseasonWorkspace({snapshot,teamId,projection,prepareProjection,openEvidence,openSimulation,openArchive,advanced,commandCenter=false}:{
   snapshot:SnapshotSummary;teamId?:number;projection:ProjectedSeasonState;prepareProjection:()=>void;
-  openEvidence:(runId:string)=>void;openSimulation:()=>void;openArchive?:()=>void;advanced:ReactNode;
+  openEvidence:(runId:string)=>void;openSimulation:()=>void;openArchive?:()=>void;advanced:ReactNode;commandCenter?:boolean;
 }) {
   const {forecast,status,loading,failed,incompatible,retry}=useSharedForecast(snapshot);
-  const [advancedOpen,setAdvancedOpen]=useState(false);
+  const [advancedOpen,setAdvancedOpen]=useState(commandCenter);
+  const advancedSummary=useRef<HTMLElement>(null);
+  useEffect(()=>{if(commandCenter)advancedSummary.current?.focus();},[commandCenter]);
   const [projectionOpen,setProjectionOpen]=useState(false);
   const projected=projection.state.status==="available" && projection.state.result.status==="complete"?projection.state.result:null;
 
@@ -81,7 +83,7 @@ export default function PostseasonWorkspace({snapshot,teamId,projection,prepareP
           <button type="button" className="workspace-action" onClick={()=>openEvidence(forecast.run.run_id)}>Open this retained run</button></>}
       </section>
     </div>
-    <details onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary>Advanced forecast tools</summary>
+    <details open={advancedOpen} onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary id="advanced-forecast-tools" ref={advancedSummary}>Advanced forecast tools</summary>
       <button className="workspace-action" type="button" onClick={openSimulation}>Open Simulation Center</button>
       {advancedOpen && advanced}
     </details>

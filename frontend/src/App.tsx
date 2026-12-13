@@ -62,7 +62,6 @@ export function App() {
   const [lastRefresh,setLastRefresh]=useState<SnapshotRefreshRecord>();
   const [profileUnavailable,setProfileUnavailable]=useState(false);
   const [lastCheck, setLastCheck] = useState<{leagueId: number; season: number; finishedAt: string}>();
-  const [preferredRun,setPreferredRun]=useState<string|null>(null);
   const requestVersion=useRef(0);
   const runRequestVersion=useRef(0);
   const runController=useRef<AbortController | undefined>(undefined);
@@ -168,7 +167,7 @@ export function App() {
   const chooseSnapshot=async(id:string)=>{
     activeController.current?.abort();const controller=new AbortController();activeController.current=controller;const version=++requestVersion.current;
     setLoading(true);setError(undefined);
-    try{const detail=await api.snapshot(id,controller.signal);if(controller.signal.aborted||version!==requestVersion.current)return;setPreferredRun(null);setSelected(detail);rememberSnapshot(detail);}
+    try{const detail=await api.snapshot(id,controller.signal);if(controller.signal.aborted||version!==requestVersion.current)return;setSelected(detail);rememberSnapshot(detail);}
     catch(cause){if(!(cause instanceof DOMException&&cause.name==="AbortError")&&version===requestVersion.current)setError(cause instanceof ApiError?cause:new ApiError("Snapshot could not be loaded.",-1));}
     finally{if(!controller.signal.aborted&&version===requestVersion.current)setLoading(false);}
   };
@@ -179,7 +178,6 @@ export function App() {
       returnFocus.current = window.history.state?.warRoomFocus;
       setRoute(readWorkspaceRoute(window.location.pathname));
       setFocusArchiveBracket(false);
-      setPreferredRun(null);
       setMenuOpen(false);
     }
     window.addEventListener("popstate", onPopState);
@@ -191,8 +189,9 @@ export function App() {
     const previous = focusedRoute.current;
     focusedRoute.current = route;
     const restored = returnFocus.current;
-    const target = restored ??
-      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : destination === "records" ? "record-book-heading" : destination === "settings" ? "settings-heading" : undefined);
+    const target = restored ?? (route.destination==="playoffs" && route.commandCenter?"advanced-forecast-tools":
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : destination === "records" ? "record-book-heading" : destination === "settings" ? "settings-heading" :
+        route.destination==="simulation" && route.monitor?"monitor":undefined));
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -204,7 +203,8 @@ export function App() {
     (element ?? main)?.focus();
     if (!element && main && restored &&
       (restored.startsWith("record-book-") || restored.startsWith("archive-") ||
-        restored==="home-previous-championship" || restored==="playoff-season-archive")) {
+        restored==="home-previous-championship" || restored==="playoff-season-archive" ||
+        restored.startsWith("settings-tool-") || restored.startsWith("monitor-result-"))) {
       // Archive-backed rows can arrive after the destination mounts.
       const observer=new MutationObserver(()=>{
         const trigger=document.getElementById(restored);
@@ -232,8 +232,8 @@ export function App() {
     setMenuOpen(false);
   }
   const [matchProjectionInitially,setMatchProjectionInitially]=useState(false);
-  const navigate=(id:Destination)=>{if(id==="transactionEvidence")return;setMatchProjectionInitially(false);go({destination:id});if(id!=="baselineEvidence"&&id!=="opportunities")setPreferredRun(null);};
-  const openRun=(run:BackgroundRunRecord)=>{if(run.run_type==="baseline"){if(run.snapshot_id===selected?.snapshot_id){setPreferredRun(run.run_id);go({destination:"baselineEvidence"});}return;}go({destination:"transactionEvidence",runId:run.run_id});};
+  const navigate=(id:Destination)=>{if(id==="transactionEvidence")return;setMatchProjectionInitially(false);go({destination:id});};
+  const openRun=(run:BackgroundRunRecord)=>{if(run.run_type==="baseline"){if(run.snapshot_id===selected?.snapshot_id){go({destination:"baselineEvidence",runId:run.run_id});}return;}go({destination:"transactionEvidence",runId:run.run_id});};
   const retry=()=>{retryRuns();activeController.current?.abort();const controller=new AbortController();activeController.current=controller;void load(controller.signal);};
   const [forecastRequests,setForecastRequests] = useState<ReadonlyMap<string,ForecastRequest>>(()=>new Map());
   const submitForecastBaseline: typeof api.submitBaseline = async (request, signal) => {
@@ -311,7 +311,7 @@ export function App() {
   const acceptPublication=useCallback((publication:SnapshotRefreshResult)=>{const snapshot=publication.snapshot;
     const finishedAt=publication.refresh.finished_at_utc;
     if (finishedAt) setLastCheck({leagueId:snapshot.league_id, season:snapshot.season, finishedAt});
-    requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);setPreferredRun(null);rememberSnapshot(snapshot);},[]);
+    requestVersion.current++;activeController.current?.abort();setLoading(false);setSnapshots(current=>[snapshot,...current.filter(item=>item.snapshot_id!==snapshot.snapshot_id)]);setSelected(snapshot);setError(undefined);rememberSnapshot(snapshot);},[]);
 
   return <div className={`app-shell gridironhq ${homeRoute?"home-route":""} ${collapsed?"sidebar-collapsed":""}`}>
     <a className="skip-link" href="#main-content">Skip to analytical content</a>
@@ -360,7 +360,7 @@ export function App() {
       lastCheck={lastCheck} lastRefresh={lastRefresh} loading={loading} defaults={defaults} saveDefaults={saveDefaults}
       collapsed={collapsed} toggleSidebar={()=>setCollapsed(value=>!value)} openSnapshots={event=>openContext(event.currentTarget)}
       openRefresh={()=>setRefreshOpen(true)} navigate={navigate}
-      openAdvancedSearch={()=>go({destination:"simulation",actionSearch:true})}
+      openTool={go}
       openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
       projected={projection.state.status==="available"?projection.state.result:undefined}
@@ -383,7 +383,8 @@ export function App() {
       </div>
     </div>:destination==="playoffs"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="playoff-race-heading" tabIndex={-1}>Playoff Race</h1></header>
-      <Suspense fallback={<p role="status">Opening Playoff Race...</p>}><PostseasonWorkspace key={forecastSnapshotKey}
+      <Suspense fallback={<p role="status">Opening Playoff Race...</p>}><PostseasonWorkspace key={forecastSnapshotKey+":"+(route.destination==="playoffs"&&route.commandCenter===true)}
+      commandCenter={route.destination==="playoffs" && route.commandCenter===true}
       snapshot={selected} teamId={managerState.team?.team_id} projection={projection}
       prepareProjection={()=>setProjectionRequest({route,snapshotId:selected.snapshot_id})}
       openEvidence={runId=>go({destination:"baselineEvidence",runId})}
@@ -405,7 +406,8 @@ export function App() {
       projectionStatus={projection.state} viewingPeriod={viewingPeriod} periods={verifiedResults}
       openPlayoffRace={()=>navigate("playoffs")}
       openMatchup={period=>{if(selectViewingPeriod(period))go({destination:"matchups",myTeam:true});}}
-      openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} preferredRunId={preferredRun}/>:destination==="simulation"?<SimulationCenter matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
+      openTransactions={()=>navigate("transactions")}/>:destination==="baselineEvidence"?<PlayoffRace contextual key={selected.snapshot_id} snapshot={selected} runs={runs} runListStatus={runListStatus} />:destination==="simulation"?<SimulationCenter monitorRunId={route.destination==="simulation" && route.monitor?route.runId ?? null:undefined}
+      onMonitorSelect={runId=>go({destination:"simulation",monitor:true,runId:runId ?? undefined})} matchProjectionInitially={matchProjectionInitially} snapshot={selected} runs={runs} runListStatus={runListStatus} loadRuns={readRuns} submitBaseline={submitForecastBaseline} openResult={openRun}/>:null}</main>
       </div>
     </div>
     {(menuOpen||contextOpen)&&<div className="scrim" aria-hidden="true" onClick={()=>{setMenuOpen(false);setContextOpen(false);}}/>}

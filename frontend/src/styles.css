@@ -1207,3 +1207,9 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .settings-evidence { margin-top:.65rem; overflow-wrap:anywhere; }
 .settings-evidence summary { color:var(--primary); cursor:pointer; }
 @media(max-width:850px) { .settings-workspace .settings-grid { grid-template-columns:minmax(0,1fr); } }
+
+.settings-tools > summary { color:var(--primary); cursor:pointer; font-weight:600; }
+.settings-tools h3 { font-size:.94rem; margin-top:1rem; }
+.settings-tools ul { list-style:none; padding:0; margin:.4rem 0; }
+.settings-tools li { border-top:1px solid var(--line); padding:.55rem 0; }
+.settings-tools li p { margin:.35rem 0 0; color:var(--muted); }
