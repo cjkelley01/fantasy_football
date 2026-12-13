@@ -1,8 +1,8 @@
-# GridironHQ Master Plan
+# FantasyOS Master Plan
 
 ## Product direction
 
-GridironHQ brings CGL Record Book history, current league analysis and practical manager decision tools into one fantasy football application built on the existing War Room. CGL is the first league. NFL data, forecasting and simulation should remain reusable where the requirements justify it. ESPN remains the authority for league administration and real transactions. The public Record Book continues operating until a separately approved replacement meets publication and parity requirements.
+FantasyOS brings CGL Record Book history, current league analysis and practical manager decision tools into one fantasy football application built on the existing War Room. CGL is the first league. NFL data, forecasting and simulation should remain reusable where the requirements justify it. ESPN remains the authority for league administration and real transactions. The public Record Book continues operating until a separately approved replacement meets publication and parity requirements.
 
 This plan owns strategy, product scope and delivery sequencing. [BACKLOG](BACKLOG.md) owns actionable work, status and approval gates. [AGENTS](../AGENTS.md#authority-and-precedence) and [CONTRIBUTING](../CONTRIBUTING.md) govern development. Existing analytical, source, interface, security, scientific and release contracts remain binding in their owning references. Roadmap placement grants no implementation or integration authorization.
 

@@ -116,6 +116,7 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
     </div>
     <div className="settings-grid">
       <section className="card"><h2>About and local service</h2>
+        <p><strong>FantasyOS</strong> · Manage Smarter. Win More.</p>
         <dl className="settings-facts"><div><dt>Local service</dt><dd>{health?"Connected":loading?"Checking…":"Unavailable"}</dd></div>
           <div><dt>Package / API</dt><dd>{health?health.package_version+" / "+health.api_schema_version:"Unavailable"}</dd></div>
           <div><dt>Build revision</dt><dd><code>{health?.build_revision ?? "Unavailable"}</code></dd></div></dl>

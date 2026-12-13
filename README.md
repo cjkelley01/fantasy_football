@@ -1,6 +1,8 @@
-# GridironHQ
+# FantasyOS
 
-GridironHQ is a local web application for ESPN fantasy football managers who want to understand league-wide season outcomes and compare hypothetical roster changes. It preserves immutable league snapshots, projects the remaining season, and compares hypothetical actions. Optional Monte Carlo comparisons use matched player-week draws.
+**Manage Smarter. Win More.**
+
+FantasyOS is a local web application for ESPN fantasy football managers who want to understand league-wide season outcomes and compare hypothetical roster changes. It preserves immutable league snapshots, projects the remaining season, and compares hypothetical actions. Optional Monte Carlo comparisons use matched player-week draws.
 
 ESPN access is **read-only**. War Room **never submits real transactions**, predicts manager acceptance or estimates waiver-claim success.
 
@@ -46,7 +48,7 @@ The service binds to loopback on a trusted local machine. Host/Origin checks are
 - [Contributing](CONTRIBUTING.md): branch/fork collaboration, developer setup, verification and independent PR review. [AGENTS](AGENTS.md) defines standing engineering and evidence rules.
 - [Backlog](docs/BACKLOG.md): outstanding work, priorities, status and links to evidence/approval gates; a proposal is not implementation authorization.
 
-The [GridironHQ Master Plan](docs/MASTER_PLAN.md) describes the 2027 product direction and private beta milestone.
+The [FantasyOS Master Plan](docs/MASTER_PLAN.md) describes the 2027 product direction and private beta milestone.
 
 ## Understand the system
 
