@@ -6,7 +6,7 @@ FantasyOS brings CGL Record Book history, current league analysis and practical 
 
 This plan owns strategy, product scope and delivery sequencing. [BACKLOG](BACKLOG.md) owns actionable work, status and approval gates. [AGENTS](../AGENTS.md#authority-and-precedence) and [CONTRIBUTING](../CONTRIBUTING.md) govern development. Existing analytical, source, interface, security, scientific and release contracts remain binding in their owning references. Roadmap placement grants no implementation or integration authorization.
 
-The December [manager experience specification](CGL_PRODUCT_PLAN.md#manager-experience-specification) and [phased roadmap](MANAGER_EXPERIENCE_ROADMAP.md) refine the product work within this delivery sequence. Transactions, weekly briefing and lineup, and the shared postseason workspace established the reusable functional baseline. The next proposed packages begin with approved brand and shell consolidation, then redesign the existing manager workflows. Keep delivery, research and release gates in their existing work packages.
+The December [manager experience specification](CGL_PRODUCT_PLAN.md#manager-experience-specification) and [phased roadmap](MANAGER_EXPERIENCE_ROADMAP.md) refine the product work within this delivery sequence. Transactions, weekly briefing and lineup, and the shared postseason workspace established the reusable functional baseline. The eight-package redesign closed its supported integration scope and is the interface foundation. The proposed [Intelligence & Reliability initiative](INTELLIGENCE_RELIABILITY_PLAN.md) sequences weekly reliability, practical execution and analytical additions. Keep delivery, research and release gates in their existing owners.
 
 ### Minimum private beta and broader 2027 objectives
 
@@ -70,8 +70,8 @@ Retire superseded planning material only after verifying every still-binding req
 
 ## Decisions still open
 
-- Review the manager experience roadmap and authorize its first implementation package. Preserve local experiments until their disposition is approved. Scope any additional testing or credentialed evidence separately.
+- Review the proposed Intelligence & Reliability initiative and authorize its first implementation package. Preserve local experiments until their disposition is approved. Scope any additional testing or credentialed evidence separately.
 - Approve official forecast scoring-mode compatibility, eligibility, precision, freshness, exact reuse and durable publication rules.
-- Approve the historical benchmark’s cutoff, population and evidence scope before research execution. Scope prospective collection only for a demonstrated gap.
+- The historical ESPN game-time assumption is approved under [DATA](DATA.md#research-source-trust). Approve the benchmark population, scoring signature, prediction cutoffs for our models, validation splits and evaluation scope before execution. Scope prospective collection only for a demonstrated separate requirement.
 - Decide host, operator, private access, authorization and analysis privacy before broader deployment.
 - Complete the WR-015 research and P1 release-scope disposition record and all other applicable release gates. Confirm the broader 2027 scope at milestone reviews.
