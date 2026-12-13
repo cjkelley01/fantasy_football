@@ -43,6 +43,10 @@ The CGL historical adapter and identity evidence are tracked in the [CGL identit
 
 ### Research source trust
 
+Historical ESPN weekly projections are treated as game-time projections for modeling and evaluation, although their exact pregame publication timestamps cannot be independently verified.
+
+The approved benchmark assumption does not require authenticated pregame collection. Keep existing raw and temporal evidence labels. Apply the assumption only to eligible historical ESPN weekly pairs. Earlier prediction cutoffs, forecast vintages and other horizons need separate supported inputs. The manifest gate below applies when claiming authenticated timing.
+
 Historical retrieval supplies what ESPN returns now, not proof of what a manager could know before a game. [research evidence's exact capture gate](DATA.md#research-source-trust) requires an externally provisioned manifest identity, retained exact payload bytes, capture strictly before the observation period, and identical player/season/week/projection/position/NFL-team rows. A source ID or caller-created hash alone cannot authenticate a row. Actuals need separate post-period source context. Authenticated row binding does not establish participation, a complete universe, unchanged historical scoring or scientific representativeness.
 
 [Coverage and leakage](VALIDATION.md#temporal-evaluation-and-support) keeps raw missing, explicit zero and policy-imputed zero separate. Missing-policy zero is not a forecast/error pair; a genuine ESPN zero can be. The dataset's source evidence label and temporal-provenance enum are independent of both numerical policy and model approval. Historical pairs remain unverified pregame; prospective capture requires independent operational trust provisioning, not just the tested validator. [Empirical validity](VALIDATION.md#empirical-validity) explains evaluation and promotion limits; [Research source and dataset interfaces](TECHNICAL_REFERENCE.md#research-source-and-dataset-interfaces) records the typed interfaces.
