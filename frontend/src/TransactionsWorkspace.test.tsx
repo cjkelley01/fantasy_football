@@ -1,6 +1,7 @@
 import {act, render, screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {App} from "./App";
+import {SavedTransactionEvidence} from "./SavedTransactionEvidence";
 import {AcquisitionWorkspace} from "./AcquisitionWorkspace";
 import {discoveryDraft} from "./ProjectedOpportunities";
 import {activeRun, health, snapshot} from "./test/fixtures";
@@ -159,6 +160,32 @@ test("legacy Discover route hands off the exact timed exchange, preserves the dr
   await user.keyboard("{Escape}");
   expect(await screen.findByText("No transaction steps yet")).toBeVisible();
   expect(screen.queryByText(/Champion in each projection/)).not.toBeInTheDocument();
+});
+
+test("keeps exact retained search coverage visible when shell context re-renders",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const run={...activeRun,run_type:"action_search",status:"completed",result_available:true};
+  const resultRequest=vi.fn();
+  fetch.mockImplementation((input,init)=>{
+    const path=String(input);
+    if(path.endsWith("/runs/"+run.run_id))return reply(run);
+    if(path.endsWith("/runs/"+run.run_id+"/result")){
+      resultRequest(path);
+      if(resultRequest.mock.calls.length>1)return new Promise<Response>(()=>{});
+      return reply({api_schema_version:"1.0",run,result:{
+        api_schema_version:"1.0",provenance:{snapshot_id:live.snapshot_id,canonical_sha256:live.canonical_sha256},
+        stop_reason:"candidate_limit",coverage:{retained_candidates:0,unique_completed_states:0,
+          candidate_coverage_complete:false,evaluation_coverage_complete:false,statistical_precision_complete:false,ranking_resolved:false},
+      }});
+    }
+    if(path.includes("/candidates?"))return reply({run_id:run.run_id,candidates:[],total:0});
+    return fallback(input,init);
+  });
+  const {rerender}=render(<SavedTransactionEvidence runId={run.run_id} active={live} back={()=>{}}/>);
+  expect(await screen.findByText("Ranking unresolved",{exact:true})).toBeVisible();
+  rerender(<SavedTransactionEvidence runId={run.run_id} active={live} back={()=>{}}/>);
+  expect(screen.getByText("Ranking unresolved",{exact:true})).toBeVisible();
+  expect(resultRequest).toHaveBeenCalledTimes(1);
 });
 
 test("advanced discovery opens the existing form with manager context and returns to a retained search",async()=>{
