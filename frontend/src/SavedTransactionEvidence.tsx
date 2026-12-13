@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {api} from "./lib/api";
 import {OpportunityExplorer} from "./OpportunityExplorer";
 import {TradeLab} from "./TradeLab";
@@ -8,6 +8,8 @@ export function SavedTransactionEvidence({runId,active,back}:{
   runId:string; active?:SnapshotSummary; back:()=>void;
 }) {
   const [evidence,setEvidence]=useState<{run:BackgroundRunRecord;snapshot:SnapshotSummary}>();
+  const run=evidence?.run;
+  const runs=useMemo(()=>run?[run]:[],[run]);
   const [error,setError]=useState<string>();
   const [attempt,retry]=useState(0);
   useEffect(()=>{
@@ -55,7 +57,7 @@ export function SavedTransactionEvidence({runId,active,back}:{
         evidence.run.status!=="completed" || !evidence.run.result_available ?
           <p role="status">{evidence.run.error_message ?? `Analysis ${evidence.run.status}. No saved result is available.`}</p> :
         evidence.run.run_type==="action_search"
-        ? <OpportunityExplorer snapshot={evidence.snapshot} runs={[evidence.run]} preferredRunId={runId} retainedOnly/>
+        ? <OpportunityExplorer snapshot={evidence.snapshot} runs={runs} preferredRunId={runId} retainedOnly/>
         : <TradeLab snapshot={evidence.snapshot} preferredRunId={runId} retainedOnly/>}
     </>}
   </article>;
