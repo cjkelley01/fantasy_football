@@ -315,7 +315,7 @@ export function App() {
 
   return <div className={`app-shell gridironhq ${homeRoute?"home-route":""} ${collapsed?"sidebar-collapsed":""}`}>
     <a className="skip-link" href="#main-content">Skip to analytical content</a>
-    <header className="app-header" aria-label="GridironHQ">
+    <header className="app-header" aria-label="FantasyOS">
       <div className="shell-mobile-brand"><Wordmark/></div>
       <span className="shell-breadcrumb">{navigationLabel(destination,actionSearch)}</span>
       <div className="header-tools">
@@ -446,7 +446,7 @@ function navigationLabel(destination:Destination,actionSearch:boolean) {
 }
 
 function Wordmark() {
-  return <div className="shell-wordmark"><strong>Gridiron<span>HQ</span></strong><small>Fantasy football intelligence</small></div>;
+  return <div className="shell-wordmark"><strong>Fantasy<span>OS</span></strong><small>Manage Smarter. Win More.</small></div>;
 }
 
 function NavButtons({destination,navigate}:{destination:Destination;navigate:(id:Destination)=>void}) {
@@ -489,8 +489,8 @@ function drawerFocus(open:boolean,panel:React.RefObject<HTMLElement|null>,close:
   return()=>{background.forEach(item=>item.inert=false);document.removeEventListener("keydown",handler);if(panel.current?.contains(document.activeElement))trigger.current?.focus();};
 }
 
-function FailureState({error,retry,refresh}:{error:ApiError;retry:()=>void;refresh:()=>void}) { const disconnected=error.status===0;const storage=error.code==="snapshot_store_unavailable"||error.code==="snapshot_integrity_failure";return <div className="state-card" role="alert"><div className="state-icon">{disconnected?<Database/>:<ShieldCheck/>}</div><span className="eyebrow">{disconnected?"Local service disconnected":"Request failed"}</span><h1>{disconnected?"Reconnect GridironHQ":"GridironHQ could not load"}</h1><p>{error.message}</p>{storage&&<p>Check that the configured snapshot database is accessible. Restore access to that file, then try again. If its location changed, restart GridironHQ with the correct database path.</p>}<button className="primary-button" onClick={retry}><RefreshCw/>Try again</button>{storage&&<button onClick={refresh}>Open refresh</button>}</div>; }
-function EmptyState({refresh,openArchive}:{refresh:()=>void;openArchive:()=>void}){return <div className="state-card"><div className="state-icon"><Database/></div><span className="eyebrow">Your league</span><h1>No league data yet</h1><p>Refresh your configured ESPN league to get started with GridironHQ.</p><button className="primary-button" onClick={refresh}><RefreshCw/>Refresh ESPN league</button><button id="empty-past-seasons" className="workspace-action" type="button" onClick={openArchive}>Past seasons</button></div>;}
-function LoadingState({connected}:{connected:boolean}){return <div className="surface" aria-busy="true" aria-label="Loading GridironHQ"><p role="status">{connected?"Loading saved league snapshot...":"Connecting to the local analytical service..."}</p><div className="skeleton hero-skeleton"/><div className="league-grid"><div className="skeleton card"/><div className="skeleton card"/></div></div>;}
+function FailureState({error,retry,refresh}:{error:ApiError;retry:()=>void;refresh:()=>void}) { const disconnected=error.status===0;const storage=error.code==="snapshot_store_unavailable"||error.code==="snapshot_integrity_failure";return <div className="state-card" role="alert"><div className="state-icon">{disconnected?<Database/>:<ShieldCheck/>}</div><span className="eyebrow">{disconnected?"Local service disconnected":"Request failed"}</span><h1>{disconnected?"Reconnect FantasyOS":"FantasyOS could not load"}</h1><p>{error.message}</p>{storage&&<p>Check that the configured snapshot database is accessible. Restore access to that file, then try again. If its location changed, restart FantasyOS with the correct database path.</p>}<button className="primary-button" onClick={retry}><RefreshCw/>Try again</button>{storage&&<button onClick={refresh}>Open refresh</button>}</div>; }
+function EmptyState({refresh,openArchive}:{refresh:()=>void;openArchive:()=>void}){return <div className="state-card"><div className="state-icon"><Database/></div><span className="eyebrow">Your league</span><h1>No league data yet</h1><p>Refresh your configured ESPN league to get started with FantasyOS.</p><button className="primary-button" onClick={refresh}><RefreshCw/>Refresh ESPN league</button><button id="empty-past-seasons" className="workspace-action" type="button" onClick={openArchive}>Past seasons</button></div>;}
+function LoadingState({connected}:{connected:boolean}){return <div className="surface" aria-busy="true" aria-label="Loading FantasyOS"><p role="status">{connected?"Loading saved league snapshot...":"Connecting to the local analytical service..."}</p><div className="skeleton hero-skeleton"/><div className="league-grid"><div className="skeleton card"/><div className="skeleton card"/></div></div>;}
 function Info({label,value}:{label:string;value:string}){return <div className="info-row"><span>{label}</span><strong>{value}</strong></div>;}
 function formatDate(value:string){return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));}

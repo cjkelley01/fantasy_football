@@ -30,7 +30,7 @@ Use a supported case and a blocked case for acceptance, with saved CGL evidence
 where authorized. Group related changes around one manager outcome and one
 review boundary.
 
-These numbers record the prior functional work and its remaining obligations. They are separate from the numbered GridironHQ visual packages below.
+These numbers record the prior functional work and its remaining obligations. They are separate from the numbered FantasyOS visual packages below.
 
 | Functional sequence | Package and dependencies | Acceptance evidence |
 |---|---|---|
@@ -45,9 +45,9 @@ These numbers record the prior functional work and its remaining obligations. Th
 
 ### Design documentation ownership
 
-The [GridironHQ design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual tokens, typography, responsive shell, navigation, shared components and their states. The [page specifications](gridironhq/PAGE_SPECIFICATIONS.md) own approved page layouts, interactions, cross-page behavior, reference images and visual acceptance. The product plan continues to own product requirements, and INTERFACE continues to describe implemented behavior. Use the domain contracts for evidence and analytical rules. The [reconciliation](gridironhq/RECONCILIATION.md) maps design requirements to the pinned implementation and identifies dependencies. Keep all actionable statuses and gates in BACKLOG.
+The [FantasyOS design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual tokens, typography, responsive shell, navigation, shared components and their states. The [page specifications](gridironhq/PAGE_SPECIFICATIONS.md) own approved page layouts, interactions, cross-page behavior, reference images and visual acceptance. The product plan continues to own product requirements, and INTERFACE continues to describe implemented behavior. Use the domain contracts for evidence and analytical rules. The [reconciliation](gridironhq/RECONCILIATION.md) maps design requirements to the pinned implementation and identifies dependencies. Keep all actionable statuses and gates in BACKLOG.
 
-## GridironHQ visual redesign sequence
+## FantasyOS visual redesign sequence
 
 | Order | Package | Dependency and acceptance focus |
 |---|---|---|
@@ -58,8 +58,8 @@ The [GridironHQ design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual
 | 4 | Playoff Race | Reuse the eligible shared run, probability displays and separate deterministic bracket. |
 | 5 | League Overview and Matchups | Use shared standings and matchup components. Live and settlement additions retain WR-009 and WR-010 gates. |
 | 6 | Season Archive and Record Book | Preserve source provenance, manager mapping, historical coverage and the public Record Book until migration and publication are accepted. |
-| 7 | Settings and advanced tools | [Settings and Advanced Tools plan](#package-7-settings-and-advanced-tools-implementation-plan) proposed for review. Keep configuration, credentials and operational permissions within the trusted local model. |
-| 8 | Cross-page acceptance | Verify the weekly journey, legacy routes, evidence states and visual consistency. |
+| 7 | Settings and advanced tools | [Settings and Advanced Tools plan](#package-7-settings-and-advanced-tools-implementation-plan) merged in #264. Keep configuration, credentials and operational permissions within the trusted local model. |
+| 8 | Cross-page acceptance | Verify the weekly journey, legacy routes, evidence states and consistent FantasyOS branding across workspaces, browser metadata and active documentation. Follow up on the intermittent Transactions retained-search visibility assertion reported in #264. Package 8 implementation requires approval of its acceptance plan. |
 
 Reuse the merged functionality throughout. Review visual consistency and functional evidence separately in each implementation package. Include browser screenshots at 1440 x 900 and 1280 x 720, relevant automated checks and authentic evidence where authorized. Reserve cross-page acceptance for integration and consistency across the completed surfaces.
 
@@ -240,7 +240,7 @@ Approve the initial existing-reader scope and checkpoints before implementation.
 
 ## Package 7 Settings and Advanced Tools implementation plan
 
-Proposed for product review from the merged Package 6 baseline. Use the permanent [Settings specification](gridironhq/PAGE_SPECIFICATIONS.md#settings), [design system](gridironhq/DESIGN_SYSTEM.md), [interface](INTERFACE.md) and [Master Plan](MASTER_PLAN.md#delivery-sequence-and-release) under WR-027. The design is flexible. Keep Settings short, manager-facing and evidence-led, with progressive disclosure for local operations. Continue using the single theme, compact cards, existing shell controls and accessible status text. This package does not authorize a configuration editor or a new administration service.
+Completed and merged in [PR #264](https://github.com/tdkelley2001/fantasy_football/pull/264) at 3f4d6d1ce659291333344cbd959b0756eb7e04e2. Use the permanent [Settings specification](gridironhq/PAGE_SPECIFICATIONS.md#settings), [design system](gridironhq/DESIGN_SYSTEM.md), [interface](INTERFACE.md) and [Master Plan](MASTER_PLAN.md#delivery-sequence-and-release) under WR-027. The design is flexible. Keep Settings short, manager-facing and evidence-led, with progressive disclosure for local operations. Continue using the single theme, compact cards, existing shell controls and accessible status text. This package does not authorize a configuration editor or a new administration service.
 
 ### Settings structure and evidence
 

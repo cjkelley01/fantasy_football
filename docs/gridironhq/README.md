@@ -1,4 +1,6 @@
-# GridironHQ design package
+# FantasyOS design package
+
+Earlier package review screenshots use the former GridironHQ name. Their evidence and existing documentation paths are retained.
 
 [Design system](DESIGN_SYSTEM.md) · [Page specifications](PAGE_SPECIFICATIONS.md) · [Visual reference](visual-reference.html) · [Implementation reconciliation](RECONCILIATION.md)
 

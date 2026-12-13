@@ -153,7 +153,7 @@ export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,lea
   const snapshot=result?.refresh.refresh_id===record?.refresh_id?result?.snapshot:undefined;
   const name=snapshot?.league_name||leagueName||"Configured ESPN league";
   return <div className="refresh-scrim" role="presentation"><section className="refresh-panel" role="dialog" aria-modal="true" aria-label="Refresh ESPN league" onKeyDown={event=>handleModalKeys(event,onClose)}><header><div><span className="eyebrow">ESPN league</span><h2>Refresh league</h2></div><button className="icon-button" aria-label="Close refresh" ref={closeButton} onClick={onClose}><X/></button></header>
-    <strong>{name}</strong><p>War Room retrieves your latest ESPN league information and automatically determines the current simulation period.</p>
+    <strong>{name}</strong><p>FantasyOS retrieves your latest ESPN league information and automatically determines the current simulation period.</p>
     {!profile&&!error&&<p aria-busy="true"><LoaderCircle className="spin"/> Loading configured league...</p>}
     {record&&<div className={`refresh-status status-${record.status}`} aria-live="polite">{active?<LoaderCircle className="spin"/>:record.status==="completed"?<CheckCircle2/>:<ShieldAlert/>}<div><strong>{record.status.replaceAll("_"," ")}</strong>{record.error_message&&<small>{record.error_message}</small>}</div></div>}
     {active&&!error&&<p>{refreshStage} You can close this view while the update continues.</p>}

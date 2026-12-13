@@ -1,5 +1,5 @@
-# GridironHQ design system — approved direction
-Product descriptor: Fantasy football intelligence. Marketing tagline: Think ahead. Play smarter. Final logo deferred; wordmark Gridiron in white, HQ in blue. No repo rename or trademark clearance implied.
+# FantasyOS design system — approved direction
+The official tagline is **Manage Smarter. Win More.** The wordmark uses white for Fantasy and the existing Carolina Blue accent for OS. The OS favicon uses the same palette. Final logo artwork remains deferred.
 
 ## Tokens and shell
 Single dark theme. Inter, sans-serif fallback; tabular numerals. Background #0B1016; sidebar #111922; panels #17212C; primary #75BDEB; analytics accent #C3E4FA; text #F5FAFF; secondary #9EB1C3; borders #2B3D4D; selected #20384B; positive #4ADE80; negative #F87171; uncertainty #FBBF24. Functional colors supplement labels, never replace them. 28px page title, 14px body, 13–14px tables, 10px card radius, 20px card padding, 24–32px page padding, 16–24px gaps. 1440×900 reference, 1280×720 minimum desktop review. Full available content width, 12-column grid. No oversized serif hero, giant blank regions or excessive nested cards.
