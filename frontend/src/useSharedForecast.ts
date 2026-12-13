@@ -4,12 +4,13 @@ import type {BackgroundRunRecord,SharedForecast,SnapshotSummary} from "./types/a
 
 const statusPollMs = 4000;
 
-export function useSharedForecast(snapshot:SnapshotSummary) {
+export function useSharedForecast(snapshot?:SnapshotSummary) {
   const [state, setState] = useState<{ source: SnapshotSummary; value: SharedForecast | null; failed?: boolean; incompatible?: boolean }>();
   const [lookup, setLookup] = useState(0);
   const [baseline, setBaseline] = useState<{ snapshotId: string; run: BackgroundRunRecord | null; failed?: boolean }>();
-  const snapshotId = snapshot.snapshot_id;
+  const snapshotId = snapshot?.snapshot_id;
   useEffect(() => {
+    if(!snapshotId)return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let completedId: string | null = null;
@@ -38,6 +39,7 @@ export function useSharedForecast(snapshot:SnapshotSummary) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [snapshotId]);
   useEffect(() => {
+    if(!snapshot || !snapshotId)return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     void api.sharedForecast(snapshot, controller.signal).then(value => {

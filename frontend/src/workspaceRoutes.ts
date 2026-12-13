@@ -24,11 +24,12 @@ export type ArchiveView = typeof archiveViews[number];
 export const recordBookViews = ["overview","leaderboards","careers","championships","head-to-head","records"] as const;
 export type RecordBookView = typeof recordBookViews[number];
 export type WorkspaceRoute =
-  | { destination: Exclude<Destination, "history" | "records" | "simulation" | "baselineEvidence" | "matchups" | "transactionEvidence"> }
+  | { destination: Exclude<Destination, "history" | "records" | "simulation" | "playoffs" | "baselineEvidence" | "matchups" | "transactionEvidence"> }
+  | { destination: "playoffs"; commandCenter?: true }
   | { destination:"records"; view?:RecordBookView; year?:number }
   | { destination: "baselineEvidence"; runId?: string }
   | { destination: "transactionEvidence"; runId: string }
-  | { destination: "simulation"; actionSearch?: true }
+  | { destination: "simulation"; actionSearch?: true; monitor?: true; runId?: string }
   | { destination: "history"; year?: number; view?: ArchiveView; matchupId?: number }
   | { destination: "matchups"; myTeam?: true; view?: "schedule" | "rooting" };
 
@@ -38,6 +39,9 @@ export function readWorkspaceRoute(pathname: string): WorkspaceRoute {
   if (path === "/league/matchups/rooting") return {destination:"matchups",view:"rooting"};
   if (path === "/league/matchups/my-team") return {destination:"matchups",myTeam:true};
   if (path === "/tools/simulation/action-search") return {destination:"simulation",actionSearch:true};
+  if (path === "/league/playoff-race/command-center") return {destination:"playoffs",commandCenter:true};
+  const monitor=/^\/tools\/simulation\/monitor(?:\/([\w-]+))?$/.exec(path);
+  if(monitor)return {destination:"simulation",monitor:true,runId:monitor[1]};
   if (path === "/players-moves/opportunities") return {destination:"opportunities"};
   if (path === "/players-moves/trade-lab") return {destination:"trades"};
   const forecast = /^\/league\/baseline-evidence\/([\w-]+)$/.exec(path);
@@ -71,6 +75,9 @@ export function workspacePath(route: WorkspaceRoute): string {
   if (route.destination === "matchups" && route.view) return `${paths.matchups}/${route.view}`;
   if (route.destination === "matchups" && route.myTeam) return `${paths.matchups}/my-team`;
   if (route.destination === "simulation" && route.actionSearch) return "/tools/simulation/action-search";
+  if (route.destination === "simulation" && route.monitor)
+    return paths.simulation+"/monitor"+(route.runId?"/"+encodeURIComponent(route.runId):"");
+  if (route.destination === "playoffs" && route.commandCenter) return paths.playoffs+"/command-center";
   return route.destination === "history" && route.year !== undefined
     ? `${paths.history}/${route.year}${route.view && route.view!=="overview" ? "/"+route.view : ""}${route.matchupId!==undefined ? "/"+route.matchupId : ""}`
     : paths[route.destination];

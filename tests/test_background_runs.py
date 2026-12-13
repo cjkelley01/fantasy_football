@@ -345,6 +345,11 @@ def test_ensure_baseline_reuses_active_and_qualified_completed_runs(background, 
                 "UPDATE runs SET expires_at=? WHERE run_id=?",
                 ((_now() - timedelta(seconds=1)).isoformat(), run_id),
             )
+        for suffix in ("", "/progress", "/result"):
+            expired = client.get(f"/api/v1/runs/{run_id}{suffix}")
+            assert expired.status_code == 404
+            assert expired.json()["error"]["code"] == "run_expired"
+        assert any(item.run_id == run_id for item in store.list())
         response = client.post("/api/v1/runs/baseline/ensure", json=request.model_dump(mode="json"))
         assert response.status_code == 202
         assert response.json()["run_id"] != run_id

@@ -1197,3 +1197,19 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 @media(max-width:850px) {
   .records-workspace .record-book-columns { grid-template-columns:minmax(0,1fr); }
 }
+
+.settings-workspace .settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-block:.9rem; align-items:start; }
+.settings-workspace .card { min-width:0; }
+.settings-workspace .card h2 { margin:0 0 .7rem; font-size:1.05rem; }
+.settings-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem .9rem; margin:.8rem 0; }
+.settings-facts dt { color:var(--muted); font-size:.82rem; }
+.settings-facts dd { margin:.14rem 0 0; overflow-wrap:anywhere; }
+.settings-evidence { margin-top:.65rem; overflow-wrap:anywhere; }
+.settings-evidence summary { color:var(--primary); cursor:pointer; }
+@media(max-width:850px) { .settings-workspace .settings-grid { grid-template-columns:minmax(0,1fr); } }
+
+.settings-tools > summary { color:var(--primary); cursor:pointer; font-weight:600; }
+.settings-tools h3 { font-size:.94rem; margin-top:1rem; }
+.settings-tools ul { list-style:none; padding:0; margin:.4rem 0; }
+.settings-tools li { border-top:1px solid var(--line); padding:.55rem 0; }
+.settings-tools li p { margin:.35rem 0 0; color:var(--muted); }

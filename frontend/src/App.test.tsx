@@ -29,6 +29,188 @@ function outlook(value: typeof snapshot, champion = value.teams[0].team_id) {
 }
 async function openSnapshots(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"Open league context"}));await user.click(screen.getByText("Saved snapshots"));}
 
+test("Settings saves startup defaults without changing active context and resolves the newest saved membership on reload",async()=>{
+  const other={...snapshot,snapshot_id:"other-league",league_id:84,league_name:"Other league"};
+  const newer={...snapshot,snapshot_id:"newer-snapshot",retrieval_finished_at_utc:"2026-10-22T12:00:00Z",
+    teams:snapshot.teams.map(team=>team.team_id===1?{...team,display_name:"Renamed Harbor"}:team)};
+  let rows=[snapshot,other];
+  const choices=[
+    {manager_id:"primary",display_name:"Avery",team_id:1,is_primary:true},
+    {manager_id:"shared",display_name:"Blair",team_id:1,is_primary:false},
+    {manager_id:"fallback",display_name:"Casey",team_id:2,is_primary:true},
+  ];
+  let ambiguous=false;
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch), fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const url=String(input);
+    if(url.endsWith("/refresh/profile"))return response({league_id:42,season:2026,
+      profile_id:"configured_local_league",credential_mode:"public",manual_rule_configuration_available:false});
+    if(url.endsWith("/snapshots"))return response(rows);
+    const match=url.match(/snapshots\/([^/?]+)(\/managers)?$/);
+    if(match){
+      const found=rows.find(row=>row.snapshot_id===match[1]);
+      if(found && match[2])return response({snapshot_id:found.snapshot_id,default_team_id:2,unresolved_owner_count:0,
+        choices:ambiguous?[...choices,{...choices[1],team_id:3}]:choices});
+      if(found)return response(found);
+    }
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  let app=render(<App/>);
+  const picker=()=>screen.getByRole("combobox",{name:"Manager perspective"});
+  const selector=()=>screen.getByRole("combobox",{name:"League and season"});
+  await user.selectOptions(await screen.findByRole("combobox",{name:"Manager perspective"}),JSON.stringify(["shared",1]));
+  await user.click(screen.getByRole("button",{name:"Use current league at startup"}));
+  await user.click(screen.getByRole("button",{name:"Use current manager at startup"}));
+  expect(picker()).toHaveValue(JSON.stringify(["shared",1]));
+  await user.selectOptions(picker(),JSON.stringify(["fallback",2]));
+  await user.selectOptions(selector(),"84:2026");
+  await waitFor(()=>expect(selector()).toHaveValue("84:2026"));
+  expect(screen.getByText(/differs from the ESPN refresh target/)).toBeVisible();
+  rows=[...rows,newer];
+  app.unmount();
+  app=render(<App/>);
+  expect((await screen.findAllByText("Blair · Renamed Harbor",{selector:"dd"}))[0]).toBeVisible();
+  expect(selector()).toHaveValue("42:2026");
+  expect(picker()).toHaveValue(JSON.stringify(["shared",1]));
+  ambiguous=true;
+  app.unmount();
+  app=render(<App/>);
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["fallback",2])));
+  expect(await screen.findByText(/Membership unavailable/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Clear league default"}));
+  await user.click(screen.getByRole("button",{name:"Clear manager default"}));
+  expect(selector()).toHaveValue("42:2026");
+  expect(picker()).toHaveValue(JSON.stringify(["fallback",2]));
+  app.unmount();
+  render(<App/>);
+  await waitFor(()=>expect(selector()).toHaveValue("84:2026"));
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
+test("unavailable startup league falls back to remembered saved evidence and refresh details are read-only",async()=>{
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/refresh/profile")
+    ? response({error:{message:"ESPN profile unavailable"}},503)
+    : String(input).endsWith("/refreshes/current")?response(null):fallback(input,init));
+  localStorage.setItem("gridironhq-startup-defaults",JSON.stringify({leagueSeason:"99:2026"}));
+  localStorage.setItem("gridironhq-league-season","42:2026");
+  localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  render(<App/>);
+  expect(await screen.findByText(/falls back to remembered context/)).toBeVisible();
+  expect(await screen.findByText(/Configured ESPN profile unavailable/)).toBeVisible();
+  expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2026");
+  const trigger=screen.getByRole("button",{name:"Refresh details"});
+  await user.click(trigger);
+  expect(await screen.findByRole("dialog",{name:"Refresh ESPN league"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Close refresh"})).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
+test("a manager-only startup preference applies only to its verified league and season",async()=>{
+  const other={...snapshot,snapshot_id:"fixture-other",league_id:99,league_name:"Other saved league"};
+  const choices=[{manager_id:"shared",display_name:"Avery",team_id:1,is_primary:false},
+    {manager_id:"local",display_name:"Blair",team_id:2,is_primary:true}];
+  mockApi({snapshots:[snapshot,other]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const url=String(input);
+    if(url.endsWith("/"+other.snapshot_id))return response(other);
+    if(url.endsWith("/managers"))return response({snapshot_id:url.includes(other.snapshot_id)?other.snapshot_id:snapshot.snapshot_id,
+      default_team_id:2,choices,unresolved_owner_count:0});
+    return fallback(input,init);
+  });
+  localStorage.setItem("gridironhq-startup-defaults",JSON.stringify({manager:{leagueSeason:"42:2026",managerId:"shared",teamId:1}}));
+  localStorage.setItem("gridironhq-league-season","99:2026");
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  const app=render(<App/>);
+  const picker=()=>screen.getByRole("combobox",{name:"Manager perspective"});
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["local",2])));
+  expect(screen.getByText(/Saved for Sanitized Gridiron League/)).toBeVisible();
+  await user.selectOptions(screen.getByRole("combobox",{name:"League and season"}),"42:2026");
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["local",2])));
+  app.unmount();
+  render(<App/>);
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["shared",1])));
+});
+
+test("refresh details wrap keyboard focus and restore the Settings trigger",async()=>{
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/refresh/profile")
+    ? response({profile_id:"configured_local_league",league_id:42,season:2026,credential_mode:"public",manual_rule_configuration_available:false})
+    : String(input).endsWith("/refreshes/current")?response(null):fallback(input,init));
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  render(<App/>);
+  const trigger=await screen.findByRole("button",{name:"Refresh details"});
+  await user.click(trigger);
+  const last=await screen.findByRole("button",{name:"Refresh now"});
+  await waitFor(()=>expect(last).toBeEnabled());
+  const close=screen.getByRole("button",{name:"Close refresh"});
+  expect(close).toHaveFocus();
+  await user.tab({shift:true});
+  expect(last).toHaveFocus();
+  await user.tab();
+  expect(close).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
+test("opens the Settings monitor by exact run URL and preserves the selected retained run",async()=>{
+  const run={...activeRun,run_id:"fixture-monitor",run_type:"baseline",status:"completed",result_available:true,expires_at_utc:"2099-01-01T00:00:00Z"};
+  mockApi({runs:[run]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/runs/"+run.run_id)?response(run):fallback(input,init));
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  let app=render(<App/>);
+  await user.click(await screen.findByText("Advanced Tools",{selector:"summary"}));
+  await user.click(screen.getByRole("button",{name:"Run monitor"}));
+  expect(window.location.pathname).toBe("/tools/simulation/monitor");
+  expect(screen.getByRole("region",{name:"Run monitor"})).toHaveFocus();
+  await user.click(screen.getByRole("button",{name:/Completed.*Baseline season simulation/}));
+  expect(window.location.pathname).toBe("/tools/simulation/monitor/fixture-monitor");
+  app.unmount();
+  fetch.mockImplementation((input,init)=>String(input).includes("/runs?")?response([]):String(input).endsWith("/runs/"+run.run_id)?response(run):fallback(input,init));
+  app=render(<App/>);
+  expect(await screen.findByRole("heading",{name:"Run fixture-monitor"})).toBeVisible();
+  await user.click(within(screen.getByRole("region",{name:"Run monitor"})).getByRole("button",{name:"Open results"}));
+  expect(window.location.pathname).toBe("/league/baseline-evidence/fixture-monitor");
+  window.history.back();
+  await screen.findByRole("heading",{name:"Run fixture-monitor"});
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST" || init?.method==="DELETE")).toBe(false);
+});
+
+test.each([
+  ["missing", null, "missing or no longer retained"],
+  ["expired", {expires_at_utc:"2000-01-01T00:00:00Z"}, "has expired"],
+  ["foreign", {snapshot_id:"other-snapshot"}, "belongs to a different snapshot"],
+  ["incompatible", {run_type:"future_type"}, "type is incompatible"],
+  ["mismatch", {run_id:"another-run"}, "identity does not match"],
+])("rejects a %s exact monitor run without substituting history",async(id,override,reason)=>{
+  mockApi({runs:[{...activeRun,run_id:"distractor",status:"completed",result_available:true}]});
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/runs/"+id)
+    ? override===null?response({error:{code:"run_not_found",message:"No such run."}},404):response({...activeRun,status:"completed",run_id:id,expires_at_utc:"2099-01-01T00:00:00Z",...override})
+    :fallback(input,init));
+  window.history.replaceState(null,"","/tools/simulation/monitor/"+id);
+  render(<App/>);
+  const monitor=await screen.findByRole("region",{name:"Run monitor"});
+  expect(await within(monitor).findByText(new RegExp(reason))).toBeVisible();
+  expect(within(monitor).queryByRole("button",{name:"Open results"})).not.toBeInTheDocument();
+  expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
