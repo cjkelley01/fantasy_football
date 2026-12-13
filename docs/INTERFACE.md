@@ -46,6 +46,8 @@ Opening a viewer or selecting a player does not start Monte Carlo or a search. R
 
 The [minimum private beta journey](MASTER_PLAN.md#minimum-private-beta-and-broader-2027-objectives) uses the existing manager, matchup, transaction, playoff and history destinations. Verify manager consistency, URL/reload behavior, keyboard navigation, actual and stale evidence, and links to the exact retained result. Preserve the fuller [navigation walkthroughs](CGL_NAVIGATION_PROPOSAL.md#manager-walkthroughs) for the pending migration review.
 
+Package 8's [independent disposition](MANAGER_EXPERIENCE_ROADMAP.md#package-8-independent-disposition) accepts fixture-backed retained-result behavior for the supported integration scope. Authentic retained-result parity remains a separate private beta acceptance gate. On authorized saved CGL evidence, verify one eligible retained forecast across Home and Playoff Race and one retained Transactions analysis, including exact run ID, source snapshot and canonical digest, reload and history, uncertainty and coverage disclosures, and unavailable-result behavior. Record cases without eligible retained evidence as open. Fixture-backed checks establish UI and API integration behavior. [Matchups route focus](BACKLOG.md#matchups-route-focus) remains a separate accessibility follow-up.
+
 ## Identity and request isolation
 
 Stable canonical IDs and snapshot joins determine team/player/ownership/eligibility/slot/schedule/postseason context. Names are presentation, not identity. No universal league size, slot map, IR/flex rule or bracket is hardcoded into the interaction contract. A valid snapshot may lack a consumer capability.
