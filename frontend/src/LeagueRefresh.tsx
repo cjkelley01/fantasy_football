@@ -24,7 +24,25 @@ function handleModalKeys(event:KeyboardEvent<HTMLElement>,close:()=>void){
   }
 }
 type Props={open:boolean;onClose:()=>void;onPublished:(result:SnapshotRefreshResult)=>void;automaticStart?:boolean;leagueName?:string|null;onOpen?:()=>void;onObserved?:(record:SnapshotRefreshRecord)=>void};
-function queued(submitted:SnapshotRefreshSubmission,profile:LeagueRefreshProfile):SnapshotRefreshRecord{return {api_schema_version:submitted.api_schema_version,refresh_id:submitted.refresh_id,status:submitted.status,created_at_utc:submitted.created_at_utc,stage:submitted.status==="completed"?"completed":"queued",league_id:profile.league_id,season:profile.season,first_simulation_week:null,started_at_utc:null,finished_at_utc:null,snapshot_id:null,publication_committed:submitted.status==="completed",error_code:null,error_message:null}}
+function queued(submitted:SnapshotRefreshSubmission,profile:LeagueRefreshProfile):SnapshotRefreshRecord {
+  // A completed startup acknowledgement can refer to a reused job; poll for its publication identity.
+  return {
+    api_schema_version:submitted.api_schema_version,
+    refresh_id:submitted.refresh_id,
+    status:submitted.status==="completed"?"queued":submitted.status,
+    stage:"queued",
+    created_at_utc:submitted.created_at_utc,
+    league_id:profile.league_id,
+    season:profile.season,
+    first_simulation_week:null,
+    started_at_utc:null,
+    finished_at_utc:null,
+    snapshot_id:null,
+    publication_committed:false,
+    error_code:null,
+    error_message:null,
+  };
+}
 
 export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,leagueName,onOpen,onObserved}:Props){
   const [profile,setProfile]=useState<LeagueRefreshProfile>();
@@ -100,14 +118,18 @@ export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,lea
     const poll=async()=>{
       try{
         const next=await api.refresh(refreshId,controller.signal);
-        if(controller.signal.aborted||version!==pollVersion.current||next.refresh_id!==refreshId)return;
+        if(controller.signal.aborted||version!==pollVersion.current)return;
+        if(next.refresh_id!==refreshId || next.league_id!==record.league_id || next.season!==record.season){
+          setError("The returned status does not match this ESPN refresh.");
+          return;
+        }
         setRecord(previous=>previous?.refresh_id===refreshId?next:previous);
         if(!terminal.has(next.status))timer=window.setTimeout(()=>void poll(),600);
       }catch(cause){if(!aborted(cause)&&version===pollVersion.current)setError(message(cause,"Refresh status could not be loaded."));}
     };
     timer=window.setTimeout(()=>void poll(),0);
     return()=>{if(timer!==undefined)clearTimeout(timer);controller.abort()};
-  },[record?.refresh_id,record?.status,retryDiscovery]);
+  },[record?.refresh_id,record?.status,record?.league_id,record?.season,retryDiscovery]);
 
   useEffect(()=>{
     if(record?.status!=="completed"||result?.refresh.refresh_id===record.refresh_id)return;
@@ -115,7 +137,9 @@ export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,lea
     void api.refreshResult(refreshId,controller.signal).then(value=>{
       if(controller.signal.aborted||version!==resultVersion.current)return;
       if(value.refresh.refresh_id!==refreshId||value.refresh.status!=="completed"||
-        !value.refresh.publication_committed||value.refresh.snapshot_id!==value.snapshot.snapshot_id||
+        !record.publication_committed||!value.refresh.publication_committed||
+        record.snapshot_id!==value.snapshot.snapshot_id||value.refresh.snapshot_id!==record.snapshot_id||
+        value.refresh.league_id!==record.league_id||value.refresh.season!==record.season||
         value.snapshot.league_id!==record.league_id||value.snapshot.season!==record.season){
         setError("The published snapshot does not match this ESPN refresh.");
         return;
@@ -123,7 +147,7 @@ export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,lea
       setResult(value);onPublished(value);
     }).catch(cause=>{if(!aborted(cause)&&version===resultVersion.current)setError(message(cause,"Updated league could not be loaded."));});
     return()=>{resultVersion.current++;controller.abort()};
-  },[record?.refresh_id,record?.status,record?.league_id,record?.season,result?.refresh.refresh_id,onPublished,retryDiscovery]);
+  },[record?.refresh_id,record?.status,record?.league_id,record?.season,record?.snapshot_id,record?.publication_committed,result?.refresh.refresh_id,onPublished,retryDiscovery]);
 
   const submit=async()=>{
     if(!profile||discovering||pendingSubmit.current||startupSubmit.current)return;

@@ -829,6 +829,7 @@ test.each(["completed", "failed"] as const)("startup observes existing ESPN refr
   expect(await screen.findByText(/Retrieving and validating ESPN league data/)).toBeInTheDocument();
   await waitFor(()=>expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/refreshes/startup-existing"))).toBe(true));
   finish(await response({...record,status,stage:status,publication_committed:status==="completed",
+    snapshot_id:status==="completed"?published.snapshot_id:null,
     error_message:status==="failed"?"ESPN retrieval failed.":null}));
   if(status==="completed"){
     expect(await screen.findByText("Published league", {selector: "header strong"})).toBeInTheDocument();
