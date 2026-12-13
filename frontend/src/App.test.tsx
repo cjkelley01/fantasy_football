@@ -29,6 +29,91 @@ function outlook(value: typeof snapshot, champion = value.teams[0].team_id) {
 }
 async function openSnapshots(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"Open league context"}));await user.click(screen.getByText("Saved snapshots"));}
 
+test("Settings saves startup defaults without changing active context and resolves the newest saved membership on reload",async()=>{
+  const other={...snapshot,snapshot_id:"other-league",league_id:84,league_name:"Other league"};
+  const newer={...snapshot,snapshot_id:"newer-snapshot",retrieval_finished_at_utc:"2026-10-22T12:00:00Z",
+    teams:snapshot.teams.map(team=>team.team_id===1?{...team,display_name:"Renamed Harbor"}:team)};
+  let rows=[snapshot,other];
+  const choices=[
+    {manager_id:"primary",display_name:"Avery",team_id:1,is_primary:true},
+    {manager_id:"shared",display_name:"Blair",team_id:1,is_primary:false},
+    {manager_id:"fallback",display_name:"Casey",team_id:2,is_primary:true},
+  ];
+  let ambiguous=false;
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch), fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>{
+    const url=String(input);
+    if(url.endsWith("/refresh/profile"))return response({league_id:42,season:2026,
+      profile_id:"configured_local_league",credential_mode:"public",manual_rule_configuration_available:false});
+    if(url.endsWith("/snapshots"))return response(rows);
+    const match=url.match(/snapshots\/([^/?]+)(\/managers)?$/);
+    if(match){
+      const found=rows.find(row=>row.snapshot_id===match[1]);
+      if(found && match[2])return response({snapshot_id:found.snapshot_id,default_team_id:2,unresolved_owner_count:0,
+        choices:ambiguous?[...choices,{...choices[1],team_id:3}]:choices});
+      if(found)return response(found);
+    }
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  let app=render(<App/>);
+  const picker=()=>screen.getByRole("combobox",{name:"Manager perspective"});
+  const selector=()=>screen.getByRole("combobox",{name:"League and season"});
+  await user.selectOptions(await screen.findByRole("combobox",{name:"Manager perspective"}),JSON.stringify(["shared",1]));
+  await user.click(screen.getByRole("button",{name:"Use current league at startup"}));
+  await user.click(screen.getByRole("button",{name:"Use current manager at startup"}));
+  expect(picker()).toHaveValue(JSON.stringify(["shared",1]));
+  await user.selectOptions(picker(),JSON.stringify(["fallback",2]));
+  await user.selectOptions(selector(),"84:2026");
+  await waitFor(()=>expect(selector()).toHaveValue("84:2026"));
+  expect(screen.getByText(/differs from the ESPN refresh target/)).toBeVisible();
+  rows=[...rows,newer];
+  app.unmount();
+  app=render(<App/>);
+  expect((await screen.findAllByText("Blair · Renamed Harbor",{selector:"dd"}))[0]).toBeVisible();
+  expect(selector()).toHaveValue("42:2026");
+  expect(picker()).toHaveValue(JSON.stringify(["shared",1]));
+  ambiguous=true;
+  app.unmount();
+  app=render(<App/>);
+  await waitFor(()=>expect(picker()).toHaveValue(JSON.stringify(["fallback",2])));
+  expect(await screen.findByText(/Membership unavailable/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Clear league default"}));
+  await user.click(screen.getByRole("button",{name:"Clear manager default"}));
+  expect(selector()).toHaveValue("42:2026");
+  expect(picker()).toHaveValue(JSON.stringify(["fallback",2]));
+  app.unmount();
+  render(<App/>);
+  await waitFor(()=>expect(selector()).toHaveValue("84:2026"));
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
+test("unavailable startup league falls back to remembered saved evidence and refresh details are read-only",async()=>{
+  mockApi();
+  const fetch=vi.mocked(globalThis.fetch),fallback=fetch.getMockImplementation()!;
+  fetch.mockImplementation((input,init)=>String(input).endsWith("/refresh/profile")
+    ? response({error:{message:"ESPN profile unavailable"}},503)
+    : String(input).endsWith("/refreshes/current")?response(null):fallback(input,init));
+  localStorage.setItem("gridironhq-startup-defaults",JSON.stringify({leagueSeason:"99:2026"}));
+  localStorage.setItem("gridironhq-league-season","42:2026");
+  localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);
+  window.history.replaceState(null,"","/settings");
+  const user=userEvent.setup();
+  render(<App/>);
+  expect(await screen.findByText(/falls back to remembered context/)).toBeVisible();
+  expect(await screen.findByText(/Configured ESPN profile unavailable/)).toBeVisible();
+  expect(screen.getByRole("combobox",{name:"League and season"})).toHaveValue("42:2026");
+  const trigger=screen.getByRole("button",{name:"Refresh details"});
+  await user.click(trigger);
+  expect(await screen.findByRole("dialog",{name:"Refresh ESPN league"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Close refresh"})).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(fetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");

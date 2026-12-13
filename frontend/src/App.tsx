@@ -1,3 +1,6 @@
+import {SettingsWorkspace} from "./SettingsWorkspace";
+import {newestSavedSnapshot,readStartupDefaults,savedLeagueSeason as leagueSeason,writeStartupDefaults,
+  type StartupDefaults,type StartupManager} from "./startupDefaults";
 import { LeagueDashboard } from "./LeagueDashboard";
 import { RecordsLeaderboards } from "./RecordsLeaderboards";
 import { SavedForecastEvidence } from "./SavedForecast";
@@ -6,7 +9,7 @@ import {useProjectedSeason} from "./useProjectedSeason";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, CalendarDays, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { api, ApiError } from "./lib/api";
-import type { BackgroundRunRecord, HealthResponse, RecentLeagueResults, SnapshotSummary } from "./types/api";
+import type { BackgroundRunRecord, HealthResponse, RecentLeagueResults, SnapshotSummary, LeagueRefreshProfile, SnapshotRefreshRecord } from "./types/api";
 import { CommandCenter, PlayoffRace, type ForecastMode, type ForecastRequest } from "./LeagueOverview";
 import {joinMatchupResults} from "./leagueMatchupEvidence";
 import { LeagueMatchups } from "./LeagueMatchups";
@@ -24,7 +27,6 @@ const PostseasonWorkspace = lazy(() => import("./PostseasonWorkspace"));
 
 const sidebarPreference = "gridironhq-sidebar-collapsed";
 const contextPreference = "gridironhq-league-season";
-const leagueSeason = (snapshot:SnapshotSummary) => `${snapshot.league_id}:${snapshot.season}`;
 function rememberSnapshot(snapshot:SnapshotSummary) {
   localStorage.setItem("war-room-snapshot",snapshot.snapshot_id);
   localStorage.setItem(contextPreference,leagueSeason(snapshot));
@@ -41,7 +43,13 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse>();
   const [snapshots, setSnapshots] = useState<readonly SnapshotSummary[]>([]);
   const [selected, setSelected] = useState<SnapshotSummary>();
-  const managerState = useManagerPerspective(selected);
+  const [defaults,setDefaults]=useState(readStartupDefaults);
+  const [startupManager,setStartupManager]=useState<{snapshot:SnapshotSummary;manager:StartupManager}>();
+  const managerState = useManagerPerspective(selected,startupManager && startupManager.snapshot===selected?startupManager.manager:undefined);
+  function saveDefaults(value:StartupDefaults) {
+    writeStartupDefaults(value);
+    setDefaults(value);
+  }
   const [runListStatus, setRunListStatus] = useState<"loading" | "loaded" | "unavailable">("loading");
   const [runs, setRuns] = useState<readonly BackgroundRunRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +58,8 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshOpen,setRefreshOpen]=useState(false);
   const [automaticRefresh,setAutomaticRefresh]=useState(false);
+  const [profile,setProfile]=useState<LeagueRefreshProfile>();
+  const [lastRefresh,setLastRefresh]=useState<SnapshotRefreshRecord>();
   const [profileUnavailable,setProfileUnavailable]=useState(false);
   const [lastCheck, setLastCheck] = useState<{leagueId: number; season: number; finishedAt: string}>();
   const [preferredRun,setPreferredRun]=useState<string|null>(null);
@@ -101,26 +111,41 @@ export function App() {
     };
   }, [retryRuns]);
 
-  const load = async (signal?: AbortSignal) => {
+  const load = async (signal?: AbortSignal,startup=false) => {
     const version=++requestVersion.current;
     setLoading(true); setError(undefined);
     try {
       const [nextHealth, nextSnapshots, profile] = await Promise.all([api.health(signal).then(value=>{if(!signal?.aborted&&version===requestVersion.current)setHealth(value);return value}), api.snapshots(signal), api.refreshProfile(signal).catch(()=>undefined)]);
       if(signal?.aborted||version!==requestVersion.current)return;
-      setHealth(nextHealth); setSnapshots(nextSnapshots);
+      setHealth(nextHealth); setSnapshots(nextSnapshots); setProfile(profile);
       setAutomaticRefresh(profile?.automatic_refresh_enabled===true);
       setProfileUnavailable(profile===undefined);
       setLastCheck(profile?.last_successful_check_at_utc ? {leagueId:profile.league_id, season:profile.season, finishedAt:profile.last_successful_check_at_utc} : undefined);
-      const currentSnapshots=[...(profile?nextSnapshots.filter(item=>item.league_id===profile.league_id&&item.season===profile.season):nextSnapshots)].sort((a,b)=>Date.parse(b.retrieval_finished_at_utc)-Date.parse(a.retrieval_finished_at_utc)||Date.parse(b.published_at_utc)-Date.parse(a.published_at_utc));
+      const startupDefaults=startup?readStartupDefaults():{};
       const savedContext = localStorage.getItem(contextPreference);
       const rememberedGroup = savedContext ? nextSnapshots.filter(item=>leagueSeason(item)===savedContext) : [];
       const remembered = rememberedGroup.find(item=>item.snapshot_id===localStorage.getItem("war-room-snapshot")) ??
         rememberedGroup.sort((a,b)=>b.retrieval_finished_at_utc.localeCompare(a.retrieval_finished_at_utc))[0];
-      if (remembered || currentSnapshots.length) {
-        const id = remembered?.snapshot_id ?? currentSnapshots[0].snapshot_id;
-        const detail=await api.snapshot(id,signal);
+      const preferred=startupDefaults.leagueSeason?newestSavedSnapshot(nextSnapshots,startupDefaults.leagueSeason):undefined;
+      const fallback=newestSavedSnapshot(nextSnapshots,profile?leagueSeason(profile):undefined);
+      let chosen=preferred ?? remembered ?? fallback;
+      if (chosen) {
+        let detail:SnapshotSummary;
+        try {
+          detail=await api.snapshot(chosen.snapshot_id,signal);
+        } catch(cause) {
+          const alternative=[remembered,fallback].find(row=>row && row.snapshot_id!==chosen?.snapshot_id);
+          if(chosen!==preferred || !(cause instanceof ApiError) || cause.status!==404 || !alternative)throw cause;
+          chosen=alternative;
+          detail=await api.snapshot(chosen.snapshot_id,signal);
+        }
         if(signal?.aborted||version!==requestVersion.current)return;
-        setSelected(detail); localStorage.setItem("war-room-snapshot",id);
+        if(detail.snapshot_id!==chosen.snapshot_id || leagueSeason(detail)!==leagueSeason(chosen))
+          throw new ApiError("The saved snapshot does not match the requested workspace.",-1);
+        const initialManager=startupDefaults.manager;
+        setStartupManager(initialManager && leagueSeason(detail)===initialManager.leagueSeason?{snapshot:detail,manager:initialManager}:undefined);
+        setSelected(detail);
+        if(chosen!==preferred)localStorage.setItem("war-room-snapshot",detail.snapshot_id);
       } else setSelected(undefined);
     } catch (cause) {
       if (!(cause instanceof DOMException&&cause.name==="AbortError")&&version===requestVersion.current) {
@@ -129,7 +154,7 @@ export function App() {
     } finally { if(!signal?.aborted&&version===requestVersion.current)setLoading(false); }
   };
 
-  useEffect(()=>{const controller=new AbortController();activeController.current=controller;void load(controller.signal);return()=>{requestVersion.current++;controller.abort();};},[]);
+  useEffect(()=>{const controller=new AbortController();activeController.current=controller;void load(controller.signal,true);return()=>{requestVersion.current++;controller.abort();};},[]);
   useEffect(()=>{localStorage.setItem(sidebarPreference,String(collapsed));},[collapsed]);
   useEffect(()=>drawerFocus(contextOpen,contextPanel,contextClose,contextTrigger,setContextOpen),[contextOpen]);
   useEffect(()=>drawerFocus(menuOpen,menuPanel,menuClose,menuTrigger,setMenuOpen),[menuOpen]);
@@ -167,7 +192,7 @@ export function App() {
     focusedRoute.current = route;
     const restored = returnFocus.current;
     const target = restored ??
-      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : destination === "records" ? "record-book-heading" : undefined);
+      (destination === "league" ? "league-overview-heading" : destination === "playoffs" ? "playoff-race-heading" : destination === "matchups" ? "matchups-heading" : destination === "history" ? "season-archive-heading" : destination === "records" ? "record-book-heading" : destination === "settings" ? "settings-heading" : undefined);
     returnFocus.current = undefined;
     const transactionRoutes = ["transactions", "waivers", "transactionOverview", "opportunities", "trades", "priorAnalyses", ...(actionSearch ? ["simulation"] : [])];
     if (!target && !previous && destination==="home") return;
@@ -325,25 +350,19 @@ export function App() {
         <p className="sidebar-footer"><span>{health?"Local service connected":loading?"Connecting to local service":"Local service unavailable"}</span><br/>Private beta</p>
       </aside>
       <div className="workspace-content">
-    <LeagueRefresh open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
+    <LeagueRefresh onObserved={setLastRefresh} open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
     {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards
       view={route.destination==="records"?route.view:undefined} year={route.destination==="records"?route.year:undefined}
       managerContext={selected?{leagueId:selected.league_id,choices:managerState.choices}:undefined}
       navigate={(view,year)=>go({destination:"records",view,year})}
-      openSeason={(year,view,matchupId)=>go({destination:"history",year,view,matchupId})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} selection={route.destination==="history"?route:undefined} focusBracket={focusArchiveBracket} navigate={selection=>go({destination:"history",...selection})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<div className="surface workspace-page">
-      <header className="workspace-page-heading"><h1>Settings</h1><p>Think ahead. Play smarter.</p></header>
-      <section className="card"><h2>Local workspace</h2>
-        <p>{health?"Local service connected":"Local service unavailable"}</p>
-        <button type="button" className="workspace-action" onClick={()=>setCollapsed(value=>!value)}>{collapsed?"Expand":"Collapse"} desktop sidebar</button>
-        <button type="button" className="workspace-action" onClick={event=>openContext(event.currentTarget)}>Source and build details</button>
-        <button type="button" className="workspace-action" onClick={()=>setRefreshOpen(true)}>Refresh details</button>
-      </section>
-      <section className="card"><h2>Advanced tools</h2>
-        <button type="button" className="workspace-action" onClick={()=>navigate("simulation")}>Simulation Center</button>
-        <button type="button" className="workspace-action" onClick={()=>go({destination:"simulation",actionSearch:true})}>Advanced action search</button>
-        <button type="button" className="workspace-action" onClick={()=>navigate("baselineEvidence")}>Retained forecast evidence</button>
-      </section>
-    </div>:loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
+      openSeason={(year,view,matchupId)=>go({destination:"history",year,view,matchupId})}/>:destination==="history"?<SeasonArchive manager={selected && managerState.perspective ? { leagueId: selected.league_id, id: managerState.perspective.manager_id, name: managerState.perspective.display_name } : undefined} selection={route.destination==="history"?route:undefined} focusBracket={focusArchiveBracket} navigate={selection=>go({destination:"history",...selection})}/>:route.destination==="baselineEvidence"&&route.runId?<SavedForecastEvidence key={route.runId} runId={route.runId}/>:route.destination==="transactionEvidence"?<SavedTransactionEvidence key={route.runId} runId={route.runId} active={selected} back={()=>go({destination:"priorAnalyses"})}/>:destination==="settings"?<SettingsWorkspace
+      snapshot={selected} snapshots={snapshots} manager={managerState} health={health} profile={profile}
+      lastCheck={lastCheck} lastRefresh={lastRefresh} loading={loading} defaults={defaults} saveDefaults={saveDefaults}
+      collapsed={collapsed} toggleSidebar={()=>setCollapsed(value=>!value)} openSnapshots={event=>openContext(event.currentTarget)}
+      openRefresh={()=>setRefreshOpen(true)} navigate={navigate}
+      openAdvancedSearch={()=>go({destination:"simulation",actionSearch:true})}
+      openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
+    :loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       runs={runs} runListStatus={runListStatus} openTransaction={runId=>go({destination:"transactionEvidence",runId})}
       openSavedAnalyses={()=>navigate("priorAnalyses")}

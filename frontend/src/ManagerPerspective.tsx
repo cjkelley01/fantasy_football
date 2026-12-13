@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "./lib/api";
 import type { ManagerPerspective, ManagerPerspectives, SnapshotSummary } from "./types/api";
+import {startupManagerChoice,type StartupManager} from "./startupDefaults";
 
 const perspectiveKey = (choice: ManagerPerspective) => JSON.stringify([choice.manager_id, choice.team_id]);
 
-export function useManagerPerspective(snapshot: SnapshotSummary | undefined) {
+export function useManagerPerspective(snapshot: SnapshotSummary | undefined,startup?:StartupManager) {
   const [response, setResponse] = useState<{ snapshot: SnapshotSummary; managers: ManagerPerspectives | null; error?: boolean }>();
   const [selected, setSelected] = useState("");
   const storageKey = snapshot ? `war-room-manager:${snapshot.league_id}:${snapshot.season}` : undefined;
@@ -22,12 +23,13 @@ export function useManagerPerspective(snapshot: SnapshotSummary | undefined) {
         }
         setResponse({ snapshot, managers: result });
         const remembered = localStorage.getItem(storageKey);
-        setSelected(remembered ?? "");
+        const preferred=startupManagerChoice(result?.choices ?? [],startup);
+        setSelected(preferred?perspectiveKey(preferred):remembered ?? "");
       },
       () => { if (!controller.signal.aborted) setResponse({ snapshot, managers: null, error: true }); },
     );
     return () => controller.abort();
-  }, [snapshot, storageKey]);
+  }, [snapshot, storageKey, startup]);
 
   const current = response?.snapshot === snapshot ? response : undefined;
   const choices = current?.managers?.choices ?? [];

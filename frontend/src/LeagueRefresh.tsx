@@ -6,10 +6,10 @@ import type {LeagueRefreshProfile,SnapshotRefreshRecord,SnapshotRefreshResult,Sn
 const terminal=new Set(["completed","cancelled","failed","interrupted"]);
 const aborted=(cause:unknown)=>cause instanceof DOMException&&cause.name==="AbortError";
 const message=(cause:unknown,fallback:string)=>cause instanceof ApiError?cause.message:fallback;
-type Props={open:boolean;onClose:()=>void;onPublished:(result:SnapshotRefreshResult)=>void;automaticStart?:boolean;leagueName?:string|null;onOpen?:()=>void};
+type Props={open:boolean;onClose:()=>void;onPublished:(result:SnapshotRefreshResult)=>void;automaticStart?:boolean;leagueName?:string|null;onOpen?:()=>void;onObserved?:(record:SnapshotRefreshRecord)=>void};
 function queued(submitted:SnapshotRefreshSubmission,profile:LeagueRefreshProfile):SnapshotRefreshRecord{return {api_schema_version:submitted.api_schema_version,refresh_id:submitted.refresh_id,status:submitted.status,created_at_utc:submitted.created_at_utc,stage:submitted.status==="completed"?"completed":"queued",league_id:profile.league_id,season:profile.season,first_simulation_week:null,started_at_utc:null,finished_at_utc:null,snapshot_id:null,publication_committed:submitted.status==="completed",error_code:null,error_message:null}}
 
-export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,leagueName,onOpen}:Props){
+export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,leagueName,onOpen,onObserved}:Props){
   const [profile,setProfile]=useState<LeagueRefreshProfile>();
   const [record,setRecord]=useState<SnapshotRefreshRecord>();
   const [result,setResult]=useState<SnapshotRefreshResult>();
@@ -17,6 +17,14 @@ export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,lea
   const [submitting,setSubmitting]=useState(false);
   const [discovering,setDiscovering]=useState(false);
   const [retryDiscovery,setRetryDiscovery]=useState(0);
+  const closeButton=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{if(record)onObserved?.(record);},[record,onObserved]);
+  useEffect(()=>{
+    if(!open)return;
+    const previous=document.activeElement;
+    closeButton.current?.focus();
+    return ()=>{if(previous instanceof HTMLElement && previous.isConnected)previous.focus();};
+  },[open]);
   const discover=open||automaticStart;
   const wasOpen=useRef(open);
   useEffect(()=>{
@@ -127,7 +135,7 @@ export function LeagueRefresh({open,onClose,onPublished,automaticStart=false,lea
   </aside>:null;
   const snapshot=result?.refresh.refresh_id===record?.refresh_id?result?.snapshot:undefined;
   const name=snapshot?.league_name||leagueName||"Configured ESPN league";
-  return <div className="refresh-scrim" role="presentation"><section className="refresh-panel" role="dialog" aria-modal="true" aria-label="Refresh ESPN league"><header><div><span className="eyebrow">ESPN league</span><h2>Refresh league</h2></div><button className="icon-button" aria-label="Close refresh" onClick={onClose}><X/></button></header>
+  return <div className="refresh-scrim" role="presentation"><section className="refresh-panel" role="dialog" aria-modal="true" aria-label="Refresh ESPN league" onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();onClose();}}}><header><div><span className="eyebrow">ESPN league</span><h2>Refresh league</h2></div><button className="icon-button" aria-label="Close refresh" ref={closeButton} onClick={onClose}><X/></button></header>
     <strong>{name}</strong><p>War Room retrieves your latest ESPN league information and automatically determines the current simulation period.</p>
     {!profile&&!error&&<p aria-busy="true"><LoaderCircle className="spin"/> Loading configured league...</p>}
     {record&&<div className={`refresh-status status-${record.status}`} aria-live="polite">{active?<LoaderCircle className="spin"/>:record.status==="completed"?<CheckCircle2/>:<ShieldAlert/>}<div><strong>{record.status.replaceAll("_"," ")}</strong>{record.error_message&&<small>{record.error_message}</small>}</div></div>}
