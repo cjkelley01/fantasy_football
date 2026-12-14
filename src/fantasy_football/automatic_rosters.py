@@ -315,6 +315,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
         for recovered in _required_ir_blockers(
             snapshot, state, team_id, workspace=workspace
         ):
+            fresh_parent = compact is None
             if compact is None:
                 compact = CompactSeasonState.from_reference(prepared, state)
             current_entry = next(
@@ -323,6 +324,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
             eligible_slots = workspace.players[recovered].eligible_lineup_slot_ids
             activation_slots = tuple(slot for slot in ordinary if slot in eligible_slots)
             choices = []
+            indexed_roster = None
             for slot in activation_slots:
                 branch = compact.fork()
                 try:
@@ -331,7 +333,15 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     )
                 except TransactionStateError:
                     continue
-                choices.append(branch.to_reference())
+                if fresh_parent:
+                    indexed_roster = compact._ir_trial_parent_roster(
+                        team_id=team_id, player_id=recovered
+                    )
+                    fresh_parent = False
+                incremental = branch._incremental_ir_reference(compact, indexed_roster, slot)
+                choices.append(
+                    incremental if incremental is not None else branch.to_reference()
+                )
             # A full IR/ordinary roster may still admit a legal atomic swap.
             for injured in injured_entries(state, team_id):
                 if (
