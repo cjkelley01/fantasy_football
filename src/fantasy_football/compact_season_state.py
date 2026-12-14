@@ -641,10 +641,18 @@ class CompactSeasonState:
             fail(f"slot {ordinary_slot_id} is not ordinary configured capacity")
         if not prepared.player_eligible_slot_masks[player] & (1 << slot):
             fail(f"player {player_id} is ineligible for slot {ordinary_slot_id}")
-        occupancy = sum(
-            owner == team and candidate.slot_by_player[i] == slot
-            for i, owner in enumerate(candidate.owner_by_player)
-        )
+        # Search the dense owner array in C and inspect slots only for players
+        # on this team. Use the post-drop candidate and keep the exact count
+        # for the capacity error.
+        occupancy = 0
+        player_index = 0
+        while True:
+            try:
+                player_index = candidate.owner_by_player.index(team, player_index)
+            except ValueError:
+                break
+            occupancy += candidate.slot_by_player[player_index] == slot
+            player_index += 1
         if occupancy >= prepared.slot_capacities[slot]:
             fail(
                 f"team {team_id} slot {ordinary_slot_id} occupancy {occupancy + 1} exceeds capacity {prepared.slot_capacities[slot]}"

@@ -147,6 +147,8 @@ Future performance acceptance requires repeated wall/CPU throughput, peak parent
 
 #### Saved CGL WR-008 measurements
 
+The frozen Week 13 diagnostic at `402aca0` used two 16-path shared baselines with two workers and two evaluations of the same legal add/drop with eight matched paths per arm and one worker. Timed/profiled submit-to-retention times were 7.39/9.89 seconds for the baseline and 9.55/13.36 seconds for the add/drop. Within each paired diagnostic, ordered path outputs and retained analytical results agreed exactly. Application run identities and timestamps differed as expected. Cold lineup solves and process setup were distinct from recurring weekly work. Recurring costs included IR reconciliation, roster materialization and scenario generation. The IR activation capacity scan was isolated for an exact engineering correction. These four observations do not establish representative latency, precision or an end-to-end speedup from the correction.
+
 The December 2, 2026 pregame CGL snapshot had 14 teams, 1,064 players,
 232 roster entries and 6,384 player-weeks. The fixed-prefix runs covered
 Weeks 13–18 on Windows build 26300 and Python 3.12.10. They used the current
