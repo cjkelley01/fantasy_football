@@ -41,6 +41,11 @@ Use one eligible War Room forecast across Home and Playoff Race and preserve exa
 Keep [current forecast admission](TECHNICAL_REFERENCE.md#baseline-admission-for-automated-callers) and [shared forecast presentation](INTERFACE.md#dashboard) in force. Separately approve the official scoring-mode and eligibility policy, precision and exact-request reuse, material-change and freshness rules, and durable publication and retention. Scheduled checks should eventually reflect waivers, kickoff and settled results. Successful checks, immutable snapshots and forecast publications have distinct identities and clocks. Evaluate repeated supersession, manual job isolation and restart recovery before relying on unattended updates.
 
 Aim to show a saved forecast in under two seconds. The engineering objective is 10,000 complete paths in under 60 seconds from submit to results, with 5–10 seconds as a stretch goal. Measure manager latency, engine time, memory, actual coverage and achieved precision separately on representative workloads. Use the existing reference, path, worker and resume parity gates for equivalent optimizations. Changes to the RNG, roster behavior, valuation, outcomes or inference need their own review. Preserve the quantitative operational obligations in [VALIDATION](VALIDATION.md#exact-operational-and-retention-obligations).
+The [accepted Package 2 checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
+covers two bounded Week 13 workloads. It leaves the separate 120-second first
+milestone, the 60-second engineering objective and the operational and precision
+gates open. The [exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md)
+requires its own review and authorization.
 
 Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Independent or hybrid projections are opportunities, and an approved ESPN-based method can serve the 2027 release. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
 

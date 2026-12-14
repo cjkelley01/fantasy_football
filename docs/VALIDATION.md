@@ -145,6 +145,79 @@ The aspirational 10,000 complete paths/60-second target (ten-second stretch) is 
 
 Future performance acceptance requires repeated wall/CPU throughput, peak parent and aggregate-child memory, startup/JIT/serialization, worker scaling, polling/query latency and logical versus physical SQLite/WAL storage on representative pools, rosters, horizons and contested transactions. Profile generation/legality, completion/V(R), simulation and result transfer separately. Any cache/compiled/vectorized optimization must preserve standalone validation, complete snapshot/companion/lineup/lock/cutoff/carry/source-time/path-realization binding and exact reference sequences, states, objectives/ties, paths and worker/batch/resume parity. Existing small-fixture timings cannot select an arbitrary league's resource policy.
 
+#### Package 2 consolidated checkpoint
+
+Accepted as measured performance engineering for the frozen Week 13 CGL scope.
+The comparison used pre-Package 2 revision
+`402aca04ad20f30d866cf725a6650bc64cf7c9cf` and integrated revision
+`481be0c83fa3d52c720906403f5625de02106115` ([PR #280](https://github.com/tdkelley2001/fantasy_football/pull/280)).
+Earlier individual profiles and synthetic measurements remain separate evidence.
+
+All eight jobs used an authorized copy of the saved December 2, 2026 pregame
+Week 13 snapshot, with 14 teams, 1,064 players and a Weeks 13-18 horizon. For
+each workload, the execution order was before, integrated, integrated, before.
+Jobs ran sequentially with fresh local Windows processes and separate
+disposable retained-result stores. They used the same interpreter, CPU affinity,
+power plan, frozen built-in Normal parameters, seed, absolute path indices and
+applicable resource limits across revisions. Current machine load could vary.
+Preflight reconciled the canonical source, typed request and effective engine
+identities and reused existing source, scenario, worker and checkpoint
+compatibility evidence. No live ESPN retrieval occurred.
+
+- **Forecast.** One shared-compatible projection-aligned baseline per job with
+  1,000 paths at indices 0-999, two spawned workers, ten paths per task and
+  one final precision look.
+- **Add/drop.** The same previously verified legal standalone move per job,
+  with one eligible completed state, one serial worker and 25 matched paths
+  at indices 0-24 in each arm. The saved 30-second action-search request
+  limit stayed in force. Each job evaluated 50 arm paths.
+
+| Workload and revision | Submit to first path | Steady path window | Engine | Submit to retained | Peak tree RSS | Completed throughput |
+|---|---:|---:|---:|---:|---:|---:|
+| Forecast, before | 4.72-4.99 s | 36.25-37.75 s | 39.10-41.04 s | 42.77-44.61 s | 807-809 MiB | 24.37-25.58 paths/s |
+| Forecast, integrated | 4.61-4.65 s | 33.35-34.85 s | 36.17-37.71 s | 39.87-41.36 s | 809-810 MiB | 26.52-27.65 paths/s |
+| Add/drop, before | 3.96-3.97 s | 5.68-5.83 s | 8.38-8.46 s | 12.87-12.91 s | 599-600 MiB | 2.95-2.98 pairs/s |
+| Add/drop, integrated | 3.95-4.09 s | 5.65-6.31 s | 8.37-9.51 s | 12.94-14.47 s | 601 MiB | 2.63-2.99 pairs/s |
+
+These ranges are two observed wall-time readings per workload and revision.
+The steady window begins with the earliest subsequent path and ends at the
+last path finish, including scheduling gaps or worker overlap. Initial path
+time is measured separately per forecast worker or search arm. Engine time
+includes its setup and aggregation. Submit-to-retained includes local
+application handling and terminal polling. The timings include identical
+receipt logging and 100 ms memory sampling, with no profiler. The forecast
+engine improved **11.9% and 3.6%** in the two orderings. Submit-to-retained
+improved **10.6% and 3.3%**. The add/drop engine was slower in one pair and
+nearly flat in the other. No latency gain was established for that workload.
+
+All ordered scenario digests, path indices and statuses, team outcomes,
+retained acquisition and completed-state evidence, coverage and precision
+outputs matched exactly. Run IDs, timestamps and build-specific execution
+identity were checked separately. Each forecast finished all 1,000 paths
+with zero incomplete paths. Zero of 224 intervals met the target, and the
+widest half-width was 5.794 percentage points. Each add/drop finished 25
+matched paths per arm with complete coverage for the declared move, unresolved
+ranking and unmet precision. Its widest observed playoff/title half-width
+was 39.656 percentage points. No stop guard triggered, and the copied snapshot
+database bytes were unchanged.
+
+The private receipt directory is the ignored `outputs/package2-checkpoint/`
+under the local score-index worktree. `preflight-complete.json` and the
+per-workload preflight and run receipts preserve the exact published snapshot
+ID, canonical source digest, copied-file digest, frozen request and
+configuration bindings. `checkpoint-summary.json` indexes the timings and
+parity hashes. Retained outputs, ordered path records and memory samples remain
+local. No private source bytes, identity values or result payloads are
+committed here.
+
+The comparison establishes scoped parity and an observed forecast gain. The
+sample is insufficient for representative p95, unattended operation,
+production readiness or formal precision acceptance. Neither the 10,000-path
+120-second first milestone nor the 60-second engineering objective was tested
+here. WR-008 workload, health and resource evidence, WR-025 inference coverage
+and the existing operational and release gates remain open. The separate
+[exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md) is for review.
+
 #### Saved CGL WR-008 measurements
 
 The IR activation occupancy scan experiment in [PR #273](https://github.com/tdkelley2001/fantasy_football/pull/273) was closed without merging. On the frozen Week 13 snapshot, one unprofiled two-worker, 16-path baseline per revision at `402aca0` and the reviewed head produced identical ordered paths and retained analytical results with precision unmet. Engine time was 4.227 and 4.779 seconds, respectively, and submit-to-observed-retention time was 7.588 and 8.470 seconds. Peak process-tree RSS was approximately 1,145 and 1,143 MiB. One fixed-order pair cannot separate process startup, polling and host noise from the change. The isolated scan microbenchmark did not establish end-to-end benefit. Revisit this approach only if a representative workload shows the scan materially limits throughput.
