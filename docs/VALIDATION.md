@@ -154,7 +154,7 @@ The comparison used pre-Package 2 revision
 Earlier individual profiles and synthetic measurements remain separate evidence.
 
 All eight jobs used an authorized copy of the saved December 2, 2026 pregame
-Week 13 snapshot, with 14 teams, 1,064 players and a Weeks 13?18 horizon. For
+Week 13 snapshot, with 14 teams, 1,064 players and a Weeks 13-18 horizon. For
 each workload, the execution order was before, integrated, integrated, before.
 Jobs ran sequentially with fresh local Windows processes and separate
 disposable retained-result stores. They used the same interpreter, CPU affinity,
@@ -165,19 +165,19 @@ identities and reused existing source, scenario, worker and checkpoint
 compatibility evidence. No live ESPN retrieval occurred.
 
 - **Forecast.** One shared-compatible projection-aligned baseline per job with
-  1,000 paths at indices 0?999, two spawned workers, ten paths per task and
+  1,000 paths at indices 0-999, two spawned workers, ten paths per task and
   one final precision look.
 - **Add/drop.** The same previously verified legal standalone move per job,
   with one eligible completed state, one serial worker and 25 matched paths
-  at indices 0?24 in each arm. The saved 30-second action-search request
+  at indices 0-24 in each arm. The saved 30-second action-search request
   limit stayed in force. Each job evaluated 50 arm paths.
 
 | Workload and revision | Submit to first path | Steady path window | Engine | Submit to retained | Peak tree RSS | Completed throughput |
 |---|---:|---:|---:|---:|---:|---:|
-| Forecast, before | 4.72?4.99 s | 36.25?37.75 s | 39.10?41.04 s | 42.77?44.61 s | 807?809 MiB | 24.37?25.58 paths/s |
-| Forecast, integrated | 4.61?4.65 s | 33.35?34.85 s | 36.17?37.71 s | 39.87?41.36 s | 809?810 MiB | 26.52?27.65 paths/s |
-| Add/drop, before | 3.96?3.97 s | 5.68?5.83 s | 8.38?8.46 s | 12.87?12.91 s | 599?600 MiB | 2.95?2.98 pairs/s |
-| Add/drop, integrated | 3.95?4.09 s | 5.65?6.31 s | 8.37?9.51 s | 12.94?14.47 s | 601 MiB | 2.63?2.99 pairs/s |
+| Forecast, before | 4.72-4.99 s | 36.25-37.75 s | 39.10-41.04 s | 42.77-44.61 s | 807-809 MiB | 24.37-25.58 paths/s |
+| Forecast, integrated | 4.61-4.65 s | 33.35-34.85 s | 36.17-37.71 s | 39.87-41.36 s | 809-810 MiB | 26.52-27.65 paths/s |
+| Add/drop, before | 3.96-3.97 s | 5.68-5.83 s | 8.38-8.46 s | 12.87-12.91 s | 599-600 MiB | 2.95-2.98 pairs/s |
+| Add/drop, integrated | 3.95-4.09 s | 5.65-6.31 s | 8.37-9.51 s | 12.94-14.47 s | 601 MiB | 2.63-2.99 pairs/s |
 
 These ranges are two observed wall-time readings per workload and revision.
 The steady window begins with the earliest subsequent path and ends at the

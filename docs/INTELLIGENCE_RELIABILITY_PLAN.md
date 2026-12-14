@@ -88,7 +88,7 @@ CGL workloads. The [consolidated checkpoint](VALIDATION.md#package-2-consolidate
 compared `402aca0` with `481be0c` using two crossover pairs each for a two-worker
 1,000-path forecast and a serial 25-matched-path add/drop. Ordered path and
 retained analytical results agreed exactly. Forecast engine time improved
-3.6?11.9% across the two pairs. The add/drop showed no demonstrated latency gain.
+3.6-11.9% across the two pairs. The add/drop showed no demonstrated latency gain.
 
 The 10,000-path/120-second first milestone, the Master Plan's 60-second objective,
 representative latency and resource acceptance, and formal statistical precision
