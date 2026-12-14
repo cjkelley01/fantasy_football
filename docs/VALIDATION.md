@@ -147,6 +147,8 @@ Future performance acceptance requires repeated wall/CPU throughput, peak parent
 
 #### Saved CGL WR-008 measurements
 
+The IR activation occupancy scan experiment in [PR #273](https://github.com/tdkelley2001/fantasy_football/pull/273) was closed without merging. On the frozen Week 13 snapshot, one unprofiled two-worker, 16-path baseline per revision at `402aca0` and the reviewed head produced identical ordered paths and retained analytical results with precision unmet. Engine time was 4.227 and 4.779 seconds, respectively, and submit-to-observed-retention time was 7.588 and 8.470 seconds. Peak process-tree RSS was approximately 1,145 and 1,143 MiB. One fixed-order pair cannot separate process startup, polling and host noise from the change. The isolated scan microbenchmark did not establish end-to-end benefit. Revisit this approach only if a representative workload shows the scan materially limits throughput.
+
 The December 2, 2026 pregame CGL snapshot had 14 teams, 1,064 players,
 232 roster entries and 6,384 player-weeks. The fixed-prefix runs covered
 Weeks 13–18 on Windows build 26300 and Python 3.12.10. They used the current
