@@ -7,6 +7,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import wraps
+from typing import Mapping
 
 from fantasy_football.automatic_rosters import AutomaticRosterPolicy
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
@@ -36,6 +37,8 @@ from fantasy_football.evolving_state import (
 from fantasy_football.lineup_optimizer import (
     LineupOptimizationWorkspace,
     optimize_starting_lineup,
+    ordinary_acquisition_slot_index,
+    ordinary_acquisition_slots,
     prepare_lineup_optimization,
 )
 from fantasy_football.observed_overflow import (
@@ -199,29 +202,14 @@ class _PlanDiagnostics:
     failure_codes: tuple[CandidateRejectionSummary, ...] = ()
 
 
-def _ordinary_slot_index(snapshot: LeagueSnapshot) -> dict[int, tuple[int, ...]]:
-    """Index immutable player-to-ordinary-slot eligibility once per plan search."""
-    ordinary_slots = {
-        rule.slot_id
-        for rule in snapshot.rules.lineup_slots
-        if rule.kind is not SlotKind.RESERVE and rule.capacity > 0
-    }
-    return {
-        player.player_id: tuple(
-            sorted(ordinary_slots.intersection(player.eligible_lineup_slot_ids))
-        )
-        for player in snapshot.players
-    }
-
-
 def _ordinary_slot_ids(
     snapshot: LeagueSnapshot,
     player_id: int,
-    slot_index: dict[int, tuple[int, ...]] | None = None,
+    slot_index: Mapping[int, tuple[int, ...]] | None = None,
 ) -> tuple[int, ...]:
     if slot_index is not None:
         return slot_index[player_id]
-    return _ordinary_slot_index(snapshot)[player_id]
+    return ordinary_acquisition_slot_index(snapshot, ordinary_acquisition_slots(snapshot))[player_id]
 
 
 def _team_owned(state: EvolvingLeagueState, team_id: int) -> tuple[int, ...]:
@@ -306,7 +294,7 @@ def _correction_states(
     snapshot: LeagueSnapshot,
     state: EvolvingLeagueState,
     team_id: int,
-    slot_index: dict[int, tuple[int, ...]] | None = None,
+    slot_index: Mapping[int, tuple[int, ...]] | None = None,
 ) -> tuple[EvolvingLeagueState, ...]:
     """Exhaustively enumerate finite reactive IR correction effects.
 
@@ -635,7 +623,8 @@ def _enumerate_plans(
     # Correction reachability depends on the acting roster, evidence, and IR
     # policy—not on the eventual acquisition identity. Explore this exact graph
     # once and reuse its immutable states for every declared pool candidate.
-    slot_index = _ordinary_slot_index(snapshot)
+    slots, projected_available = workspace.acquisition_preparation(state.scoring_week)
+    slot_index = slots.ordinary_by_player
     if experimental_compact_corrections:
         correction_prepared = experimental_prepared or prepare_season(snapshot)
         compact_states = compact_correction_states(
@@ -657,17 +646,6 @@ def _enumerate_plans(
     # coverage depends on roster entries, not transaction ledger history.
     # Bound the cache so large searches do not retain every explored roster.
     lineup_vacancies: OrderedDict[tuple, tuple[int, float]] = OrderedDict()
-    starter_ids = frozenset(slot.lineup_slot_id for slot in workspace.slots)
-    week_records = workspace.week_records[state.scoring_week]
-    projected_available = (
-        frozenset(
-            player_id
-            for player_id, record in week_records.items()
-            if record.projected_lineup_available
-        )
-        if experimental_indexed_coverage
-        else frozenset()
-    )
     prepared_coverage = (
         (
             experimental_prepared
@@ -687,7 +665,6 @@ def _enumerate_plans(
         if prepared_coverage is not None
         else {}
     )
-    starter_slot_ids = tuple(slot.lineup_slot_id for slot in workspace.slots)
     # Vacancy-first candidate discovery: group available players by their
     # starting-slot eligibility and projection availability. Coverage feasibility
     # depends on this signature and the corrected roster, not player identity.
@@ -696,16 +673,9 @@ def _enumerate_plans(
     # transaction/waiver executor remains authoritative and sequential.
     signature_players: dict[tuple[tuple[int, ...], bool], list[int]] = {}
     for player_id in available:
-        record = week_records.get(player_id)
         signature = (
-            tuple(
-                sorted(
-                    starter_ids.intersection(
-                        workspace.players[player_id].eligible_lineup_slot_ids
-                    )
-                )
-            ),
-            record is not None and record.projected_lineup_available,
+            slots.starter_eligibility[player_id],
+            player_id in projected_available,
         )
         signature_players.setdefault(signature, []).append(player_id)
     feasible_by_player: dict[int, list[EvolvingLeagueState]] = {}
@@ -720,7 +690,7 @@ def _enumerate_plans(
                     team_id=team_id,
                     candidate_id=representative,
                     baseline_filled=baseline.filled_starting_slot_count,
-                    starting_slot_ids=starter_slot_ids,
+                    starting_slot_ids=slots.starters,
                     projected_available=projected_available,
                 )
             else:

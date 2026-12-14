@@ -918,6 +918,75 @@ def test_experimental_compact_acquisitions_match_reference_weekly_result() -> No
     )
 
 
+def test_acquisition_preparation_is_week_and_snapshot_bound(monkeypatch):
+    from fantasy_football.lineup_optimizer import (
+        LineupOptimizationError,
+        LineupOptimizationWorkspace,
+        prepare_lineup_optimization,
+    )
+    from fantasy_football.weekly_transactions import _enumerate_plans
+
+    snapshot = _overlap_snapshot()
+    player = next(item for item in snapshot.players if item.player_id == 100)
+    changed = replace(
+        snapshot,
+        players=tuple(
+            replace(item, eligible_lineup_slot_ids=(20,)) if item is player else item
+            for item in snapshot.players
+        ),
+        player_weeks=tuple(
+            replace(
+                row, raw_projection=0.0, effective_projection=0.0,
+                projection_class=ProjectionClass.EXPLICIT_ZERO,
+                effective_source=ProjectionSource.ESPN,
+            )
+            if row.player_id == player.player_id and row.scoring_week == 15 else row
+            for row in snapshot.player_weeks
+        ),
+    )
+    builds = []
+    prepare_week = LineupOptimizationWorkspace._prepare_acquisition_week
+
+    def count_week(self, week):
+        builds.append((self.snapshot, week))
+        return prepare_week(self, week)
+
+    monkeypatch.setattr(LineupOptimizationWorkspace, "_prepare_acquisition_week", count_week)
+    workspace = prepare_lineup_optimization(snapshot)
+    first, week_15 = workspace.acquisition_preparation(15)
+    same, week_16 = workspace.acquisition_preparation(16)
+    assert first is same
+    assert workspace.acquisition_preparation(15)[1] is week_15
+    for week, eligible in ((15, week_15), (16, week_16)):
+        assert eligible == {
+            source.player_id for source in snapshot.player_weeks
+            if source.scoring_week == week and source.effective_projection > 0
+        }
+    assert builds == [(snapshot, 15), (snapshot, 16)]
+    assert first.starter_eligibility[100]
+    assert 100 in week_15
+
+    other = prepare_lineup_optimization(changed)
+    other_slots, other_week = other.acquisition_preparation(15)
+    assert other_slots.starter_eligibility[100] == ()
+    assert other_slots.ordinary_by_player[100] == (20,)
+    assert 100 not in other_week
+    with pytest.raises(LineupOptimizationError, match="different canonical snapshot object"):
+        _enumerate_plans(
+            changed, _state(changed), team_id=2, phase=TransactionPhase.FREE_AGENT,
+            lineup_workspace=workspace,
+        )
+    with pytest.raises(TypeError):
+        first.ordinary_by_player[100] = ()
+
+    mutable = replace(snapshot, players=list(snapshot.players))
+    unsafe = LineupOptimizationWorkspace(mutable)
+    fresh, eligibility = unsafe.acquisition_preparation(15)
+    rechecked, rechecked_eligibility = unsafe.acquisition_preparation(15)
+    assert fresh == rechecked and fresh is not rechecked
+    assert eligibility == rechecked_eligibility and eligibility is not rechecked_eligibility
+
+
 def test_indexed_optimistic_coverage_matches_reference_predicate() -> None:
     """Cross-check the first compact weekly kernel across teams and candidates."""
     from fantasy_football.compact_season_state import CompactSeasonState

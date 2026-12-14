@@ -504,14 +504,14 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
         if phase is TransactionPhase.WAIVER
         else AcquisitionAvailability.FREE_AGENT
     )
+    slots, eligible = workspace.acquisition_preparation(state.scoring_week)
     records = workspace.week_records[state.scoring_week]
     available = [
         item.player_id
         for item in state.availability
         if item.status is wanted
         and item.prohibited_cycle_id != state.cycle_id
-        and item.player_id in records
-        and records[item.player_id].projected_lineup_available
+        and item.player_id in eligible
     ]
     vacancies = tuple(item.slot.lineup_slot_id for item in before.vacancies)
     supply = {
@@ -522,35 +522,25 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
     # and position-specific slots, including reshuffling existing starters.
     from fantasy_football.compact_weekly_search import optimistic_coverage_possible
 
-    eligible = frozenset(
-        pid
-        for pid in prepared.player_ids
-        if pid in records and records[pid].projected_lineup_available
-    )
-    starter_slots = tuple(slot.lineup_slot_id for slot in workspace.slots)
-    starter_mask = sum(1 << prepared.slot_index(slot) for slot in set(starter_slots))
-    possible_by_mask = {}
+    possible_by_signature = {}
     feasible = []
     for pid in available:
         # Every available candidate here is unowned and projected available.
         # The relaxed matching predicate depends only on starter eligibility,
         # not identity, position caps, price or projected score. Those remain
         # independently checked by the actual acquisition/drop execution.
-        signature = (
-            prepared.player_eligible_slot_masks[prepared.player_index(pid)]
-            & starter_mask
-        )
-        if signature not in possible_by_mask:
-            possible_by_mask[signature] = optimistic_coverage_possible(
+        signature = slots.starter_eligibility[pid]
+        if signature not in possible_by_signature:
+            possible_by_signature[signature] = optimistic_coverage_possible(
                 prepared,
                 compact,
                 team_id=team_id,
                 candidate_id=pid,
                 baseline_filled=before.filled_starting_slot_count,
-                starting_slot_ids=starter_slots,
+                starting_slot_ids=slots.starters,
                 projected_available=eligible,
             )
-        if possible_by_mask[signature]:
+        if possible_by_signature[signature]:
             feasible.append(pid)
     available = feasible
     available.sort(
@@ -567,11 +557,7 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
             pid,
         )
     )
-    ordinary = tuple(
-        (rule.slot_id, rule.capacity)
-        for rule in snapshot.rules.lineup_slots
-        if rule.kind is not SlotKind.RESERVE and rule.capacity > 0
-    )
+    ordinary = slots.ordinary
     full_slots = frozenset()
     drop_slots = {}
     if available:
