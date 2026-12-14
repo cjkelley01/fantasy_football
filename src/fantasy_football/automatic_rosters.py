@@ -294,6 +294,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                 )
             )
 
+        placed = None
         for entry in injured_entries(state, team_id):
             if compact is None:
                 compact = CompactSeasonState.from_reference(prepared, state)
@@ -305,9 +306,12 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     )
                 except TransactionStateError:
                     continue
-                compact = branch
-                state = branch.to_reference()
+                compact = placed = branch
                 break
+        # Placement attempts consume only the compact state. Materialize the
+        # latest accepted branch before any reference-state consumer runs.
+        if placed is not None:
+            state = placed.to_reference()
         for recovered in _required_ir_blockers(
             snapshot, state, team_id, workspace=workspace
         ):

@@ -283,6 +283,13 @@ existing precision/paired statistics.
 `PreparedSeason` holds dense canonical IDs, projection rows and eligibility masks.
 `CompactSeasonState` forks path-local indexed ownership, slots, availability,
 queues and counters while preserving source linkage and transaction diagnostics.
+Within one team's IR placement pass, accepted moves remain in the compact state.
+The final accepted placement is materialized before reserve-blocker detection
+and subsequent valuation or acquisition. Each attempted move still runs the same
+legality checks in the same order and writes its own ledger entry on success.
+A synthetic reference fixture with two accepted placements and a capacity
+rejection reduced placement materializations from two to one, with exact
+reference-state and rejection parity.
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128
