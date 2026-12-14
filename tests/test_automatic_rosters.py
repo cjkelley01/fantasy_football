@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, replace
+import os
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -1215,18 +1217,38 @@ def test_strict_ir_missing_or_unresolved_evidence_matches_reference(
     assert str(indexed.value) == str(reference.value)
 
 
-@dataclass(frozen=True)
-class _WorkerIRModeNormal(ProvisionalNormalModel):
-    def generate_scenario(self, snapshot, *, master_seed, path_index):
-        from fantasy_football.prepared_execution import _PERSISTENT_IR
+def _initialize_ir_probe_worker(*args):
+    from fantasy_football.monte_carlo_parallel import _initialize_worker
 
-        assert _PERSISTENT_IR.get(), "spawned worker did not receive prototype mode"
-        return super().generate_scenario(
-            snapshot, master_seed=master_seed, path_index=path_index,
-        )
+    _initialize_worker(*args)
+    reconcile = automatic_rosters.reconcile_ir
+    verify = automatic_rosters._verified_persistent_ir_state
+    verified = []
+
+    def observe_verification(branch, parent, expected, snapshot):
+        state = verify(branch, parent, expected, snapshot)
+        if branch is not parent:
+            verified.append(state)
+        return state
+
+    def observe_reconciliation(snapshot, state, *args, **kwargs):
+        verified.clear()
+        result = reconcile(snapshot, state, *args, **kwargs)
+        corrections = result.ledger[len(state.ledger):]
+        if any(record.action in (TransactionAction.IR_PLACE, TransactionAction.IR_ACTIVATE)
+               for record in corrections):
+            assert kwargs.get("_persistent") is True
+            assert verified, "IR correction did not commit a verified compact branch"
+            marker = Path(os.environ["FANTASYOS_TEST_IR_PROBE_DIR"]) / str(os.getpid())
+            marker.touch()
+        return result
+
+    automatic_rosters._verified_persistent_ir_state = observe_verification
+    automatic_rosters.reconcile_ir = observe_reconciliation
 
 
-def test_persistent_ir_workers_and_cross_mode_checkpoint_resume(tmp_path):
+def test_persistent_ir_workers_and_cross_mode_checkpoint_resume(tmp_path, monkeypatch):
+    from fantasy_football import monte_carlo_parallel
     from fantasy_football.monte_carlo_execution import (
         ExecutionProfileName, SimulationExecutionProfile, execute_monte_carlo_profile,
     )
@@ -1260,13 +1282,21 @@ def test_persistent_ir_workers_and_cross_mode_checkpoint_resume(tmp_path):
 
     token = _PERSISTENT_IR.set(True)
     try:
-        checked = _WorkerIRModeNormal(3.0, 0.35)
-        assert run_monte_carlo_batch(snapshot, config, checked) == reference.result.batch
+        assert run_monte_carlo_batch(snapshot, config, model) == reference.result.batch
+        probe_dir = tmp_path / "worker-ir-probe"
+        probe_dir.mkdir()
+        monkeypatch.setenv("FANTASYOS_TEST_IR_PROBE_DIR", str(probe_dir))
+        monkeypatch.setattr(monte_carlo_parallel, "_initialize_worker", _initialize_ir_probe_worker)
         resumed = execute_monte_carlo_profile(
-            snapshot, config, checked, profile, checkpoint_store=store, resume=True,
+            snapshot, config, model, profile, checkpoint_store=store, resume=True,
         )
-        full = execute_monte_carlo_profile(snapshot, config, checked, profile)
         assert resumed.recovered_paths == 2 and resumed.newly_executed_paths == 2
+        assert any(path.name != str(os.getpid()) for path in probe_dir.iterdir())
+        fresh_probe_dir = tmp_path / "fresh-worker-ir-probe"
+        fresh_probe_dir.mkdir()
+        monkeypatch.setenv("FANTASYOS_TEST_IR_PROBE_DIR", str(fresh_probe_dir))
+        full = execute_monte_carlo_profile(snapshot, config, model, profile)
+        assert any(path.name != str(os.getpid()) for path in fresh_probe_dir.iterdir())
         assert resumed.result == full.result == reference.result
     finally:
         _PERSISTENT_IR.reset(token)
