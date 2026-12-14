@@ -271,9 +271,9 @@ Postseason uses immutable `BracketGraph`/`BracketGraphNode`/`BracketSource` topo
 
 The [Package 2 checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
 measured this shared execution path and preserved its exact reported outputs
-against the prior revision. The [exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md)
-describes possible future boundaries. Current contracts and implementation
-remain the ones described here.
+against the prior revision. The [exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md)
+describes proposed future execution boundaries and promotion gates. Current
+contracts and implementation remain the ones described here.
 
 `WeeklyTransactionPolicy.automatic_rosters=None` preserves the accepted V1
 interface and policy identity. An explicit `AutomaticRosterPolicy` binds the
