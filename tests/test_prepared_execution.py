@@ -203,7 +203,7 @@ def test_native_lineup_kernel_matches_readable_oracle_including_decimal_ties():
         )
 
 
-def test_projection_profile_reuse_keeps_changed_weeks_and_decimal_context_separate(
+def test_projection_profile_reuse_invalidates_changed_projections_across_decimal_contexts(
     monkeypatch,
 ):
     import fantasy_football.lineup_optimizer as module
@@ -241,8 +241,13 @@ def test_projection_profile_reuse_keeps_changed_weeks_and_decimal_context_separa
         assert changed.assignments[0].player_id == 111
         assert len(calls) == 2
         context.prec = 1
-        module.optimize_candidate_lineup(snapshot, 18, ids, workspace=workspace)
-        assert len(calls) == 3
+        reused = module.optimize_candidate_lineup(snapshot, 18, ids, workspace=workspace)
+        assert reused == first and len(calls) == 2
+        fresh = module.optimize_candidate_lineup(
+            snapshot, 18, ids, workspace=prepare_lineup_optimization(snapshot)
+        )
+        assert fresh == reused and len(calls) == 3
+        assert not any(context.flags.values())
 
 
 def _active_fixture():
