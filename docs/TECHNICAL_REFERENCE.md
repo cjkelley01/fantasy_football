@@ -302,6 +302,19 @@ Team lineup keys still include the scoring week and exact team slice. Validation
 precedes cache admission, including checks that prevent boolean IDs from aliasing
 integer IDs. Source-policy checks and public validation boundaries are unchanged.
 No cross-run global snapshot cache is introduced.
+Acquisition planning shares immutable configured ordinary destinations, expanded
+starting slots and each player's starter signature within the existing
+snapshot-bound lineup workspace. Ordinary destinations retain imported rule
+order for automatic acquisitions and ascending slot IDs for reference plan
+enumeration. Each requested scoring week prepares the IDs with positive
+effective projections once. Reuse requires exact immutable source records and
+ends with the workspace; mutable representations rebuild the inputs. Actual
+ownership, roster corrections, phase availability, waiver priority, acquisition
+limits, feasibility decisions, valuation and transaction execution remain
+separate for each state. In a synthetic 1,050-player fixture with 32 planner
+visits across eight weeks, slot/signature preparation fell from 32 builds to
+one and weekly projection scans from 32 to eight. This is preparation-level
+evidence, with representative end-to-end savings unverified.
 The two per-search opponent valuation caches are separately bounded to 2,048
 entries each; eviction changes reuse, not the selected legal effect.
 

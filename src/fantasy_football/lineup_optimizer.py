@@ -6,10 +6,15 @@ import math
 from collections import Counter, OrderedDict
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
+from typing import Mapping
 
 from fantasy_football.canonical.model import (
+    LeagueRules,
     LeagueSnapshot,
+    LineupSlotRule,
     Player,
+    PlayerWeek,
     RosterEntry,
     SlotKind,
 )
@@ -80,6 +85,32 @@ class CandidateLineup:
     total_projected_points: float
 
 
+@dataclass(frozen=True, slots=True)
+class AcquisitionSlots:
+    ordinary: tuple[tuple[int, int], ...]
+    ordinary_by_player: Mapping[int, tuple[int, ...]]
+    starters: tuple[int, ...]
+    starter_eligibility: Mapping[int, tuple[int, ...]]
+
+
+def ordinary_acquisition_slots(snapshot: LeagueSnapshot) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        (rule.slot_id, rule.capacity)
+        for rule in snapshot.rules.lineup_slots
+        if rule.kind is not SlotKind.RESERVE and rule.capacity > 0
+    )
+
+
+def ordinary_acquisition_slot_index(
+    snapshot: LeagueSnapshot, ordinary: tuple[tuple[int, int], ...]
+) -> Mapping[int, tuple[int, ...]]:
+    slot_ids = {slot for slot, _ in ordinary}
+    return {
+        player.player_id: tuple(sorted(slot_ids.intersection(player.eligible_lineup_slot_ids)))
+        for player in snapshot.players
+    }
+
+
 class LineupOptimizationWorkspace:
     """Bounded, identity-scoped exact-lineup memoization for one snapshot.
 
@@ -88,6 +119,9 @@ class LineupOptimizationWorkspace:
     """
 
     __slots__ = (
+        "_acquisition_slots",
+        "_acquisition_weeks",
+        "_reuse_acquisition_inputs",
         "_last_validated_roster",
         "candidate_cache",
         "candidate_hits",
@@ -135,6 +169,9 @@ class LineupOptimizationWorkspace:
         self.maximum_cache_entries = maximum_cache_entries
         self.candidate_hits = 0
         self.starting_hits = 0
+        self._acquisition_slots: AcquisitionSlots | None = None
+        self._acquisition_weeks: dict[int, frozenset[int]] = {}
+        self._reuse_acquisition_inputs: bool | None = None
         self.prepared_season = None
         self.validated_rosters = OrderedDict()
         self._last_validated_roster = None
@@ -143,6 +180,74 @@ class LineupOptimizationWorkspace:
         self.outcomes = None
         self.projected_values = OrderedDict()
         self.projection_profiles = OrderedDict()
+
+    def _prepare_acquisition_slots(self) -> AcquisitionSlots:
+        ordinary = ordinary_acquisition_slots(self.snapshot)
+        starters = tuple(slot.lineup_slot_id for slot in self.slots)
+        starter_ids = frozenset(starters)
+        return AcquisitionSlots(
+            ordinary,
+            MappingProxyType(ordinary_acquisition_slot_index(self.snapshot, ordinary)),
+            starters,
+            MappingProxyType({
+                player.player_id: tuple(
+                    sorted(starter_ids.intersection(player.eligible_lineup_slot_ids))
+                )
+                for player in self.players.values()
+            }),
+        )
+
+    def _prepare_acquisition_week(self, week: int) -> frozenset[int]:
+        return frozenset(
+            player_id
+            for player_id, record in self.week_records[week].items()
+            if record.projected_lineup_available
+        )
+
+    def _immutable_acquisition_source(self) -> bool:
+        # Only fields used by the indexes are relevant. In particular, avoid
+        # walking unrelated source evidence or every field in each player-week.
+        snapshot = self.snapshot
+        return (
+            type(snapshot) is LeagueSnapshot
+            and type(snapshot.rules) is LeagueRules
+            and type(snapshot.rules.lineup_slots) is tuple
+            and type(snapshot.players) is tuple
+            and type(snapshot.player_weeks) is tuple
+            and all(
+                type(rule) is LineupSlotRule
+                and type(rule.slot_id) is int
+                and type(rule.capacity) is int
+                and type(rule.kind) is SlotKind
+                for rule in snapshot.rules.lineup_slots
+            )
+            and all(
+                type(player) is Player
+                and type(player.player_id) is int
+                and type(player.eligible_lineup_slot_ids) is tuple
+                and all(type(slot) is int for slot in player.eligible_lineup_slot_ids)
+                for player in snapshot.players
+            )
+            and all(
+                type(row) is PlayerWeek
+                and type(row.player_id) is int
+                and type(row.season) is int
+                and type(row.scoring_week) is int
+                and type(row.effective_projection) in (int, float)
+                for row in snapshot.player_weeks
+            )
+        )
+
+    def acquisition_preparation(self, week: int) -> tuple[AcquisitionSlots, frozenset[int]]:
+        if self._reuse_acquisition_inputs is None:
+            self._reuse_acquisition_inputs = self._immutable_acquisition_source()
+        if not self._reuse_acquisition_inputs:
+            return self._prepare_acquisition_slots(), self._prepare_acquisition_week(week)
+        if self._acquisition_slots is None:
+            self._acquisition_slots = self._prepare_acquisition_slots()
+        if week not in self._acquisition_weeks:
+            self._acquisition_weeks[week] = self._prepare_acquisition_week(week)
+        return self._acquisition_slots, self._acquisition_weeks[week]
 
     def validate_roster(self, entries):
         self._validated_roster_input(entries)
