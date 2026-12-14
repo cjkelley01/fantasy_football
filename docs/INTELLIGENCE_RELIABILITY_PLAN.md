@@ -73,6 +73,15 @@ This closes the approved saved-evidence increment. Live weekly refresh and repea
 
 ## 2. Simulation Engine Performance
 
+**Current priority.** Package 2 remains the active development priority.
+Its diagnostics, exact implementation increments and consolidated Week 13
+measurement are complete phases. The [phased season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md#phases-and-promotion-gates)
+covers the remaining engine work. Its next candidate is a bounded indexed
+IR window, with later gates for weekly execution, compiled or batched
+kernels, scheduling and representative acceptance. Package 3 implementation
+is paused pending a separate owner decision. Roadmap review grants no new
+implementation or benchmark budget.
+
 **Scope and reuse.** Begin with WR-008 saved CGL evidence and current process execution, prepared inputs, reusable baseline, paired scenario, checkpoint and query paths. Compare equivalent workloads from cold start through retention and display. Isolate ownership preparation, acquisition/IR, legality, lineup, sampling, state indexing, precision looks and transport before selecting an optimization. Preserve exact draws, path order, state/provenance and supported worker/serial parity.
 
 **Deliverables.** A reproducible workload envelope for shared and interactive analyses, one measured bottleneck correction, a resource and latency budget, and a separate statistical evidence workstream. Reuse known-probability and frozen reference checks. Evaluate repeated-look and selection coverage under WR-025 before stronger sequential-confidence or ranking claims. Keep affordability, queue limits and workload maximums explicit. No new worker architecture or structural policy without its own review.
@@ -93,10 +102,9 @@ retained analytical results agreed exactly. Forecast engine time improved
 The 10,000-path/120-second first milestone, the Master Plan's 60-second objective,
 representative latency and resource acceptance, and formal statistical precision
 remain open, including WR-008 and WR-025. The completed checkpoint used bounded
-saved evidence and did not establish operational or release readiness. Review the
-[exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md) as a separate
-engineering decision alongside whether to start Package 3. The proposal grants
-no implementation or benchmark authority.
+saved evidence and did not establish operational or release readiness. Review
+the [exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md) before
+authorizing the next Package 2 phase.
 
 ### Initial diagnostic scope and decision rules
 

@@ -216,7 +216,9 @@ production readiness or formal precision acceptance. Neither the 10,000-path
 120-second first milestone nor the 60-second engineering objective was tested
 here. WR-008 workload, health and resource evidence, WR-025 inference coverage
 and the existing operational and release gates remain open. The separate
-[exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md) is for review.
+[exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md#phases-and-promotion-gates)
+treats this checkpoint as one completed phase, with remaining performance
+targets and workload authorization separately gated.
 
 #### Saved CGL WR-008 measurements
 

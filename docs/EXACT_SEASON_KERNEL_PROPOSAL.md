@@ -1,14 +1,53 @@
-# Exact season-kernel proposal
+# Exact season-kernel performance roadmap
 
 **Status** Proposed for independent technical and product review. The
 [accepted Package 2 checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
-supports investigating a larger exact execution change. This document grants
+closes the initial measurement phase. Package 2 remains the primary
+development priority, and Package 3 is paused. This roadmap proposes gated
+steps toward persistent indexed execution. It grants
 no implementation, authentic execution or 10,000-path benchmark authority.
 [METHODOLOGY](METHODOLOGY.md), [DATA](DATA.md),
 [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md), [VALIDATION](VALIDATION.md) and
 [WR-008](BACKLOG.md#simulation-performance-evaluation) retain their authority.
 Any change to analytical or modeled manager behavior requires explicit
 product-owner approval after discussion with Timmy.
+
+## Performance objectives and current evidence
+
+| Objective | Evidence and decision |
+|---|---|
+| Shared forecast, 10,000 complete paths | Keep 120 seconds submit-to-retained as the intermediate milestone, 60 seconds as the engineering objective and 5-10 seconds as the stretch goal. These imply about 83, 167 and 1,000-2,000 completed paths per second respectively before allowing for startup and persistence. The earlier 301.23-second run implies about 2.5x and 5x end-to-end improvements for the first two targets on that workload. It is a historical reference, not a current same-policy estimate. |
+| Interactive analysis | Retain the product objective of p95 at most 20 seconds submit-to-retained on the existing 64-matched-path single add/drop envelope. Measure 25-pair latency for continuity and keep wider search or multi-option trade work under existing explicit asynchronous limits. Report coverage and achieved interval width separately. |
+| Service and memory | Maintain the existing 100 ms health/progress gate and current worker ceilings. Report startup and no-child operation separately. Track simultaneous process-tree RSS, parent and aggregate-child peaks, allocations, cancellation overrun and retained-result availability. |
+| Exactness | Require identical draw bytes and path order, decisions, ledgers, outcomes, precision, errors and retained analytical evidence. Statistical adequacy and WR-025 remain separate from engine speed. |
+
+The accepted crossover forecast took 36.17-37.71 seconds in the integrated
+engine and 39.87-41.36 seconds submit-to-retained, a 3.6-11.9% engine
+improvement across two orderings. The serial 25-pair add/drop showed no
+demonstrated latency gain. The [receipt summary](VALIDATION.md#package-2-consolidated-checkpoint)
+includes startup and warm-path timings. Four runs per workload do not
+establish p95 or predict 10,000-path throughput.
+
+The earlier 14-path steady profile spent 1.69 of 2.54 profiled seconds in
+weekly execution, including IR reconciliation (0.85 s) and acquisition
+planning (0.34 s), with 0.39 s in compact-to-reference materialization.
+Scenario generation, scenario validation/indexing and digesting took
+about 0.70 s combined. These inclusive times overlap with surrounding
+work and precede the integrated optimizations. Prepared score indexing
+already removes one ordinary full-score validation/index pass. The limited
+matched-draw reuse does not apply to the 25-path Week 13 request at 159,600
+score rows. Cold lineup and source preparation, process startup and result
+handling are separate costs. A small path aggregation probe gives little
+reason to begin there. Reuse these profiles to select a boundary and refresh
+only the attribution invalidated by a proposed change.
+
+The conversion-only ceiling near 12% does not explain the gap to 120
+seconds. Expect the larger gains, if available, from making the weekly
+state persistent, reducing candidate trial allocations and then accelerating
+the still-dominant inner loops. Even a 2x speedup of a stage accounting
+for 27% of path time would reduce total path time by only about 13.5%,
+before any handoff or startup cost. Budget impacts by exclusive time and
+real occurrence, never sum overlapping upper bounds.
 
 ## Where the current path crosses representations
 
@@ -167,7 +206,7 @@ on 238 IR reference conversions and 0.019 seconds rebuilding 56 compact
 parents out of 2.542 profiled path seconds. Removing all of that work
 would cap the direct opportunity at about **12%** on that profile before
 parent/view setup and fallback. It is not a speedup estimate. Removing
-roughly half would imply about **5–6%** of steady path cost or around
+roughly half would imply about **5â€“6%** of steady path cost or around
 **two seconds** at the measured 1,000-path engine scale on this host.
 The whole IR reconciliation timing of 0.854 seconds includes genuine
 legality, trial, ranking and valuation work that must remain. #279's
@@ -201,3 +240,87 @@ conversion counts. If conversion savings disappear in full-path wall time
 or require weakened validation, retain the current execution and stop.
 No authentic or 10,000-path follow-up is included. WR-008, WR-025 and
 operational/release acceptance remain separate.
+
+## Alternatives and selection
+
+| Alternative | When it is worth testing | Main costs and review gate |
+|---|---|---|
+| **Existing Python coordinator with persistent indexed state** | Start here. Remove conversions, dense forks and repeated lookups while keeping the existing phase order and the current origin of each decision. Extend the prepared structures already used in season, lineup and valuation work. | Benefits depend on actual trial counts and cache misses. Verify the memory cost of maintaining a live index and compare total workflow time after validation, rehydration and rollback. |
+| **Batched execution using existing Python and numeric buffers** | Use bounded adjacent path batches for exact source preparation, score buffers and dispatch when generation, allocation or serialization remains material. | Each path still owns independent state. Larger batches increase memory, cancellation overrun and cold latency. Different numeric libraries can change draw bits or sum ordering. Preserve canonical ordered digests before any promotion. |
+| **Numba for a typed loop** | Consider only after isolating a dense, branchable loop that fits nopython mode, such as a bounded feasibility or field-update kernel. Compare to the improved Python boundary, including worker startup and warm-up. | Require nopython execution and strict floating-point options, with no silent object-mode path. Include JIT time per clean worker, cached launch and dependency/CPU compatibility. [Numba performance guidance](https://numba.readthedocs.io/en/stable/user/performance-tips.html) |
+| **Cython extension** | Consider a stable typed-buffer boundary with enough work per call to justify packaging. It can keep the existing Python coordinator and move supported array loops into an ahead-of-time extension. | Measure Python boundary, error translation, copy cost and clean Windows installation. Keep bounds checks and explicit overflow checks or proven ranges. Dropping the GIL is useful only for an audited loop that avoids Python objects. [Typed memoryviews](https://cython.readthedocs.io/en/latest/src/userguide/memoryviews.html) · [Compilation directives](https://cython.readthedocs.io/en/3.1.x/src/userguide/source_files_and_compilation.html) |
+| **Rust extension with PyO3 or another audited compiled boundary** | Consider when a stable, coarse unit such as one verified roster-decision batch or scoring pass can run on typed buffers without frequent Python calls. Keep the same executor interface and independent Python oracle. | Account for Windows wheel distribution, Rust toolchain, binding code, decoding and failure recovery. Keep process workers authoritative and avoid implicit native thread pools. Test thread detachment only for code with no Python access. [PyO3 interpreter boundary](https://pyo3.rs/main/doc/pyo3/marker/struct.python) |
+| **Separate engine rewrite** | Reconsider only if evidence shows the shared coordinator and incremental interfaces cannot reach a binding performance goal. A competing engine would require an independently reviewed contract and a migration plan. | Highest risk of duplicating league policies, drifting from exact validation and fragmenting transaction and forecast behavior. Keep it outside the proposed first implementation. |
+
+A compiled prototype receives validated typed inputs and returns bounded
+typed results with the current failure information. Exact binary64
+objectives use integer units and can exceed fixed-width types. Keep the
+existing exact solver unless a complete range proof or exact arithmetic
+representation covers every promoted input. Preserve canonical iteration,
+tie keys and existing `math.fsum` behavior. Disable fast-math, reassociation
+and contraction unless bit-for-bit identical operation is independently
+proved. Require exact interval and score evidence. Keep source
+permissions and published identity checks in the shared Python boundary.
+
+### Scenario batches and worker execution
+
+- Bind batches to the exact validated snapshot, model parameters, seed,
+  absolute path indices and existing precision look. Start with the current
+  hash-keyed Normal draws and prepared score indexes. Evaluate reusing
+  immutable scenario coordinates, buffers and serialization metadata without
+  changing the RNG, draw sequence, finite-value rules or digest bytes.
+  A compiled or vectorized draw implementation must match every realized
+  binary64 value and digest on each supported environment, including signed
+  zero, very small and extreme finite values, missing inputs and transformed
+  partial weeks. Keep the current draw implementation if that proof fails.
+- Dispatch contiguous path ranges through the existing spawn executor.
+  Reconcile strictly by absolute index regardless of arrival order. Batch
+  sizing must preserve named precision looks, paired exposure, cancellation
+  boundaries and deterministic resume. Bound the number of resident paths
+  and in-flight results. Reuse process-local preparation within the existing
+  lease. Avoid matrices for every player-week across all paths and avoid
+  copying whole snapshots per task. Time startup/bootstrap, queue transfer,
+  steady worker utilization, pickling, aggregation, persistence and poll
+  latency separately before moving a boundary.
+- Keep the one-/two-child policy and supported serial behavior in the initial
+  roadmap. Compare their resource use when authorized. Scheduling, compact
+  transport and chunk sizing may be proposed inside current contracts.
+  Increased worker limits, nested parallelism, shared cross-request caches
+  and new interruption or recovery guarantees need separate approval.
+- Use one numerical path interface for the shared forecast and the baseline
+  and alternative arms of acquisition or trade analysis. Reuse only bound
+  immutable inputs. Keep each arm's path state, ledger and legality
+  independent. Retain exact running/retained result identities and explicit
+  manual submissions. Generalize to future workloads only after their
+  existing scope-specific permissions and policy tests pass. No new
+  prediction, ranking or roster capability is authorized here.
+
+## Phases and promotion gates
+
+The next phase is the automatic IR slice above. Review completed evidence
+before expanding its supported boundary. Prototype authorization includes
+routine implementation, verification and PR preparation in that slice.
+Every wider operation, new compiled dependency, worker policy or authentic
+measurement budget remains a distinct decision.
+
+| Phase | Deliverable and dependencies | Exit gate or stopping condition |
+|---|---|---|
+| **0. Diagnostics - complete** | Freeze reproducible Week 13 workloads, distinguish cold setup from recurring season and transaction work, and retain the diagnostic profiles. | Existing sample identifies major costs. No representative latency claim. Keep the rejected occupancy-scan evidence. |
+| **1. Exact implementation increments - complete** | Integrate bounded conversion, immutable preparation and score/scenario reuse through #275-#280 with exact fixture checks. | Existing independent parity and release limitations stand. Preserve the cases where a fast path is unavailable or adds cold cost. |
+| **2. Consolidated checkpoint - complete** | Compare both approved revisions over the eight frozen Week 13 runs with exact retained and path parity. | Product accepted the observed forecast gain and inconclusive add/drop latency. WR-008 and WR-025 stay open. |
+| **3. Persistent automatic IR window - proposed next** | Extend the existing compact parent/branch model through one supported IR window, with a single reference handoff to unchanged acquisition and scoring. Preserve strict, overflow, partial, timed-trade and unsupported route boundaries. | Use the exact fixture and separately authorized eight-run synthetic gate above. Require repeatable 5% active-fixture engine improvement in both matched orderings, with no material ordinary regression. Preserve the current path if net gain disappears or proof requires weaker validation. |
+| **4. Indexed weekly decisions and scoring handoff** | Extend one validated boundary at a time through release, waiver and free-agent passes, exact roster transitions, lineup/valuation inputs and frozen scoring. Reuse the current pass ordering, exact solver and ledger. Keep postseason standings, supported trade adapters and unresolved provenance behavior authoritative. Admit each newly supported case explicitly. | Require full differential state/trace parity at each boundary. Before calling the season path ready for broader measurement, target at least 15% cumulative whole-engine improvement against the accepted integrated revision in both orderings of an agreed CGL-shaped active fixture. Compare ordinary, vacancy-heavy and IR-heavy controls. If allocation savings shift into validation/setup or only affect rare branches, keep the proven subset and reassess. |
+| **5. Batch and compiled feasibility decision** | Reprofile only the remaining material stage. Compare structural batching against at most one selected compiled candidate in a separately bounded fixture spike. Build no parallel product engine. Record dependency, cold install/build, exactness and maintenance costs. | Require at least 15% net improvement on the targeted warm stage and 5% whole-workflow engine improvement in both controlled fixture orderings, with no material cold or memory regression. Drop a candidate if correctness, packaging or transfer cost erases the gain. If Python meets the objectives, omit compilation. |
+| **6. Scheduling, resource and workflow integration** | Tune proven chunk, transport and preparation costs within current limits. Demonstrate the same path core for baseline and supported acquisition/trade evaluation. Verify queue responsiveness, cancellation and restart integrity, serial/worker replay and retained publication. Distinguish cold startup, steady path cost and interactive submit-to-retained results. | Preserve the existing 100 ms responsiveness requirement, resource policy and normal cancel/lease checkpoints. Proposed regression screen is no more than 5% growth in peak tree RSS or ordinary/interactive median beyond measurement noise, within stricter applicable resource limits. Any unresolved deterministic or lifecycle defect blocks promotion. |
+| **7. Representative performance acceptance** | Seek separate approval for the smallest matched workload budget after fixture gates, beginning with 1,000-path forecasts and named interactive requests. Consider 5,000 and then 10,000 only after improvement, exact parity, real memory headroom and a newly approved budget. Record accuracy, precision and output usability separately. | Keep the 10,000-path/120-second milestone, 60-second engineering objective and 5-10-second stretch. Report the actual gap when a budget or configuration is insufficient. Use sufficient samples under a separate approved plan for any p95 claim. WR-025, release acceptance and an explicit decision on Package 3 remain separate. |
+
+The numeric fixture screens above are proposed engineering decision thresholds.
+They do not revise release obligations or authorize an expanded workload.
+Graph a time budget for setup, weekly decisions, scenario generation/scoring,
+aggregation and retention at each accepted phase. Require an estimate of the
+maximum end-to-end improvement before authorizing the next costly experiment.
+Stop on the first unexplained identity, legality, numerical, checkpoint or
+resource regression. Roll back to the last reviewed phase if the optimization
+does not survive end-to-end measurement. No benchmark-driven increase in
+precision tolerance, changed manager behavior or unsupported eligibility is
+part of this roadmap.

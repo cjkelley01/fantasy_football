@@ -44,8 +44,10 @@ Aim to show a saved forecast in under two seconds. The engineering objective is 
 The [accepted Package 2 checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
 covers two bounded Week 13 workloads. It leaves the separate 120-second first
 milestone, the 60-second engineering objective and the operational and precision
-gates open. The [exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md)
-requires its own review and authorization.
+gates open. Package 2 remains the current development priority. The
+[exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md) defines the
+remaining phases and requires separate implementation and measurement
+authorization. Intelligence & Reliability Package 3 implementation is paused.
 
 Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Independent or hybrid projections are opportunities, and an approved ESPN-based method can serve the 2027 release. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
 
