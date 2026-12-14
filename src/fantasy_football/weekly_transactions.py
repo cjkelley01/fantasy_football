@@ -1022,6 +1022,7 @@ def execute_weekly_essential_transactions(
     experimental_indexed_coverage: bool = False,
     experimental_compact_corrections: bool = False,
     lineup_workspace: LineupOptimizationWorkspace | None = None,
+    _persistent_ir: bool = False,
 ) -> WeeklyTransactionResult:
     """Execute one immutable sequential weekly waiver/free-agent window.
 
@@ -1096,6 +1097,7 @@ def execute_weekly_essential_transactions(
             lineup_workspace,
             experimental_prepared,
             ownership,
+            _persistent=_persistent_ir,
         )
 
     def run_phase(phase: TransactionPhase, order_factory) -> tuple[int, int]:

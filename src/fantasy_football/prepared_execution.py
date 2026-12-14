@@ -8,6 +8,7 @@ equivalent paths replay its native indexed effect, not its validation/search.
 from __future__ import annotations
 
 from collections import OrderedDict
+from contextvars import ContextVar
 from dataclasses import replace
 from typing import NamedTuple
 
@@ -23,6 +24,10 @@ from fantasy_football.evolving_state import (
 from fantasy_football.lineup_optimizer import optimize_starting_lineup
 from fantasy_football.prepared_season import prepare_season
 from fantasy_football.weekly_engine import _regular_matchups, _regular_transition
+
+
+# A private execution selector. It never enters numerical or persisted identity.
+_PERSISTENT_IR = ContextVar("persistent_automatic_ir", default=False)
 
 
 class _TeamTotal(NamedTuple):
@@ -221,7 +226,7 @@ class PreparedExecution:
             before,
         )
 
-    def weekly(self, state, policy, eligible):
+    def weekly(self, state, policy, eligible, *, persistent_ir=False):
         from fantasy_football.weekly_transactions import (
             execute_weekly_essential_transactions,
         )
@@ -247,6 +252,7 @@ class PreparedExecution:
             state.source.assumption_ids,
             policy,
             eligible,
+            persistent_ir,
         )
         cached = self.transitions.get(key)
         if cached is None:
@@ -258,6 +264,7 @@ class PreparedExecution:
                 policy,
                 eligible_team_ids=eligible,
                 lineup_workspace=self.workspace,
+                _persistent_ir=persistent_ir,
             )
             after = self.start(result.state)
             cached = before, result, after

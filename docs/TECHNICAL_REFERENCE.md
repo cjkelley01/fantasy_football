@@ -306,6 +306,22 @@ unproven deltas keep full conversion. The parent index lives only for sibling
 trials of one recovered player. In a synthetic IR-heavy window, 42 incremental
 conversions replaced 42 full conversions with 28 parent index builds.
 Representative end-to-end savings remain unverified.
+
+The private persistent automatic IR prototype is disabled by default. Eligible
+weekly execution imports the post-release state lazily and at most once. It
+retains the verified compact branch across placements, recoveries and teams.
+Reference trial validation, full-horizon valuation and tie ordering still govern
+selection. Each selected branch must match every field of its authoritative
+reference counterpart before it becomes the parent of another trial. IR swaps
+preserve the atomic activation/placement ledger order and reference roster order.
+The window hands a fully validated reference state to the unchanged acquisition
+executor. Unsupported routes retain the existing executor at dispatch. Parity
+failures inside the prototype abort the operation. Worker execution carries the
+private mode and the weekly cache separates modes. Public request, numerical
+and checkpoint identities remain unchanged. The additional validation can
+increase full reference materializations even when compact imports decrease.
+Promotion and performance measurement remain separate WR-008 decisions.
+
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128

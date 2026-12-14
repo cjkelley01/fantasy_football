@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -826,6 +826,215 @@ def test_incremental_ir_trial_refuses_unproven_delta(change):
     assert parent.to_reference() == before
 
 
+def _persistent_ir_fixture():
+    snapshot, policy = _open_ir_trial_fixture()
+    snapshot = replace(
+        snapshot,
+        players=tuple(
+            replace(
+                player,
+                eligible_lineup_slot_ids=tuple(sorted(set(player.eligible_lineup_slot_ids) | {21})),
+                injury_status="OUT" if player.player_id == 12 else player.injury_status,
+            ) if player.player_id in {12, 25, 31} else player
+            for player in snapshot.players
+        ),
+        roster_entries=tuple(
+            replace(entry, lineup_slot_id=21) if entry.player_id in {25, 31} else entry
+            for entry in snapshot.roster_entries
+        ),
+        player_weeks=tuple(
+            replace(
+                row, raw_projection=0.0, effective_projection=0.0,
+                projection_class=ProjectionClass.EXPLICIT_ZERO,
+                effective_source=ProjectionSource.ESPN,
+            ) if row.player_id == 12 and row.scoring_week == 15 else row
+            for row in snapshot.player_weeks
+        ),
+        rules=replace(
+            snapshot.rules,
+            lineup_slots=tuple(
+                replace(slot, capacity=2) if slot.kind is SlotKind.RESERVE else slot
+                for slot in snapshot.rules.lineup_slots
+            ),
+        ),
+    )
+    return snapshot, policy
+
+
+@pytest.mark.parametrize("case", ["persistent", "placement", "swap", "drop"])
+def test_persistent_ir_matches_ordered_attempts_valuation_and_handoff(case, monkeypatch):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, policy = {
+        "persistent": _persistent_ir_fixture,
+        "placement": _multiple_ir_placement_fixture,
+        "swap": lambda: _ir_fixture(injured=True),
+        "drop": lambda: _ir_fixture(injured=False),
+    }[case]()
+    # Keep the source order adversarial. Reference swaps preserve the input
+    # order, while the full compact converter orders normal trial states.
+    snapshot = replace(snapshot, roster_entries=snapshot.roster_entries[::-1])
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED,
+    )
+    prepared = prepare_season(snapshot)
+    ownership = ownership_percentages(snapshot, policy)
+    imports = []
+    materializations = []
+    attempts = []
+    valuations = []
+    original_import = CompactSeasonState.from_reference
+    original_materialize = CompactSeasonState.to_reference
+    original_value = automatic_rosters._projected_value_for_ordering
+
+    def count_import(_cls, source, state):
+        imports.append(state)
+        return original_import(source, state)
+
+    def count_materialization(state):
+        materializations.append(None)
+        return original_materialize(state)
+
+    def trace_attempt(method):
+        def attempt(self, **kwargs):
+            try:
+                result = method(self, **kwargs)
+            except TransactionStateError as error:
+                attempts.append((method.__name__, kwargs, error.code, str(error)))
+                raise
+            attempts.append((method.__name__, kwargs, original_materialize(self)))
+            return result
+        return attempt
+
+    def trace_value(source, state, team, workspace):
+        value = original_value(source, state, team, workspace)
+        valuations.append((state, team, value))
+        return value
+
+    monkeypatch.setattr(CompactSeasonState, "from_reference", classmethod(count_import))
+    monkeypatch.setattr(CompactSeasonState, "to_reference", count_materialization)
+    for method in ("place_on_ir", "activate_from_ir", "drop_player"):
+        monkeypatch.setattr(CompactSeasonState, method, trace_attempt(getattr(CompactSeasonState, method)))
+    monkeypatch.setattr(automatic_rosters, "_projected_value_for_ordering", trace_value)
+
+    def reconcile(enabled):
+        result = automatic_rosters.reconcile_ir(
+            snapshot, initial, {1, 2, 3, 4}, prepare_lineup_optimization(snapshot),
+            prepared, ownership, _persistent=enabled,
+        )
+        return result, tuple(attempts), tuple(valuations), len(imports), len(materializations)
+
+    reference, reference_attempts, reference_values, reference_imports, reference_full = reconcile(False)
+    imports.clear()
+    materializations.clear()
+    attempts.clear()
+    valuations.clear()
+    actual, actual_attempts, actual_values, actual_imports, actual_full = reconcile(True)
+    assert (actual, actual_attempts, actual_values) == (
+        reference, reference_attempts, reference_values
+    )
+    assert actual_full >= reference_full
+    assert actual_imports == 1
+    if case == "persistent":
+        assert reference_imports > actual_imports
+        assert {record.team_id for record in actual.ledger} >= {1, 2, 3}
+    if case == "swap":
+        assert [record.action for record in actual.ledger[-2:]] == [
+            TransactionAction.IR_ACTIVATE, TransactionAction.IR_PLACE
+        ]
+    if case == "drop":
+        assert any(record.action is TransactionAction.DROP for record in actual.ledger)
+
+    policy = WeeklyTransactionPolicy(
+        WaiverBoundaryPolicy.MODELED_WEEKLY_V1, automatic_rosters=policy,
+    )
+    def execute(enabled):
+        return execute_weekly_essential_transactions(
+            snapshot, initial, policy, _persistent_ir=enabled,
+        )
+    assert execute(True) == execute(False)
+
+
+def test_persistent_ir_no_trial_leaves_reference_state_and_uses_no_import(monkeypatch):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, policy = _owned_policy(_overlap_snapshot())
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED,
+    )
+    prepared = prepare_season(snapshot)
+    monkeypatch.setattr(
+        CompactSeasonState, "from_reference",
+        lambda *_: pytest.fail("a no-trial window must not import compact state"),
+    )
+    assert automatic_rosters.reconcile_ir(
+        snapshot, initial, {1, 2}, prepare_lineup_optimization(snapshot),
+        prepared, ownership_percentages(snapshot, policy), _persistent=True,
+    ) is initial
+
+
+@pytest.mark.parametrize("unsupported", ["strict", "foreign_preparation"])
+def test_persistent_ir_keeps_unsupported_reconciliation_on_existing_route(unsupported, monkeypatch):
+    from fantasy_football.evolving_state import IREligibility
+    from fantasy_football.prepared_season import prepare_season
+    from tests.test_weekly_transactions import _strict_ir_state
+
+    if unsupported == "strict":
+        snapshot, initial = _strict_ir_state(IREligibility.INELIGIBLE)
+        snapshot, policy = _owned_policy(snapshot)
+        prepared = prepare_season(snapshot)
+    else:
+        snapshot, policy = _open_ir_trial_fixture()
+        initial = initialize_evolving_state(
+            snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED,
+        )
+        prepared = prepare_season(replace(snapshot))
+    monkeypatch.setattr(
+        automatic_rosters, "_verified_persistent_ir_state",
+        lambda *_: pytest.fail("unadmitted IR prototype attempted to commit"),
+    )
+
+    def reconcile(enabled):
+        return automatic_rosters.reconcile_ir(
+            snapshot, initial, {team.team_id for team in snapshot.teams},
+            prepare_lineup_optimization(snapshot), prepared,
+            ownership_percentages(snapshot, policy), _persistent=enabled,
+        )
+
+    assert reconcile(True) == reconcile(False)
+
+
+def test_persistent_ir_aborts_on_selected_state_mismatch_without_retry(monkeypatch):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, policy = _ir_fixture(injured=True)
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED,
+    )
+    prepared = prepare_season(snapshot)
+    swaps = []
+    fork_swap = CompactSeasonState._fork_ir_swap
+
+    def corrupt_swap(parent, records):
+        branch = fork_swap(parent, records)
+        branch.season_acquisitions[0] = 1
+        swaps.append(parent)
+        return branch
+
+    monkeypatch.setattr(CompactSeasonState, "_fork_ir_swap", corrupt_swap)
+    with pytest.raises(automatic_rosters.AutomaticRosterError, match="season_acquisition_counts"):
+        automatic_rosters.reconcile_ir(
+            snapshot, initial, {2}, prepare_lineup_optimization(snapshot),
+            prepared, ownership_percentages(snapshot, policy), _persistent=True,
+        )
+    assert len(swaps) == 1
+    assert swaps[0].source is initial
+    assert swaps[0].ledger == list(initial.ledger)
+
+
 def test_joint_ir_swap_precedes_claims_and_unavoidable_drop_can_be_recovered_player(
     monkeypatch,
 ):
@@ -1004,6 +1213,64 @@ def test_strict_ir_missing_or_unresolved_evidence_matches_reference(
     assert indexed.value.code is TransactionErrorCode.IR_EVIDENCE_UNRESOLVED
     assert indexed.value.code is reference.value.code
     assert str(indexed.value) == str(reference.value)
+
+
+@dataclass(frozen=True)
+class _WorkerIRModeNormal(ProvisionalNormalModel):
+    def generate_scenario(self, snapshot, *, master_seed, path_index):
+        from fantasy_football.prepared_execution import _PERSISTENT_IR
+
+        assert _PERSISTENT_IR.get(), "spawned worker did not receive prototype mode"
+        return super().generate_scenario(
+            snapshot, master_seed=master_seed, path_index=path_index,
+        )
+
+
+def test_persistent_ir_workers_and_cross_mode_checkpoint_resume(tmp_path):
+    from fantasy_football.monte_carlo_execution import (
+        ExecutionProfileName, SimulationExecutionProfile, execute_monte_carlo_profile,
+    )
+    from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
+    from fantasy_football.monte_carlo_precision import PrecisionConfiguration, StoppingReason
+    from fantasy_football.prepared_execution import _PERSISTENT_IR
+    from tests.test_monte_carlo_execution import _store
+    from tests.test_prepared_execution import _active_fixture
+
+    snapshot, automatic = _active_fixture()
+    config = replace(
+        _config(first=7, count=4),
+        transaction_policy=WeeklyTransactionPolicy(
+            WaiverBoundaryPolicy.MODELED_WEEKLY_V1, automatic_rosters=automatic,
+        ),
+    )
+    profile = SimulationExecutionProfile(
+        ExecutionProfileName.CUSTOM,
+        PrecisionConfiguration(0.95, 0.01, 2, 4, 2),
+        ParallelExecutionConfiguration(2, 1),
+    )
+    model = ProvisionalNormalModel(3.0, 0.35)
+    reference = execute_monte_carlo_profile(snapshot, config, model, profile)
+    store = _store(tmp_path)
+    stopped = execute_monte_carlo_profile(
+        snapshot, config, model, profile,
+        checkpoint_store=store, cancellation_requested=lambda: True,
+    )
+    assert stopped.result.stopping_reason is StoppingReason.CANCELLED
+    assert stopped.result.requested_paths == 2
+
+    token = _PERSISTENT_IR.set(True)
+    try:
+        checked = _WorkerIRModeNormal(3.0, 0.35)
+        assert run_monte_carlo_batch(snapshot, config, checked) == reference.result.batch
+        resumed = execute_monte_carlo_profile(
+            snapshot, config, checked, profile, checkpoint_store=store, resume=True,
+        )
+        full = execute_monte_carlo_profile(snapshot, config, checked, profile)
+        assert resumed.recovered_paths == 2 and resumed.newly_executed_paths == 2
+        assert resumed.result == full.result == reference.result
+    finally:
+        _PERSISTENT_IR.reset(token)
+    assert not _PERSISTENT_IR.get()
 
 
 def test_integrated_batch_workers_checkpoints_and_changed_policy_rejection(tmp_path, monkeypatch):

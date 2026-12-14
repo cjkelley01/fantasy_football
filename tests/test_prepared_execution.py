@@ -550,6 +550,76 @@ def test_native_shared_coordinator_matches_full_reference_and_frozen_scores(
         assert workspace.execution.no_action_weeks > 0
 
 
+def test_persistent_ir_season_and_mode_isolated_weekly_cache(monkeypatch):
+    from fantasy_football import automatic_rosters, season_simulator
+    from fantasy_football.prepared_execution import PreparedExecution, _PERSISTENT_IR
+
+    snapshot, automatic = _active_fixture()
+    policy = WeeklyTransactionPolicy(
+        WaiverBoundaryPolicy.MODELED_WEEKLY_V1, automatic_rosters=automatic,
+    )
+    scenario = ProvisionalNormalModel(3.0, 0.35).generate_scenario(
+        snapshot, master_seed=161, path_index=0,
+    )
+    workspace = prepare_lineup_optimization(snapshot)
+    captures = []
+    used = []
+    freeze = season_simulator._freeze_and_score
+    verify = automatic_rosters._verified_persistent_ir_state
+
+    def capture(*args, **kwargs):
+        result = freeze(*args, **kwargs)
+        captures.append(result)
+        return result
+
+    def verify_and_count(*args):
+        result = verify(*args)
+        used.append(result)
+        return result
+
+    monkeypatch.setattr(season_simulator, "_freeze_and_score", capture)
+    monkeypatch.setattr(automatic_rosters, "_verified_persistent_ir_state", verify_and_count)
+
+    def season(native, **kwargs):
+        result = simulate_deterministic_season(
+            snapshot, scenario, ir_policy=IRPolicy.PROJECTION_BASED,
+            transaction_policy=policy, lineup_workspace=workspace,
+            _native_execution=native, **kwargs,
+        )
+        frozen = tuple(captures)
+        captures.clear()
+        return result, frozen
+
+    reference, reference_frozen = season(False)
+    default_result, default_frozen = season(True)
+    assert not used
+    assert default_result == replace(reference, weeks=())
+    assert default_frozen == reference_frozen
+
+    execution: PreparedExecution = workspace.execution
+    misses = execution.transition_misses
+    token = _PERSISTENT_IR.set(True)
+    try:
+        assert season(True) == (default_result, default_frozen)
+        assert used
+        assert execution.transition_misses > misses
+        keys = tuple(execution.transitions)
+        assert any(key[-1] for key in keys) and any(not key[-1] for key in keys)
+        hits = execution.transition_hits
+        assert season(True) == (default_result, default_frozen)
+        assert execution.transition_hits > hits
+        used.clear()
+
+        # External initial-state input and public detailed traces keep the
+        # existing route even while the internal prototype flag is enabled.
+        hypothetical = execution.initial_references[IRPolicy.PROJECTION_BASED]
+        assert season(True, initial_evolving_state=hypothetical) == (default_result, default_frozen)
+        assert season(True, _retain_native_trace=True) == (reference, reference_frozen)
+        assert not used
+    finally:
+        _PERSISTENT_IR.reset(token)
+
+
 def test_native_incomplete_seeding_retains_reference_state_and_status():
     snapshot = _snapshot()
     snapshot = replace(

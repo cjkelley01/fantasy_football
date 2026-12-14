@@ -311,6 +311,31 @@ class CompactSeasonState:
             entries[:entry_index] + (changed,) + entries[entry_index + 1 :]
         )
 
+    def _fork_ir_swap(self, records: tuple[TransactionRecord, ...]) -> CompactSeasonState:
+        """Apply the two ordered records of an already reference-validated swap."""
+        if (
+            len(records) != 2
+            or records[0].action is not TransactionAction.IR_ACTIVATE
+            or records[1].action is not TransactionAction.IR_PLACE
+            or any(record.assumption_ids != ("joint_ir_swap_v1",) for record in records)
+            or records[0].team_id != records[1].team_id
+            or records[0].player_id == records[1].player_id
+            or records[0].prior_slot_id != records[1].resulting_slot_id
+            or records[1].prior_slot_id != records[0].resulting_slot_id
+        ):
+            raise ValueError("persistent IR swap requires an exact validated two-record delta")
+        branch = self.fork()
+        for record in records:
+            player = self.prepared.player_index(record.player_id)
+            if (
+                self.owner_by_player[player] != self.prepared.team_index(record.team_id)
+                or self.slot_by_player[player] != self.prepared.slot_index(record.prior_slot_id)
+            ):
+                raise ValueError("persistent IR swap delta does not match the compact parent")
+            branch.slot_by_player[player] = self.prepared.slot_index(record.resulting_slot_id)
+        branch.ledger.extend(records)
+        return branch
+
     def drop_player(
         self,
         *,

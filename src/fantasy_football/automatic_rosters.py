@@ -10,9 +10,10 @@ import hashlib
 import json
 import math
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
+from fantasy_football import evolving_state as reference_transactions
 from fantasy_football.compact_season_state import CompactSeasonState
 from fantasy_football.evolving_state import (
     AcquisitionAvailability,
@@ -28,6 +29,7 @@ from fantasy_football.evolving_state import (
     validate_player_drop_permission,
 )
 from fantasy_football.exact_scores import score_units
+from fantasy_football.observed_overflow import has_overflow_permission
 from fantasy_football.lineup_optimizer import (
     LineupOptimizationError,
     LineupOptimizationWorkspace,
@@ -246,7 +248,38 @@ def _compact_ordinary_ids(state, team_id):
     )
 
 
-def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership):
+def _verified_persistent_ir_state(branch, parent, expected, snapshot):
+    if branch.prepared is not parent.prepared or branch.source is not parent.source:
+        raise AutomaticRosterError("persistent IR branch changed its prepared or source binding")
+    actual = branch.to_reference()
+    # A reference swap preserves the incoming roster order. Reorder only
+    # the independently materialized entries, never substitute expected rows.
+    actual_ids = tuple(entry.player_id for entry in actual.roster_entries)
+    expected_ids = tuple(entry.player_id for entry in expected.roster_entries)
+    if actual_ids != expected_ids and set(actual_ids) == set(expected_ids):
+        if len(actual_ids) == len(expected_ids) == len(set(actual_ids)):
+            entries = {entry.player_id: entry for entry in actual.roster_entries}
+            actual = replace(actual, roster_entries=tuple(entries[pid] for pid in expected_ids))
+    changed = [
+        field.name for field in fields(expected)
+        if getattr(actual, field.name) != getattr(expected, field.name)
+    ]
+    if not changed and any(
+        type(left.raw_owner_team_id) is not type(right.raw_owner_team_id)
+        for left, right in zip(actual.roster_entries, expected.roster_entries)
+    ):
+        changed.append("roster_entries.raw_owner_team_id")
+    if changed:
+        raise AutomaticRosterError(
+            "persistent IR branch disagrees with validated reference: " + ", ".join(changed)
+        )
+    validate_evolving_state(actual, snapshot)
+    return actual
+
+
+def reconcile_ir(
+    snapshot, state, eligible_teams, workspace, prepared, ownership, *, _persistent=False,
+):
     """One deterministic joint reconciliation per manager, before claims.
 
     Open IR space is used first. Recovered players then activate, swap with an
@@ -254,8 +287,19 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
     No acquisition permission or strict eligibility evidence is synthesized.
     """
     from fantasy_football.evolving_state import IRPolicy
-    from fantasy_football.weekly_transactions import _required_ir_blockers
+    from fantasy_football.weekly_transactions import _ledger_delta, _required_ir_blockers
 
+    _persistent = (
+        _persistent
+        and state.ir_policy is IRPolicy.PROJECTION_BASED
+        and workspace.snapshot is snapshot
+        and prepared.snapshot is snapshot
+        and not any(
+            has_overflow_permission(state, team) for team in state.current_waiver_priority
+        )
+    )
+    if _persistent:
+        validate_evolving_state(state, snapshot)
     reserve = {
         rule.slot_id
         for rule in snapshot.rules.lineup_slots
@@ -306,11 +350,17 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     )
                 except TransactionStateError:
                     continue
+                if _persistent:
+                    expected = reference_transactions.place_on_ir(
+                        state, snapshot, team_id=team_id,
+                        player_id=entry.player_id, reserve_slot_id=slot,
+                    )
+                    state = _verified_persistent_ir_state(branch, compact, expected, snapshot)
                 compact = placed = branch
                 break
         # Placement attempts consume only the compact state. Materialize the
         # latest accepted branch before any reference-state consumer runs.
-        if placed is not None:
+        if placed is not None and not _persistent:
             state = placed.to_reference()
         for recovered in _required_ir_blockers(
             snapshot, state, team_id, workspace=workspace
@@ -324,6 +374,7 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
             eligible_slots = workspace.players[recovered].eligible_lineup_slot_ids
             activation_slots = tuple(slot for slot in ordinary if slot in eligible_slots)
             choices = []
+            compact_choices = {} if _persistent else None
             indexed_roster = None
             for slot in activation_slots:
                 branch = compact.fork()
@@ -339,9 +390,10 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     )
                     fresh_parent = False
                 incremental = branch._incremental_ir_reference(compact, indexed_roster, slot)
-                choices.append(
-                    incremental if incremental is not None else branch.to_reference()
-                )
+                result = incremental if incremental is not None else branch.to_reference()
+                choices.append(result)
+                if compact_choices is not None:
+                    compact_choices[id(result)] = branch
             # A full IR/ordinary roster may still admit a legal atomic swap.
             for injured in injured_entries(state, team_id):
                 if (
@@ -414,7 +466,10 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                             except TransactionStateError:
                                 pass
                             else:
-                                local.append(branch.to_reference())
+                                result = branch.to_reference()
+                                local.append(result)
+                                if compact_choices is not None:
+                                    compact_choices[id(result)] = branch
                         else:
                             for slot in activation_slots:
                                 branch = compact.fork()
@@ -427,7 +482,10 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                                     )
                                 except TransactionStateError:
                                     continue
-                                local.append(branch.to_reference())
+                                result = branch.to_reference()
+                                local.append(result)
+                                if compact_choices is not None:
+                                    compact_choices[id(result)] = branch
                         if local:
                             choices.extend(local)
                             break
@@ -451,8 +509,42 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
                     ),
                 )
 
-            state = min(choices, key=key)
-            compact = None
+            selected = min(choices, key=key)
+            if compact_choices is None:
+                state = selected
+                compact = None
+                continue
+
+            branch = compact_choices.get(id(selected))
+            compact_choices.clear()
+            records = _ledger_delta(state, selected)
+            if not records:
+                raise AutomaticRosterError("persistent IR winner has no transaction delta")
+            if branch is None:
+                # The existing reference swap already validated both slots
+                # together and wrote the authoritative two-record ledger.
+                branch = compact._fork_ir_swap(records)
+                expected = selected
+            elif records[-1].action is TransactionAction.DROP:
+                expected = reference_transactions.drop_player(
+                    state, snapshot, team_id=team_id, player_id=recovered,
+                    phase=TransactionPhase.ROSTER_CORRECTION,
+                )
+            else:
+                activation = records[-1]
+                expected = reference_transactions.activate_from_ir(
+                    state, snapshot, team_id=team_id, player_id=recovered,
+                    ordinary_slot_id=activation.resulting_slot_id,
+                    drop_player_id=activation.related_player_id,
+                )
+            if selected != expected:
+                raise AutomaticRosterError(
+                    "persistent IR trial selection disagrees with validated reference"
+                )
+            state = _verified_persistent_ir_state(branch, compact, expected, snapshot)
+            compact = branch
+    if _persistent and compact is not None:
+        return _verified_persistent_ir_state(compact, compact, state, snapshot)
     return state
 
 

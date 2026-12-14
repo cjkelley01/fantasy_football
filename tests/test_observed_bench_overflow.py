@@ -78,14 +78,19 @@ def test_ir_trials_for_observed_overflow_keep_the_reference_boundary(observed, m
     parent = CompactSeasonState.from_reference(prepared, initial)
     assert parent._ir_trial_parent_roster(team_id=2, player_id=20) is None
 
-    def reconcile():
+    def reconcile(enabled=False):
         with overflow_scoring_scope(snapshot, (2,)):
             return automatic_rosters.reconcile_ir(
                 snapshot, initial, {2}, prepare_lineup_optimization(snapshot), prepared,
-                ownership,
+                ownership, _persistent=enabled,
             )
 
     actual = reconcile()
+    monkeypatch.setattr(
+        automatic_rosters, "_verified_persistent_ir_state",
+        lambda *_: pytest.fail("overflow must stay on the reference boundary"),
+    )
+    assert reconcile(True) == actual
     monkeypatch.setattr(CompactSeasonState, "_incremental_ir_reference", lambda *_: None)
     assert reconcile() == actual
     validate_evolving_state(actual, snapshot)
