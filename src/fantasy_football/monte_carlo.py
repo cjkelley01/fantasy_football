@@ -715,20 +715,26 @@ def run_monte_carlo_path(
                 raise MonteCarloError(
                     "lineup workspace belongs to a different canonical snapshot object"
                 )
+            normal_outcomes = None
             if (
                 lineup_workspace is not None
                 and not retain_result
                 and PreparedNormalOutcomes.supports(model)
             ):
                 identity = config.master_seed, model.model_id, model.parameters
+                prepare_index = config.partial_week is None
                 if (
                     lineup_workspace.outcomes is None
                     or lineup_workspace.outcomes.identity != identity
+                    or lineup_workspace.outcomes.model is not model
+                    or lineup_workspace.outcomes.prepare_index != prepare_index
                 ):
                     lineup_workspace.outcomes = PreparedNormalOutcomes(
-                        snapshot, model, config.master_seed
+                        snapshot, model, config.master_seed, prepare_index=prepare_index
                     )
                 scenario = lineup_workspace.outcomes.generate_scenario(path_index)
+                if prepare_index:
+                    normal_outcomes = lineup_workspace.outcomes
             else:
                 scenario = model.generate_scenario(
                     snapshot, master_seed=config.master_seed, path_index=path_index
@@ -765,6 +771,7 @@ def run_monte_carlo_path(
                 partial_week=partial,
                 effective_trades=config.effective_trades,
                 _native_execution=not retain_result,
+                _normal_outcomes=normal_outcomes,
             )
     except ValueError as exc:
         raise MonteCarloError(f"invalid path {path_index}: {exc}") from exc

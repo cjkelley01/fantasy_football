@@ -142,7 +142,7 @@ def test_prepared_digest_matches_exact_json_and_rejects_unrelated_scenario_ident
 def test_matched_scenarios_bind_source_model_seed_and_path_and_clear_on_error():
     snapshot = _snapshot()
     model = ProvisionalNormalModel(3.0, 0.35)
-    matched = PreparedNormalOutcomes(snapshot, model, 19)
+    matched = PreparedNormalOutcomes(snapshot, model, 19, prepare_index=True)
     with pytest.raises(RuntimeError, match="end scope"):
         with (
             share_normal_preparation(snapshot, model),
@@ -151,8 +151,10 @@ def test_matched_scenarios_bind_source_model_seed_and_path_and_clear_on_error():
             ),
         ):
             baseline = matched.generate_scenario(7)
-            alternative = PreparedNormalOutcomes(snapshot, model, 19)
+            assert matched._score_index_for(snapshot, baseline) is not None
+            alternative = PreparedNormalOutcomes(snapshot, model, 19, prepare_index=True)
             assert alternative.generate_scenario(7) is baseline
+            assert alternative._score_index_for(snapshot, baseline) is None
             assert _scenario_digest(baseline, alternative) == _scenario_digest(baseline)
             for source, outcome_model, seed, index in (
                 (replace(snapshot), model, 19, 7),
@@ -195,6 +197,113 @@ def test_matched_scenario_reuse_respects_memory_bounds(monkeypatch, limited_by):
         left = PreparedNormalOutcomes(snapshot, model, 19).generate_scenario(7)
         right = PreparedNormalOutcomes(snapshot, model, 19).generate_scenario(7)
         assert left == right and left is not right
+
+
+def test_prepared_score_index_matches_reference_and_binds_the_exact_draw(monkeypatch):
+    from fantasy_football import season_simulator
+
+    snapshot, automatic = _active_fixture()
+    model = ProvisionalNormalModel(3.0, 0.35)
+    config = replace(
+        _config(first=7, count=2, complete=False),
+        transaction_policy=WeeklyTransactionPolicy(
+            WaiverBoundaryPolicy.MODELED_WEEKLY_V1, automatic_rosters=automatic
+        ),
+    )
+    workspace = prepare_lineup_optimization(snapshot)
+    ordinary = season_simulator._validate_scenario
+    validated = []
+
+    def record(source, scenario):
+        validated.append(scenario)
+        return ordinary(source, scenario)
+
+    monkeypatch.setattr(season_simulator, "_validate_scenario", record)
+    optimized = run_monte_carlo_path(snapshot, config, model, 7, lineup_workspace=workspace)
+    outcomes = workspace.outcomes
+    scenario = outcomes.last_scenario
+    index = outcomes._score_index_for(snapshot, scenario)
+    assert validated == []
+    assert index == ordinary(snapshot, scenario)
+    assert tuple(index.values()) == scenario.scores
+    assert _scenario_digest(scenario, outcomes) == _scenario_digest(scenario)
+    assert outcomes._score_index_for(replace(snapshot), scenario) is None
+    assert outcomes._score_index_for(snapshot, replace(scenario)) is None
+    with pytest.raises(TypeError):
+        index[(1, 1)] = scenario.scores[0]
+
+    # Public deterministic execution always validates even if handed the
+    # generator's original scenario and workspace.
+    simulate_deterministic_season(
+        snapshot, scenario, ir_policy=config.ir_policy,
+        transaction_policy=config.transaction_policy, lineup_workspace=workspace,
+    )
+    assert validated == [scenario]
+    with monkeypatch.context() as reference:
+        reference.setattr(PreparedNormalOutcomes, "_score_index_for", lambda *_: None)
+        expected = run_monte_carlo_path(
+            snapshot, config, model, 7, lineup_workspace=prepare_lineup_optimization(snapshot)
+        )
+        assert expected == optimized
+    assert len(validated) == 2
+    run_monte_carlo_path(snapshot, config, replace(model), 8, lineup_workspace=workspace)
+    assert workspace.outcomes is not outcomes
+    assert workspace.outcomes._score_index_for(snapshot, scenario) is None
+
+
+@pytest.mark.parametrize(
+    ("defect", "error"),
+    [("duplicate", "duplicate realized score"), ("nonfinite", "score must be finite"),
+     ("unknown", "references unknown player"), ("type", "invalid realized score record")],
+)
+def test_prepared_score_index_does_not_authorize_modified_scenarios(defect, error):
+    from fantasy_football.season_simulator import SeasonSimulationError
+
+    snapshot = _snapshot()
+    workspace = PreparedNormalOutcomes(
+        snapshot, ProvisionalNormalModel(3.0, 0.35), 19, prepare_index=True
+    )
+    scenario = workspace.generate_scenario(7)
+    assert workspace._score_index_for(snapshot, scenario) is not None
+    first = scenario.scores[0]
+    extra = {
+        "duplicate": first,
+        "nonfinite": replace(first, points=float("nan")),
+        "unknown": replace(first, player_id=-987654321),
+        "type": object(),
+    }[defect]
+    modified = replace(scenario, scores=(extra,) + scenario.scores)
+    with pytest.raises(SeasonSimulationError, match=error):
+        simulate_deterministic_season(
+            snapshot, modified, ir_policy=IRPolicy.PROJECTION_BASED,
+            transaction_policy=WeeklyTransactionPolicy(WaiverBoundaryPolicy.MODELED_WEEKLY_V1),
+            _normal_outcomes=workspace,
+        )
+    with pytest.raises(SeasonSimulationError, match="transaction_policy must be"):
+        simulate_deterministic_season(
+            snapshot, modified, ir_policy=IRPolicy.PROJECTION_BASED,
+            transaction_policy=None, _normal_outcomes=workspace,
+        )
+
+
+def test_duplicate_prepared_coordinates_cannot_supply_a_score_index(monkeypatch):
+    from fantasy_football.season_simulator import SeasonSimulationError, _validate_scenario
+
+    snapshot = _snapshot()
+    original = PreparedNormalOutcomes._prepare_tables
+
+    def duplicate(source, model):
+        records, prefixes = original(source, model)
+        return records + records[:1], prefixes + prefixes[:1]
+
+    monkeypatch.setattr(PreparedNormalOutcomes, "_prepare_tables", staticmethod(duplicate))
+    workspace = PreparedNormalOutcomes(
+        snapshot, ProvisionalNormalModel(3.0, 0.35), 19, prepare_index=True
+    )
+    scenario = workspace.generate_scenario(7)
+    assert workspace._score_index_for(snapshot, scenario) is None
+    with pytest.raises(SeasonSimulationError, match="duplicate realized score"):
+        _validate_scenario(snapshot, scenario)
 
 
 def test_encoded_assignment_matches_reference_order_vacancies_and_decimal_contexts():

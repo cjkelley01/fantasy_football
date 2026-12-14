@@ -7,6 +7,7 @@ import json
 import math
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
+from typing import Mapping
 
 from fantasy_football.observed_overflow import (
     observed_scoring_scope, retains_observed_roster, revoke_overflow_permissions,
@@ -275,7 +276,8 @@ def _preflight(
     postseason_transaction_policy: PostseasonTransactionParticipationPolicy,
     consolation_configuration: ConsolationLadderConfiguration | None,
     partial_week: DeterministicPartialWeekInput | None = None,
-) -> dict[tuple[int, int], RealizedPlayerScore]:
+    normal_outcomes=None,
+) -> Mapping[tuple[int, int], RealizedPlayerScore]:
     validate_snapshot(snapshot)
     if (
         partial_week is None
@@ -389,6 +391,13 @@ def _preflight(
         raise SeasonSimulationError(
             "explicit consolation configuration requires enabled consolation"
         )
+    if normal_outcomes is not None and partial_week is None:
+        from fantasy_football.player_outcomes import PreparedNormalOutcomes
+
+        if type(normal_outcomes) is PreparedNormalOutcomes:
+            indexed = normal_outcomes._score_index_for(snapshot, scenario)
+            if indexed is not None:
+                return indexed
     return _validate_scenario(snapshot, scenario)
 
 
@@ -500,7 +509,7 @@ def _freeze_and_score(
     state: EvolvingLeagueState,
     scoring_week: int,
     team_ids: tuple[int, ...],
-    score_index: dict[tuple[int, int], RealizedPlayerScore],
+    score_index: Mapping[tuple[int, int], RealizedPlayerScore],
     lineup_workspace: LineupOptimizationWorkspace,
     prepared_lineups: tuple[OptimizedLineup, ...] | None = None,
 ) -> tuple[tuple[OptimizedLineup, ...], tuple[FrozenTeamWeek, ...]]:
@@ -543,7 +552,7 @@ def _freeze_and_score(
 
 
 def _scenario_week_scores(
-    score_index: dict[tuple[int, int], RealizedPlayerScore], scoring_week: int
+    score_index: Mapping[tuple[int, int], RealizedPlayerScore], scoring_week: int
 ) -> tuple[RealizedPlayerScore, ...]:
     return tuple(
         sorted(
@@ -949,6 +958,7 @@ def simulate_deterministic_season(
     effective_trades: tuple[EffectiveTrade, ...] = (),
     _native_execution: bool = False,
     _retain_native_trace: bool = False,
+    _normal_outcomes=None,
 ) -> DeterministicSeasonResult:
     """Execute one settings-driven deterministic path without network or randomness."""
 
@@ -959,6 +969,7 @@ def simulate_deterministic_season(
         postseason_transaction_policy,
         consolation_configuration,
         partial_week,
+        _normal_outcomes,
     )
     trade_weeks = tuple(trade.scoring_week for trade in effective_trades)
     if trade_weeks != tuple(sorted(trade_weeks)) or any(

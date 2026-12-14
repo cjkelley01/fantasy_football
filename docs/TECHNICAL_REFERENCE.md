@@ -383,6 +383,17 @@ are unchanged. Prepared integer-coordinate JSON prefixes and finite-float
 tuples. This digest path accepts only the workspace's last immutable generated
 scenario by object identity; other scenarios use the general JSON encoder. Each
 workspace retains at most one such scenario and one prefix per canonical draw.
+
+For untransformed built-in Normal paths, the producing workspace also checks
+the canonical player/week coordinates once and builds a read-only score index
+as it emits the same finite score records. Season preflight resolves the
+private index only after all earlier admission checks and only for the exact
+snapshot and generated scenario objects handed off by the producing workspace.
+A transformed partial-week scenario, a matched-arm cache hit without a local
+index, a custom model or a direct scenario input uses the original full
+scenario validator. The index is worker-local, retains at most one realization
+alongside the precomputed coordinates, and is absent from the public scenario,
+digests, result and checkpoint formats.
 Both lineup kernels compare exact stored binary64 objectives in integer units of
 2^-1074. The unlimited kernel encodes ascending player-ID ranks as fixed-width
 digits with vacancies last, preserving the general solver's lexicographic ties.

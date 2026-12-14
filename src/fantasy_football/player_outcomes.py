@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from enum import Enum
+from types import MappingProxyType
 from typing import Protocol
 
 from fantasy_football.canonical.model import LeagueSnapshot, ProjectionClass
@@ -557,12 +558,14 @@ class PreparedNormalOutcomes:
             and type(model)._standard_normal is _NORMAL_DRAW
         )
 
-    def __init__(self, snapshot, model, master_seed):
+    def __init__(self, snapshot, model, master_seed, *, prepare_index=False):
         self.identity = master_seed, model.model_id, model.parameters
         self.snapshot = snapshot
         self.model = model
         self.model_id = model.model_id
         self.seed = master_seed
+        self.prepare_index = prepare_index
+        self._indexed_scenario = None
         self.prefix = (
             json.dumps(
                 ("fantasy-football-player-week-draw-v1", master_seed),
@@ -581,6 +584,45 @@ class PreparedNormalOutcomes:
         else:
             tables = self._prepare_tables(snapshot, model)
         self.records, self.digest_prefixes = tables
+        self._index_coordinates = (
+            self._prepare_index_coordinates()
+            if prepare_index and self.supports(model)
+            and supports_immutable_snapshot_reuse(snapshot)
+            else None
+        )
+
+    def _prepare_index_coordinates(self):
+        snapshot = self.snapshot
+        players = {player.player_id for player in snapshot.players}
+        keys = []
+        for player, season, week, *_ in self.records:
+            if (
+                type(player) is not int
+                or type(season) is not int
+                or type(week) is not int
+                or player not in players
+                or season != snapshot.season
+                or not snapshot.first_simulation_week <= week <= snapshot.final_simulation_week
+            ):
+                return None
+            keys.append((player, week))
+        if len(set(keys)) != len(keys):
+            return None
+        return self.records, tuple(keys)
+
+    def _score_index_for(self, snapshot, scenario):
+        prepared = self._indexed_scenario
+        if (
+            snapshot is self.snapshot
+            and self._index_coordinates is not None
+            and self._index_coordinates[0] is self.records
+            and scenario is self.last_scenario
+            and prepared is not None
+            and scenario is prepared[0]
+        ):
+            return prepared[1]
+        return None
+
 
     @staticmethod
     def _prepare_tables(snapshot, model):
@@ -630,6 +672,9 @@ class PreparedNormalOutcomes:
             or path_index < 0
         ):
             raise PlayerOutcomeError("path_index must be a nonnegative integer")
+        # Retain one index per workspace. Matched scenario hits retain only
+        # scores and use ordinary validation in the receiving arm.
+        self._indexed_scenario = None
         scope = _MATCHED_NORMAL_DRAWS.get()
         if (
             scope is not None
@@ -660,7 +705,9 @@ class PreparedNormalOutcomes:
         sha256 = hashlib.sha256
         sqrt, log, cos, pi = math.sqrt, math.log, math.cos, math.pi
         denominator = float(1 << 256)
-        for player, season, week, mean, sigma, suffix in self.records:
+        coordinates = self._index_coordinates
+        indexed = {} if coordinates is not None and coordinates[0] is self.records else None
+        for row_index, (player, season, week, mean, sigma, suffix) in enumerate(self.records):
             if suffix is None:
                 points = 0.0
             else:
@@ -679,10 +726,16 @@ class PreparedNormalOutcomes:
                 raise PlayerOutcomeError(
                     f"nonfinite generated score for player-week {(player, season, week)}"
                 )
-            scores.append(RealizedPlayerScore(player, season, week, points))
-        return DeterministicScoreScenario(
+            score = RealizedPlayerScore(player, season, week, points)
+            scores.append(score)
+            if indexed is not None:
+                indexed[coordinates[1][row_index]] = score
+        scenario = DeterministicScoreScenario(
             f"mc:{self.model_id}:seed={self.seed}:path={path_index}", tuple(scores)
         )
+        if indexed is not None:
+            self._indexed_scenario = scenario, MappingProxyType(indexed)
+        return scenario
 
     def scenario_digest(self, scenario):
         """Exact JSON bytes for this workspace's latest immutable generated tuple.
