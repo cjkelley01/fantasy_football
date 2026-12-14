@@ -40,8 +40,11 @@ from fantasy_football.monte_carlo import (
     run_monte_carlo_path,
 )
 from fantasy_football.player_outcomes import (
+    PlayerOutcomeError,
     PreparedNormalOutcomes,
     ProvisionalNormalModel,
+    reuse_matched_normal_scenarios,
+    share_normal_preparation,
 )
 from fantasy_football.season_simulator import (
     DeterministicScoreScenario,
@@ -134,6 +137,64 @@ def test_prepared_digest_matches_exact_json_and_rejects_unrelated_scenario_ident
             assert _scenario_digest(other, prepared) == _scenario_digest(other)
         prepared.generate_scenario(0)
         assert prepared.scenario_digest(scenario) is None
+
+
+def test_matched_scenarios_bind_source_model_seed_and_path_and_clear_on_error():
+    snapshot = _snapshot()
+    model = ProvisionalNormalModel(3.0, 0.35)
+    matched = PreparedNormalOutcomes(snapshot, model, 19)
+    with pytest.raises(RuntimeError, match="end scope"):
+        with (
+            share_normal_preparation(snapshot, model),
+            reuse_matched_normal_scenarios(
+                snapshot, model, seed=19, first_path=7, path_count=2,
+            ),
+        ):
+            baseline = matched.generate_scenario(7)
+            alternative = PreparedNormalOutcomes(snapshot, model, 19)
+            assert alternative.generate_scenario(7) is baseline
+            assert _scenario_digest(baseline, alternative) == _scenario_digest(baseline)
+            for source, outcome_model, seed, index in (
+                (replace(snapshot), model, 19, 7),
+                (snapshot, replace(model), 19, 7),
+                (snapshot, replace(model, base_stddev=5.0), 19, 7),
+                (snapshot, model, 20, 7),
+                (snapshot, model, 19, 9),
+            ):
+                workspace = PreparedNormalOutcomes(source, outcome_model, seed)
+                generated = workspace.generate_scenario(index)
+                assert generated is not baseline
+                assert workspace.generate_scenario(index) is not generated
+                assert generated == outcome_model.generate_scenario(
+                    source, master_seed=seed, path_index=index
+                )
+            second = alternative.generate_scenario(8)
+            assert second.scenario_id != baseline.scenario_id
+            assert _scenario_digest(second) != _scenario_digest(baseline)
+            assert matched.generate_scenario(8) is second
+            with pytest.raises(PlayerOutcomeError, match="nonnegative integer"):
+                matched.generate_scenario(True)
+            raise RuntimeError("end scope")
+    assert matched.generate_scenario(7) is not baseline
+
+
+@pytest.mark.parametrize("limited_by", ["paths", "rows"])
+def test_matched_scenario_reuse_respects_memory_bounds(monkeypatch, limited_by):
+    from fantasy_football import player_outcomes
+
+    snapshot = _snapshot()
+    model = ProvisionalNormalModel(3.0, 0.35)
+    budget = "_MAX_MATCHED_PATHS" if limited_by == "paths" else "_MAX_MATCHED_SCORE_ROWS"
+    monkeypatch.setattr(player_outcomes, budget, 1)
+    with (
+        share_normal_preparation(snapshot, model),
+        reuse_matched_normal_scenarios(
+            snapshot, model, seed=19, first_path=7, path_count=2,
+        ),
+    ):
+        left = PreparedNormalOutcomes(snapshot, model, 19).generate_scenario(7)
+        right = PreparedNormalOutcomes(snapshot, model, 19).generate_scenario(7)
+        assert left == right and left is not right
 
 
 def test_encoded_assignment_matches_reference_order_vacancies_and_decimal_contexts():

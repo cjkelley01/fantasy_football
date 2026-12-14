@@ -7,7 +7,7 @@ import json
 import math
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Protocol
 
@@ -501,6 +501,44 @@ def share_normal_preparation(snapshot, model):
         _NORMAL_TABLE_SCOPE.reset(token)
 
 
+@dataclass(frozen=True, slots=True)
+class _MatchedNormalDraws:
+    snapshot: LeagueSnapshot
+    model: ProvisionalNormalModel
+    seed: int
+    first_path: int
+    draws: tuple[DeterministicScoreScenario | None, ...]
+
+
+_MATCHED_NORMAL_DRAWS: ContextVar[_MatchedNormalDraws | None] = ContextVar(
+    "matched_normal_draws", default=None
+)
+_MAX_MATCHED_PATHS = 32
+_MAX_MATCHED_SCORE_ROWS = 100_000
+
+
+@contextmanager
+def reuse_matched_normal_scenarios(snapshot, model, *, seed, first_path, path_count):
+    """Retain only immutable realized scores in a bounded serial search scope."""
+    scope = None
+    tables = _NORMAL_TABLE_SCOPE.get()
+    if (
+        0 < path_count <= _MAX_MATCHED_PATHS
+        and type(seed) is int
+        and tables is not None
+        and snapshot is tables[0]
+        and model is tables[1]
+    ):
+        scope = _MatchedNormalDraws(
+            snapshot, model, seed, first_path, (None,) * path_count
+        )
+    token = _MATCHED_NORMAL_DRAWS.set(scope)
+    try:
+        yield
+    finally:
+        _MATCHED_NORMAL_DRAWS.reset(token)
+
+
 class PreparedNormalOutcomes:
     """Exact historical keys with immutable JSON fragments prepared once.
 
@@ -521,6 +559,8 @@ class PreparedNormalOutcomes:
 
     def __init__(self, snapshot, model, master_seed):
         self.identity = master_seed, model.model_id, model.parameters
+        self.snapshot = snapshot
+        self.model = model
         self.model_id = model.model_id
         self.seed = master_seed
         self.prefix = (
@@ -590,6 +630,31 @@ class PreparedNormalOutcomes:
             or path_index < 0
         ):
             raise PlayerOutcomeError("path_index must be a nonnegative integer")
+        scope = _MATCHED_NORMAL_DRAWS.get()
+        if (
+            scope is not None
+            and self.snapshot is scope.snapshot
+            and self.model is scope.model
+            and type(self.seed) is int
+            and self.seed == scope.seed
+            and type(path_index) is int
+            and len(self.records) * len(scope.draws) <= _MAX_MATCHED_SCORE_ROWS
+            and 0 <= path_index - scope.first_path < len(scope.draws)
+        ):
+            index = path_index - scope.first_path
+            scenario = scope.draws[index]
+            if scenario is None:
+                scenario = self._draw_scenario(path_index)
+                draws = scope.draws
+                _MATCHED_NORMAL_DRAWS.set(
+                    replace(scope, draws=draws[:index] + (scenario,) + draws[index + 1 :])
+                )
+        else:
+            scenario = self._draw_scenario(path_index)
+        self.last_scenario = scenario
+        return scenario
+
+    def _draw_scenario(self, path_index):
         prefix = self.prefix + str(path_index).encode("ascii") + b","
         scores = []
         sha256 = hashlib.sha256
@@ -615,11 +680,9 @@ class PreparedNormalOutcomes:
                     f"nonfinite generated score for player-week {(player, season, week)}"
                 )
             scores.append(RealizedPlayerScore(player, season, week, points))
-        scenario = DeterministicScoreScenario(
+        return DeterministicScoreScenario(
             f"mc:{self.model_id}:seed={self.seed}:path={path_index}", tuple(scores)
         )
-        self.last_scenario = scenario
-        return scenario
 
     def scenario_digest(self, scenario):
         """Exact JSON bytes for this workspace's latest immutable generated tuple.

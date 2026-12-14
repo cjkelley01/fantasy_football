@@ -34,7 +34,11 @@ from fantasy_football.monte_carlo_parallel import (
     run_monte_carlo_batch_parallel,
 )
 from fantasy_football.monte_carlo_precision import PrecisionConfiguration
-from fantasy_football.player_outcomes import PlayerOutcomeModel, share_normal_preparation
+from fantasy_football.player_outcomes import (
+    PlayerOutcomeModel,
+    reuse_matched_normal_scenarios,
+    share_normal_preparation,
+)
 from fantasy_football.scenario_evaluator import (
     compare_completed_scenario_batches,
     prepare_search_lineup_explainer,
@@ -856,6 +860,11 @@ def execute_search_orchestration(
                 configuration.resources.paths_per_worker_task,
                 max_in_flight_tasks=configuration.resources.maximum_in_flight_states,
             )
+        matching_draws = reuse_matched_normal_scenarios(
+            snapshot, model, seed=simulation.master_seed,
+            first_path=simulation.first_path_index,
+            path_count=simulation.path_count if parallel is None else 0,
+        )
         fixed = None
         progressive = None
         if configuration.evaluation_mode is SearchEvaluationMode.FIXED:
@@ -868,7 +877,7 @@ def execute_search_orchestration(
                 state_ids = result_index.state_ids()
                 if state_limit is not None:
                     state_ids = state_ids[:state_limit]
-                with share_normal_preparation(snapshot, model):
+                with share_normal_preparation(snapshot, model), matching_draws:
                     fixed = _evaluate_indexed_fixed(
                         snapshot, baseline_state, result_index, state_ids,
                         simulation, model, precision, parallel, should_stop,
@@ -888,7 +897,7 @@ def execute_search_orchestration(
                     completed_states=groups,
                 )
                 if groups and not should_stop():
-                    with share_normal_preparation(snapshot, model):
+                    with share_normal_preparation(snapshot, model), matching_draws:
                         fixed = evaluate_unified_action_states(
                             snapshot, baseline_state, subset, simulation, model, precision,
                             parallel_execution=parallel,
@@ -946,7 +955,11 @@ def execute_search_orchestration(
                 ProgressiveStateGroupInput(item.completed_state_sha256, item.state, item.candidate_ids)
                 for item in enumeration.completed_states
             )
-            with prepared_search_snapshot(snapshot), share_normal_preparation(snapshot, model):
+            with (
+                prepared_search_snapshot(snapshot),
+                share_normal_preparation(snapshot, model),
+                matching_draws,
+            ):
                 progressive = evaluate_progressive_state_groups(
                     snapshot, baseline_state,
                     state_source,

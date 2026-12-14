@@ -930,10 +930,17 @@ Fixed and progressive evaluations can reuse one immutable Normal preparation
 for the exact canonical snapshot and exact built-in model instance within a
 search. It contains the ordered player-week projection and dispersion inputs
 and canonical key fragments. Each batch retains its own seed prefix and
-latest scenario for digesting; the shared preparation holds no generated
-scores or scenario digests. Standalone calls and separately spawned workers
-own their preparation, and mutable snapshot representations do not enter the
-shared scope.
+latest scenario for digesting. Production fixed and progressive searches
+running serial numerical batches can also reuse complete immutable Normal
+scenarios for the exact snapshot and model objects, seed and path index. The
+scope admits at most 32 configured paths and 100,000 total player-week rows.
+Draws are generated lazily in the existing dispatch order. The scope stores
+only immutable values and expires on completion or error. Each arm still
+independently validates its inputs, computes its scenario digest, executes
+its own season and contributes its own path evidence to the existing
+estimator. Requests outside the reuse bounds, standalone calls, custom
+models and process-worker execution follow the existing generation path.
+Reuse adds no checkpoint or persisted scenario data.
 
 Progressive evaluation extends each reconciled state prefix with its next
 contiguous batch after checking numerical configuration, model, seed and path
