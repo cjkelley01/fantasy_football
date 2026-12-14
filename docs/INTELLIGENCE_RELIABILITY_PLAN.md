@@ -81,7 +81,24 @@ This closes the approved saved-evidence increment. Live weekly refresh and repea
 
 <a id="package-2-proposed-diagnostic-scope"></a>
 
-### Proposed first performance increment
+### Accepted frozen-workload increment
+
+Product acceptance covers the measured engineering work on the frozen Week 13
+CGL workloads. The [consolidated checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
+compared `402aca0` with `481be0c` using two crossover pairs each for a two-worker
+1,000-path forecast and a serial 25-matched-path add/drop. Ordered path and
+retained analytical results agreed exactly. Forecast engine time improved
+3.6?11.9% across the two pairs. The add/drop showed no demonstrated latency gain.
+
+The 10,000-path/120-second first milestone, the Master Plan's 60-second objective,
+representative latency and resource acceptance, and formal statistical precision
+remain open, including WR-008 and WR-025. The completed checkpoint used bounded
+saved evidence and did not establish operational or release readiness. Review the
+[exact season-kernel proposal](EXACT_SEASON_KERNEL_PROPOSAL.md) as a separate
+engineering decision alongside whether to start Package 3. The proposal grants
+no implementation or benchmark authority.
+
+### Initial diagnostic scope and decision rules
 
 **Start from WR-008.** The saved CGL two-child 10,000-path case spent 297.90 of 301.23 seconds in the engine. The 12-path serial profile attributed 1.61 of 2.68 profiled season seconds to weekly transactions, of which 0.76 seconds was one-time ownership preparation. These numbers support testing recurring roster and lineup costs, with separate cold measurements. The older Week 14 acquisition took 11.49 seconds in engine and 15.64 seconds submit-to-retained for 64 matched paths per arm. Package 1's Week 13 eight-path retention runs are functional evidence. Differences in revision, snapshot and roster scope, budgets, worker mode and telemetry prevent treating these durations as a before/after speedup.
 
@@ -99,7 +116,7 @@ This closes the approved saved-evidence increment. Live weekly refresh and repea
 
 **Hard policy boundary.** Package 2 is profiling and exact behavior-preserving engineering. Any change to acquisition or lineup decisions, modeled manager behavior, valuation, player distributions, path semantics, sampling methodology or other analytical policy needs explicit product-owner approval before implementation and the applicable independent technical review. Take proposed methodology changes to the owner for discussion with Timmy. Statistical diagnostics can identify a limitation under WR-025 and cannot authorize a new estimator or sampling policy. Preserve existing formal precision and service targets.
 
-Authorization requested for the bounded diagnostic jobs above. Diagnostic preparation and verified production corrections may proceed under their approved scope. A comparison that needs further authentic runs requires a stated budget and approval. The proposed increment ends at a reproducible bottleneck and a targeted exact improvement or a concrete reason to retain the incumbent.
+The initial diagnostic budget above was executed under its separate authorization. Its findings informed the accepted frozen-workload increment. Any future authentic comparison requires a named workload, budget and separate approval.
 
 ## 3. Projection Engine
 
