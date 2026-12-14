@@ -46,6 +46,52 @@ def observed():
     return snapshot, state
 
 
+def test_ir_trials_for_observed_overflow_keep_the_reference_boundary(observed, monkeypatch):
+    from fantasy_football import automatic_rosters
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.lineup_optimizer import prepare_lineup_optimization
+    from fantasy_football.observed_overflow import overflow_scoring_scope
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, _ = observed
+    snapshot = replace(
+        snapshot,
+        players=tuple(
+            replace(player, eligible_lineup_slot_ids=tuple(sorted(
+                set(player.eligible_lineup_slot_ids) | {21}
+            ))) if player.player_id == 20 else player
+            for player in snapshot.players
+        ),
+        roster_entries=tuple(
+            replace(entry, lineup_slot_id=21) if entry.player_id == 20 else entry
+            for entry in snapshot.roster_entries
+        ),
+    )
+    snapshot, policy = _owned_policy(snapshot)
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED,
+        _allow_observed_bench_overflow=True,
+    )
+    assert has_overflow_permission(initial, 2)
+    ownership = automatic_rosters.ownership_percentages(snapshot, policy)
+    prepared = prepare_season(snapshot)
+    parent = CompactSeasonState.from_reference(prepared, initial)
+    assert parent._ir_trial_parent_roster(team_id=2, player_id=20) is None
+
+    def reconcile():
+        with overflow_scoring_scope(snapshot, (2,)):
+            return automatic_rosters.reconcile_ir(
+                snapshot, initial, {2}, prepare_lineup_optimization(snapshot), prepared,
+                ownership,
+            )
+
+    actual = reconcile()
+    monkeypatch.setattr(CompactSeasonState, "_incremental_ir_reference", lambda *_: None)
+    assert reconcile() == actual
+    validate_evolving_state(actual, snapshot)
+    assert not has_overflow_permission(actual, 2)
+
+
 def _team_entries(state, team_id):
     return frozenset(entry for entry in state.roster_entries if entry.team_id == team_id)
 

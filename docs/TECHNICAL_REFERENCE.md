@@ -290,6 +290,16 @@ legality checks in the same order and writes its own ledger entry on success.
 A synthetic reference fixture with two accepted placements and a capacity
 rejection reduced placement materializations from two to one, with exact
 reference-state and rejection parity.
+No-drop IR activation trials can reuse the canonically sorted immutable roster
+of a freshly reconstructed compact parent. The converter checks the exact
+prepared/source binding, all compact state fields, the single changed slot and
+the appended activation record before replacing only that roster entry. It still
+materializes the other reference fields and runs the existing candidate
+validation and valuation. Drop branches, overflow-authorized actors and
+unproven deltas keep full conversion. The parent index lives only for sibling
+trials of one recovered player. In a synthetic IR-heavy window, 42 incremental
+conversions replaced 42 full conversions with 28 parent index builds.
+Representative end-to-end savings remain unverified.
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128

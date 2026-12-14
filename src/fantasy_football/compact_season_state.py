@@ -7,7 +7,8 @@ The consolidated manager policy uses native transitions with reference parity.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from operator import is_
 
 from fantasy_football.canonical.model import RosterEntry, SlotKind
 from fantasy_football.evolving_state import (
@@ -27,6 +28,18 @@ from fantasy_football.evolving_state import (
 from fantasy_football.prepared_season import PreparedSeason
 from fantasy_football.observed_overflow import has_overflow_permission
 from fantasy_football import evolving_state as reference_transactions
+
+
+def _same_fork_items(left: list, right: list) -> bool:
+    """Prove shallow-fork contents, including values that compare equal across types."""
+    return len(left) == len(right) and all(map(is_, left, right))
+
+
+@dataclass(frozen=True, slots=True)
+class _IRTrialRoster:
+    source: EvolvingLeagueState
+    entries: tuple[RosterEntry, ...]
+    entry_index: int
 
 
 @dataclass(slots=True)
@@ -124,8 +137,6 @@ class CompactSeasonState:
 
     def to_reference(self) -> EvolvingLeagueState:
         """Reconstruct every reference field, preserving provenance and ledger."""
-        from dataclasses import replace
-
         prepared = self.prepared
         entries = []
         for player, owner in enumerate(self.owner_by_player):
@@ -149,6 +160,12 @@ class CompactSeasonState:
                     self.raw_owner_by_player[player],
                 )
             )
+        return self._reference_with_roster(
+            tuple(sorted(entries, key=lambda entry: (entry.team_id, entry.player_id)))
+        )
+
+    def _reference_with_roster(self, entries: tuple[RosterEntry, ...]) -> EvolvingLeagueState:
+        prepared = self.prepared
         if len(self.availability_by_player) != len(prepared.player_ids):
             raise ValueError("compact availability size mismatch")
         if any(
@@ -165,9 +182,7 @@ class CompactSeasonState:
             scoring_week=self.scoring_week,
             cycle_id=self.cycle_id,
             current_matchup_period_id=self.matchup_period_id,
-            roster_entries=tuple(
-                sorted(entries, key=lambda entry: (entry.team_id, entry.player_id))
-            ),
+            roster_entries=entries,
             availability=tuple(self.availability_by_player),
             current_waiver_priority=tuple(
                 prepared.team_ids[i] for i in self.waiver_priority
@@ -184,6 +199,116 @@ class CompactSeasonState:
                 for i, team_id in enumerate(prepared.team_ids)
             ),
             ledger=tuple(self.ledger),
+        )
+
+    def _ir_trial_parent_roster(
+        self, *, team_id: int, player_id: int
+    ) -> _IRTrialRoster | None:
+        """Index the immutable roster of a parent freshly built by from_reference."""
+        entries = self.source.roster_entries
+        if (
+            type(self.source) is not EvolvingLeagueState
+            or has_overflow_permission(self.source, team_id)
+            or type(entries) is not tuple
+            or any(
+                type(entry) is not RosterEntry
+                or type(entry.player_id) is not int
+                or type(entry.team_id) is not int
+                or type(entry.lineup_slot_id) is not int
+                or (
+                    entry.raw_owner_team_id is not None
+                    and type(entry.raw_owner_team_id) is not int
+                )
+                for entry in entries
+            )
+        ):
+            return None
+        ordered = tuple(sorted(entries, key=lambda entry: (entry.team_id, entry.player_id)))
+        position = next(
+            (index for index, entry in enumerate(ordered)
+             if entry.team_id == team_id and entry.player_id == player_id),
+            None,
+        )
+        return None if position is None else _IRTrialRoster(self.source, ordered, position)
+
+    def _incremental_ir_reference(
+        self,
+        parent: CompactSeasonState,
+        indexed_roster: _IRTrialRoster | None,
+        ordinary_slot_id: int,
+    ) -> EvolvingLeagueState | None:
+        """Prove a no-drop activation delta before reusing the parent's roster."""
+        if (
+            indexed_roster is None
+            or self.prepared is not parent.prepared
+            or self.source is not parent.source
+            or self.source is not indexed_roster.source
+            or self.scoring_week is not parent.scoring_week
+            or self.cycle_id is not parent.cycle_id
+            or self.matchup_period_id is not parent.matchup_period_id
+            or len(self.ledger) != len(parent.ledger) + 1
+            or not _same_fork_items(self.ledger[:-1], parent.ledger)
+            or any(
+                not _same_fork_items(getattr(self, field), getattr(parent, field))
+                for field in (
+                    "owner_by_player",
+                    "raw_owner_by_player",
+                    "availability_by_player",
+                    "waiver_priority",
+                    "initial_waiver_priority",
+                    "season_acquisitions",
+                    "matchup_acquisitions",
+                )
+            )
+        ):
+            return None
+
+        entries, entry_index = indexed_roster.entries, indexed_roster.entry_index
+        entry = entries[entry_index]
+        record = self.ledger[-1]
+        if (
+            type(record) is not TransactionRecord
+            or record.action is not TransactionAction.IR_ACTIVATE
+            or record.phase is not TransactionPhase.IR
+            or record.sequence != len(self.ledger)
+            or record.scoring_week != self.scoring_week
+            or record.cycle_id != self.cycle_id
+            or record.related_player_id is not None
+            or record.prior_availability is not None
+            or record.resulting_availability is not None
+            or record.priority_before != record.priority_after
+            or record.player_id != entry.player_id
+            or record.team_id != entry.team_id
+            or record.prior_team_id != entry.team_id
+            or record.resulting_team_id != entry.team_id
+            or record.prior_slot_id != entry.lineup_slot_id
+            or record.resulting_slot_id != ordinary_slot_id
+        ):
+            return None
+
+        try:
+            player_index = self.prepared.player_index(entry.player_id)
+            previous_slot_index = self.prepared.slot_index(entry.lineup_slot_id)
+            slot_index = self.prepared.slot_index(ordinary_slot_id)
+        except ValueError:
+            return None
+        branch_slots = self.slot_by_player
+        parent_slots = parent.slot_by_player
+        if (
+            len(branch_slots) != len(parent_slots)
+            or player_index >= len(parent_slots)
+            or parent_slots[player_index] != previous_slot_index
+            or type(branch_slots[player_index]) is not int
+            or branch_slots[player_index] != slot_index
+            or not _same_fork_items(branch_slots[:player_index], parent_slots[:player_index])
+            or not _same_fork_items(
+                branch_slots[player_index + 1 :], parent_slots[player_index + 1 :]
+            )
+        ):
+            return None
+        changed = replace(entry, lineup_slot_id=ordinary_slot_id)
+        return self._reference_with_roster(
+            entries[:entry_index] + (changed,) + entries[entry_index + 1 :]
         )
 
     def drop_player(

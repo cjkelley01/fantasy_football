@@ -674,6 +674,158 @@ def test_joint_ir_placement_materializes_once_and_matches_reference(
     assert len(materializations) == expected_materializations
 
 
+def _open_ir_trial_fixture():
+    snapshot, policy = _ir_fixture(injured=False)
+    snapshot = replace(
+        snapshot,
+        rules=replace(
+            snapshot.rules,
+            lineup_slots=tuple(
+                replace(slot, capacity=2) if slot.kind is SlotKind.BENCH else slot
+                for slot in snapshot.rules.lineup_slots
+            ),
+        ),
+    )
+    return snapshot, policy
+
+
+def test_incremental_ir_trial_matches_reference_attempts_and_result(monkeypatch):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.evolving_state import activate_from_ir
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, _ = _open_ir_trial_fixture()
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+    )
+
+    def reconcile():
+        return automatic_rosters.reconcile_ir(
+            snapshot, initial, {2}, prepare_lineup_optimization(snapshot),
+            prepare_season(snapshot), {},
+        )
+
+    def trace_activate(self, **kwargs):
+        try:
+            outcome = activate(self, **kwargs)
+        except TransactionStateError as error:
+            attempts.append((kwargs, error.code, str(error)))
+            raise
+        else:
+            attempts.append((kwargs, None, full(self)))
+            return outcome
+
+    def assert_materialization(self, *args):
+        result = incremental(self, *args)
+        assert result == full(self)
+        return result
+
+    attempts = []
+    activate = CompactSeasonState.activate_from_ir
+    full = CompactSeasonState.to_reference
+    incremental = CompactSeasonState._incremental_ir_reference
+    monkeypatch.setattr(CompactSeasonState, "activate_from_ir", trace_activate)
+    monkeypatch.setattr(CompactSeasonState, "_incremental_ir_reference", assert_materialization)
+    actual = reconcile()
+    optimized_attempts = tuple(attempts)
+    attempts.clear()
+    with monkeypatch.context() as reference:
+        reference.setattr(CompactSeasonState, "_incremental_ir_reference", lambda *_: None)
+        assert reconcile() == actual
+    assert tuple(attempts) == optimized_attempts
+    assert len(attempts) == 2
+
+    for kwargs, code, evidence in attempts:
+        if code is None:
+            assert activate_from_ir(initial, snapshot, **kwargs) == evidence == actual
+        else:
+            with pytest.raises(TransactionStateError) as error:
+                activate_from_ir(initial, snapshot, **kwargs)
+            assert str(error.value) == evidence
+            # Preserve the existing compact/authoritative reporting distinction.
+            assert code is TransactionErrorCode.OTHER
+            assert error.value.code is TransactionErrorCode.SLOT_CAPACITY
+
+
+def test_ir_trial_after_placement_uses_full_conversion(monkeypatch):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.evolving_state import activate_from_ir, place_on_ir
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, _ = _open_ir_trial_fixture()
+    snapshot = replace(
+        snapshot,
+        rules=replace(
+            snapshot.rules,
+            lineup_slots=tuple(
+                replace(slot, capacity=2) if slot.kind is SlotKind.RESERVE else slot
+                for slot in snapshot.rules.lineup_slots
+            ),
+        ),
+        players=tuple(
+            replace(p, injury_status="OUT") if p.player_id == 22 else p
+            for p in snapshot.players
+        ),
+    )
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+    )
+    placed = place_on_ir(initial, snapshot, team_id=2, player_id=22, reserve_slot_id=21)
+    expected = activate_from_ir(placed, snapshot, team_id=2, player_id=21, ordinary_slot_id=20)
+    full = CompactSeasonState.to_reference
+    conversions = []
+
+    def count_full(self):
+        conversions.append(1)
+        return full(self)
+
+    monkeypatch.setattr(CompactSeasonState, "to_reference", count_full)
+    result = automatic_rosters.reconcile_ir(
+        snapshot, initial, {2}, prepare_lineup_optimization(snapshot),
+        prepare_season(snapshot), {},
+    )
+    assert result == expected
+    assert len(conversions) == 2  # placements materialize once, then the IR trial falls back
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["source", "prepared", "extra_slot", "owner_by_player", "raw_owner_by_player", "equal_raw_owner",
+     "availability_by_player", "waiver_priority", "initial_waiver_priority",
+     "season_acquisitions", "matchup_acquisitions", "ledger", "scoring_week",
+     "cycle_id", "matchup_period_id"],
+)
+def test_incremental_ir_trial_refuses_unproven_delta(change):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, _ = _open_ir_trial_fixture()
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+    )
+    parent = CompactSeasonState.from_reference(prepare_season(snapshot), initial)
+    before = parent.to_reference()
+    indexed_roster = parent._ir_trial_parent_roster(team_id=2, player_id=21)
+    branch = parent.fork()
+    branch.activate_from_ir(team_id=2, player_id=21, ordinary_slot_id=20)
+
+    if change in {"source", "prepared"}:
+        setattr(branch, change, replace(getattr(branch, change)))
+    elif change == "extra_slot":
+        branch.slot_by_player[parent.prepared.player_index(22)] = parent.prepared.slot_index(0)
+    elif change == "equal_raw_owner":
+        index = parent.prepared.player_index(11)
+        assert branch.raw_owner_by_player[index] == 1
+        branch.raw_owner_by_player[index] = True
+    elif change in {"scoring_week", "cycle_id", "matchup_period_id"}:
+        setattr(branch, change, getattr(branch, change) + 1)
+    else:
+        getattr(branch, change).pop()
+
+    assert branch._incremental_ir_reference(parent, indexed_roster, 20) is None
+    assert parent.to_reference() == before
+
+
 def test_joint_ir_swap_precedes_claims_and_unavoidable_drop_can_be_recovered_player(
     monkeypatch,
 ):
