@@ -213,6 +213,109 @@ def test_normal_table_reuse_preserves_production_search_results(mode, evaluation
     assert len(calls) > 2
 
 
+@pytest.mark.parametrize("execution", list(SearchExecutionMode))
+@pytest.mark.parametrize("evaluation", list(SearchEvaluationMode))
+def test_matched_normal_draws_preserve_complete_arm_results(execution, evaluation, monkeypatch):
+    snapshot = _scenario_snapshot_with_bench()
+    snapshot = replace(
+        snapshot,
+        fantasy_matchups=tuple(m for m in snapshot.fantasy_matchups if m.bracket_type is None),
+    )
+    baseline = _state(snapshot)
+    model = ProvisionalNormalModel(3.0, 0.35)
+    configuration = _configuration(execution, evaluation_state_limit=1)
+    configuration = replace(
+        configuration,
+        candidate_search=replace(
+            configuration.candidate_search,
+            action_families=(ActionFamily.ACQUISITION,),
+            action_orderings=(ActionOrdering.STANDALONE_ACQUISITION,),
+        ),
+        evaluation_mode=evaluation,
+        sampling=replace(
+            configuration.sampling, target_paired_half_width=0.01,
+            initial_paths=2, refinement_batch_paths=2, maximum_paths_per_state=4,
+        ),
+    )
+    simulation = replace(simulation_config(4), first_path_index=7)
+    draws = []
+    seasons = []
+    draw = PreparedNormalOutcomes._draw_scenario
+    simulate = monte_carlo.simulate_deterministic_season
+
+    def record_draw(self, path_index):
+        draws.append(path_index)
+        return draw(self, path_index)
+
+    def record_season(snapshot_arg, scenario, **kwargs):
+        result = simulate(snapshot_arg, scenario, **kwargs)
+        seasons.append((scenario, kwargs["initial_evolving_state"], result))
+        return result
+
+    monkeypatch.setattr(PreparedNormalOutcomes, "_draw_scenario", record_draw)
+    monkeypatch.setattr(monte_carlo, "simulate_deterministic_season", record_season)
+
+    def run(config=configuration, **kwargs):
+        result = execute_search_orchestration(
+            snapshot, baseline, config, simulation, model, **kwargs
+        )
+        try:
+            return (
+                result.run_sha256, result.enumeration, _candidates(result),
+                result.fixed_evaluation, result.progressive_evaluation, result.stop_reason,
+            )
+        finally:
+            result.close()
+
+    optimized = run()
+    assert draws == [7, 8, 9, 10]
+    assert len(seasons) == 8
+    assert any(initial != baseline for _, initial, _ in seasons)
+    assert len({id(scenario) for scenario, _, _ in seasons}) == 4
+    optimized_seasons = tuple(seasons)
+    draws.clear()
+    seasons.clear()
+
+    with monkeypatch.context() as reference:
+        reference.setattr(
+            search_orchestration, "reuse_matched_normal_scenarios",
+            lambda *args, **kwargs: nullcontext(),
+        )
+        assert run() == optimized
+    assert sorted(draws) == [7, 7, 8, 8, 9, 9, 10, 10]
+    assert tuple(seasons) == optimized_seasons
+    assert len({id(scenario) for scenario, _, _ in seasons}) == 8
+
+    if execution is SearchExecutionMode.BOUNDED_OVERLAP:
+        worker_configuration = replace(
+            configuration, resources=replace(configuration.resources, worker_count=2)
+        )
+        worker = run(worker_configuration)
+        # Execution resources are part of the orchestration identity.
+        assert worker[1:] == optimized[1:]
+
+    if (
+        evaluation is SearchEvaluationMode.PROGRESSIVE
+        and execution is SearchExecutionMode.SEQUENTIAL_REFERENCE
+    ):
+        def stop_after_baseline():
+            return len(seasons) >= 2
+
+        seasons.clear()
+        stopped = run(stop_requested=stop_after_baseline)
+        assert len(seasons) == 2
+        assert stopped[-1] is OrchestrationStopReason.WALL_CLOCK_LIMIT
+        assert stopped[4].initially_evaluated_states == 0
+        seasons.clear()
+        with monkeypatch.context() as reference:
+            reference.setattr(
+                search_orchestration, "reuse_matched_normal_scenarios",
+                lambda *args, **kwargs: nullcontext(),
+            )
+            assert run(stop_requested=stop_after_baseline) == stopped
+        assert len(seasons) == 2
+
+
 @pytest.mark.parametrize("mode", list(SearchExecutionMode))
 def test_progressive_rounds_reuse_only_the_validated_snapshot(mode, monkeypatch):
     original_evaluate = search_orchestration.evaluate_progressive_state_groups
