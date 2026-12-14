@@ -206,7 +206,7 @@ on 238 IR reference conversions and 0.019 seconds rebuilding 56 compact
 parents out of 2.542 profiled path seconds. Removing all of that work
 would cap the direct opportunity at about **12%** on that profile before
 parent/view setup and fallback. It is not a speedup estimate. Removing
-roughly half would imply about **5â€“6%** of steady path cost or around
+roughly half would imply about **5-6%** of steady path cost or around
 **two seconds** at the measured 1,000-path engine scale on this host.
 The whole IR reconciliation timing of 0.854 seconds includes genuine
 legality, trial, ranking and valuation work that must remain. #279's
