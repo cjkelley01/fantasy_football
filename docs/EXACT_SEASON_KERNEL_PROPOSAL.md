@@ -241,6 +241,91 @@ or require weakened validation, retain the current execution and stop.
 No authentic or 10,000-path follow-up is included. WR-008, WR-025 and
 operational/release acceptance remain separate.
 
+### Implementation scope for review
+
+**Admitted route.** The prototype is default-off and available only through
+a private execution selector on the existing native season coordinator.
+Start with the default initial state of a supported full-week,
+projection-aligned baseline using the existing automatic-roster policy,
+projection-based IR, modeled traditional waivers and the approved
+all-team postseason policy. Verify the exact `PreparedSeason`, snapshot,
+lineup workspace, ownership source and evolving state before the first
+prototype IR mutation. Strict IR, overflow permissions, partial-week or
+observed scoring, effective trades, hypothetical initial states, unsupported
+rules and explicit reference tracing use the current executor. Unsupported
+capability dispatch occurs before the IR window starts. A violated
+invariant after entry fails the run through the existing error surface,
+with no replay or substitution. Keep the flag out of public request and
+checkpoint identity. Bind it for the execution and isolate the exact
+weekly transition cache by mode so a parity test cannot reuse an incumbent
+transition. Do not add a deployment setting or enable it by default.
+
+| Proposed touchpoint | Change in this slice |
+|---|---|
+| [`simulate_deterministic_season()`](../src/fantasy_football/season_simulator.py) and [`PreparedExecution.weekly()`](../src/fantasy_football/prepared_execution.py) | Carry the private prototype selection into the existing weekly coordinator. Preserve cycle advance, waiver resets, the no-action shortcut, participant selection, trade dispatch, scoring and final-state reconstruction. `weekly()` still returns the same before-state, `WeeklyTransactionResult` and committed indexed state. Keep the current whole-week reference entry/exit and cache bounds. |
+| [`execute_weekly_essential_transactions()`](../src/fantasy_football/weekly_transactions.py) | Keep `prepared_ownership()` and `release_modeled_drops()` in their current order. Dispatch exactly one IR reconciliation on the resulting reference state. Fully materialize and validate the IR result before the existing waiver and free-agent loops. Keep `acquisition_plans()`, attempt counts, pass order, waiver resets and priority movement, unresolved handling and the final result builder unchanged. |
+| [`reconcile_ir()`](../src/fantasy_football/automatic_rosters.py) | Preserve the current function as the reference entry point. The opt-in driver must use the same candidate discovery, ordered attempts and selection rules. Lazily import the post-release reference parent at the first real IR trial. Keep the chosen compact branch across recoveries and teams instead of clearing it after `min(choices, key=key)`. Keep `_required_ir_blockers()`, `drop_candidates()` and `_projected_value_for_ordering()` on validated reference views in this slice. |
+| [`CompactSeasonState`](../src/fantasy_football/compact_season_state.py) | Reuse `fork()`, `place_on_ir()`, `activate_from_ir()` and `drop_player()`. Retain each successful branch with the exact reference view used to check or rank it. For a swap, the two slot assignments form one isolated change. Check the whole swapped roster using the same reference validator at the same point and append the same ordered, provenance-bearing records through the existing reference ledger logic. Carry that validated delta into the winning compact branch. Keep `to_reference()` and the current reference swap route available as oracles. No second trial legality or valuation implementation. |
+
+**Conversion boundary.** Today `reconcile_ir()` materializes accepted
+placements before blocker detection. Successful direct, self-drop and
+drop/activation trials materialize separately for valuation, with #279
+covering only the supported direct case. Swaps are constructed as reference
+states. After choosing a winner, the driver discards the compact branch.
+The next relevant blocker or placement rebuilds from reference. The first
+increment removes that re-entry after a selected move by committing the
+validated compact winner. A swap adopts the verified two-slot and ledger
+delta into an isolated fork instead of rebuilding all arrays. There is
+at most one lazy IR import per admitted weekly window and zero for a
+no-trial window. Reference views needed for authority, blocker discovery,
+validation, ranking and the acquisition handoff remain. The first slice
+makes no claim that it removes all candidate materializations or that the
+old CGL profile predicts an end-to-end saving for this narrower scope.
+
+**State and decision contract.** Capture eligible teams in the same order
+and compute the recovered-player list once per team after placements, as
+today. Preserve reserve-slot order, configured ordinary-slot order,
+selection of direct activations and swaps before corrective drops, and
+first legal drop within each position group. Preserve the eager ownership
+evidence check in `drop_candidates()`, even when dropping the recovered
+player could resolve the case. Use the existing exact full-horizon
+valuation and the complete roster-order tie key. Preserve the reference
+swap's roster ordering and the compact converter's sorted roster ordering
+where each currently applies. A team-only tie key or unconditional sort
+could change winner or output identity.
+
+An accepted branch carries the exact ownership, original-owner data,
+slots, availability and holds, cycle, priorities, counters, permission
+companions and ledger. A rejected branch affects none of these. Preserve
+the existing order, message and type/code of all failures on their
+respective surfaces, including the known compact/reference IR capacity
+code distinction. Validate the handoff exactly against the reference
+state before the first waiver or free-agent decision. Release and
+acquisition remain reference operations in this slice. Scoring receives
+the same frozen lineups and states, with no scoring or forecast change.
+
+**Required implementation evidence.** These are proposed tests for an
+approved implementation, not work executed by this plan.
+
+| Gate | Fixtures and exact assertions |
+|---|---|
+| Persistent state and containment | Extend [automatic roster fixtures](../tests/test_automatic_rosters.py) for no trial, one trial, consecutive placements, multiple recoveries and at least two acting teams. Count actual `from_reference()`, reference views, forks and cache hits. Assert zero imports for no trial, at most one IR import on the enabled route, and elimination of at least one winner-to-next-trial re-import on an active case. Each rejected sibling must leave the exact parent and ledger unchanged. |
+| Ordered policy and errors | Reuse placement, swap and drop fixtures and the [compact-state](../tests/test_compact_season_state.py) and [transaction-cycle](../tests/test_transaction_cycle.py) oracles. Compare every ordered attempt, acceptance/rejection, candidate valuation and tie-key order, winner and committed state. Include raw-owner and tuple-order adversaries, drop protection, unknown ownership, capacity rejection, counter and hold invariants and a no-legal-choice terminal case. Test an accepted swap with an alternate that draws a tie. Check both reference and compact failure codes rather than forcing them to agree. |
+| Admission and unchanged downstream behavior | Reuse [overflow](../tests/test_observed_bench_overflow.py) and [weekly transaction](../tests/test_weekly_transactions.py) fixtures for strict IR, overflow, stale source or permissions, live or partial evidence and timed trades. Prove the prototype never enters for those cases, even with opt-in. Verify the exact IR handoff, waiver/free-agent claims, frozen and dynamic priorities, limits and unresolved-valuation stop before the next acquisition or scoring. Exercise distinct snapshot objects and a provenance mismatch. |
+| Full-path parity, isolation and rollback | Compare against the existing flag-off reference and independent oracle using [prepared execution](../tests/test_prepared_execution.py), [parallel execution](../tests/test_monte_carlo_parallel.py) and [checkpoint execution](../tests/test_monte_carlo_execution.py) fixtures. Capture per-week traces from the admitted route with test instrumentation. Match those traces, complete/incomplete path identities, ordered outputs, standings, ledger, precision and retained analytical values across serial and two workers, partitions and checkpoint resume. Exercise both flag states, cancellation at existing boundaries, branch isolation and the unmodified default route. Exclude only nondeterministic timing and application-run metadata where already allowed. |
+
+**Expansion stop conditions.** Stop on any unexplained parity difference,
+unsupported permission crossing, non-atomic commit, stale view, weakened
+validation, rule or error change, or loss of deterministic replay. Keep
+the prototype off if the current blockers/rankers require rebuilding
+indexed state after each winner, or if the design duplicates the policy
+engine to avoid a temporary reference view. Proceed to a separate fixture
+timing decision only if the conversion counters show that the new state
+actually persists across decisions and allocates less recurring work.
+Do not infer timing from counters. Any move into acquisition, valuation
+arithmetic or scoring requires a separate reviewed boundary. Fixture
+timing and authentic CGL measurement budgets require separate authorization.
+
 ## Alternatives and selection
 
 | Alternative | When it is worth testing | Main costs and review gate |
