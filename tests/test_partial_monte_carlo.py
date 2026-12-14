@@ -96,6 +96,33 @@ def test_pregame_paths_scores_standings_postseason_and_probabilities_equal_v1():
     assert run_monte_carlo_batch(snapshot, config, model) == actual
 
 
+def test_partial_week_transform_uses_independent_validation(monkeypatch):
+    from fantasy_football import season_simulator
+    from fantasy_football.lineup_optimizer import prepare_lineup_optimization
+
+    snapshot, config, model = _case()
+    workspace = prepare_lineup_optimization(snapshot)
+    ordinary = replace(config, partial_week=None)
+    complete, _ = run_monte_carlo_path(snapshot, ordinary, model, 0, lineup_workspace=workspace)
+    generated = workspace.outcomes
+    assert generated._score_index_for(snapshot, generated.last_scenario) is not None
+
+    inspected = []
+    validate = season_simulator._validate_scenario
+
+    def record(source, scenario):
+        inspected.append(scenario)
+        return validate(source, scenario)
+
+    monkeypatch.setattr(season_simulator, "_validate_scenario", record)
+    partial, _ = run_monte_carlo_path(snapshot, config, model, 0, lineup_workspace=workspace)
+    assert partial == complete
+    assert len(inspected) == 1
+    assert inspected[0] is not workspace.outcomes.last_scenario
+    assert len(inspected[0].scores) < len(workspace.outcomes.last_scenario.scores)
+    assert workspace.outcomes._score_index_for(snapshot, inspected[0]) is None
+
+
 def test_valid_different_lineup_uses_same_draws_and_changes_first_week_score():
     snapshot, config, model = _case()
     observed = config.partial_week
