@@ -573,6 +573,107 @@ def _ir_fixture(*, injured):
     )
 
 
+def _multiple_ir_placement_fixture(capacity=3):
+    snapshot, _ = _ir_fixture(injured=True)
+    injured = {22, 23, 25}
+    snapshot = replace(
+        snapshot,
+        rules=replace(
+            snapshot.rules,
+            lineup_slots=tuple(
+                replace(slot, capacity=capacity) if slot.kind is SlotKind.RESERVE else slot
+                for slot in snapshot.rules.lineup_slots
+            ),
+        ),
+        players=tuple(
+            replace(
+                player,
+                injury_status="OUT",
+                eligible_lineup_slot_ids=tuple(
+                    sorted(set(player.eligible_lineup_slot_ids) | {21})
+                ),
+            )
+            if player.player_id in injured else player
+            for player in snapshot.players
+        ),
+        player_weeks=tuple(
+            replace(
+                row,
+                raw_projection=0.0,
+                effective_projection=0.0,
+                projection_class=ProjectionClass.EXPLICIT_ZERO,
+                effective_source=ProjectionSource.ESPN,
+            )
+            if row.scoring_week == 15 and row.player_id in injured | {21}
+            else row
+            for row in snapshot.player_weeks
+        ),
+    )
+    return _owned_policy(snapshot)
+
+
+@pytest.mark.parametrize(
+    ("capacity", "expected_codes", "expected_materializations"),
+    [
+        (3, (None, None, TransactionErrorCode.SLOT_CAPACITY), 1),
+        (1, (TransactionErrorCode.SLOT_CAPACITY,) * 3, 0),
+    ],
+)
+def test_joint_ir_placement_materializes_once_and_matches_reference(
+    monkeypatch, capacity, expected_codes, expected_materializations,
+):
+    from fantasy_football.compact_season_state import CompactSeasonState
+    from fantasy_football.evolving_state import place_on_ir
+    from fantasy_football.prepared_season import prepare_season
+
+    snapshot, _ = _multiple_ir_placement_fixture(capacity)
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+    )
+    reference = initial
+    expected_attempts = []
+    # The reserve already contains player 21. The third move must see both
+    # earlier placements and fail without writing an entry or a ledger row.
+    for player_id in (22, 23, 25):
+        try:
+            reference = place_on_ir(
+                reference, snapshot, team_id=2, player_id=player_id, reserve_slot_id=21
+            )
+        except TransactionStateError as error:
+            expected_attempts.append((player_id, error.code, str(error)))
+        else:
+            expected_attempts.append((player_id, None, None))
+    assert tuple(row[1] for row in expected_attempts) == expected_codes
+
+    attempts = []
+    materializations = []
+    materialize = CompactSeasonState.to_reference
+    place = CompactSeasonState.place_on_ir
+
+    def count_materialization(self):
+        materializations.append(1)
+        return materialize(self)
+
+    def record_attempt(self, **kwargs):
+        try:
+            place(self, **kwargs)
+        except TransactionStateError as error:
+            attempts.append((kwargs["player_id"], error.code, str(error)))
+            raise
+        else:
+            attempts.append((kwargs["player_id"], None, None))
+
+    monkeypatch.setattr(CompactSeasonState, "to_reference", count_materialization)
+    monkeypatch.setattr(CompactSeasonState, "place_on_ir", record_attempt)
+    actual = automatic_rosters.reconcile_ir(
+        snapshot, initial, {2}, prepare_lineup_optimization(snapshot),
+        prepare_season(snapshot), {},
+    )
+    assert attempts == expected_attempts
+    assert actual == reference
+    assert len(materializations) == expected_materializations
+
+
 def test_joint_ir_swap_precedes_claims_and_unavoidable_drop_can_be_recovered_player(
     monkeypatch,
 ):
