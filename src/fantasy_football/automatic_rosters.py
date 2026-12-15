@@ -520,13 +520,13 @@ def acquisition_plans(
         if phase is TransactionPhase.WAIVER
         else AcquisitionAvailability.FREE_AGENT
     )
-    slots, eligible = workspace.acquisition_preparation(state.scoring_week)
-    records = workspace.week_records[state.scoring_week]
+    slots, eligible = workspace.acquisition_preparation(compact.scoring_week)
+    records = workspace.week_records[compact.scoring_week]
     available = [
         item.player_id
         for item in availability
         if item.status is wanted
-        and item.prohibited_cycle_id != state.cycle_id
+        and item.prohibited_cycle_id != compact.cycle_id
         and item.player_id in eligible
     ]
     vacancies = tuple(item.slot.lineup_slot_id for item in before.vacancies)
@@ -620,7 +620,7 @@ def acquisition_plans(
                     )
                     after = optimize_candidate_lineup(
                         snapshot,
-                        state.scoring_week,
+                        compact.scoring_week,
                         _compact_ordinary_ids(branch, team_id)
                         if trial is None else trial.ordinary_ids(team_index, team_indices),
                         workspace=workspace,
@@ -641,6 +641,8 @@ def acquisition_plans(
         if direct is not None:
             choices.append((direct, None))
         else:
+            # Before the first commit, preserve the source order for any drop
+            # permission error. Subsequent winners use canonical roster order.
             drop_roster = team_roster if indexed is not None and indexed.committed else None
             for group in drop_candidates(
                 snapshot, state, team_id, ownership, team_roster=drop_roster,
@@ -657,7 +659,7 @@ def acquisition_plans(
                     snapshot,
                     _compact_ordinary_ids(candidate, team_id)
                     if indexed is None else candidate.ordinary_ids(team_index, team_indices),
-                    state.scoring_week,
+                    compact.scoring_week,
                     workspace,
                 )
                 evaluations += 1

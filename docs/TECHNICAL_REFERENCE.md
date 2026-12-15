@@ -314,7 +314,10 @@ can retain the path-owned compact state after the reference release and IR
 boundary. If that boundary changes state, the kernel imports its validated
 result once. Acquisition trials overlay only changed cells and a private
 ledger tail. The winner commits to the same parent across acting teams and
-both phases. An exact team roster view feeds the existing lineup solver for
+both phases. Commit checks parent, cycle, ledger and phase identity before
+writing. An undo journal restores touched cells, both acquisition counters,
+priority and ledger if a write raises, and the path propagates the error.
+An exact team roster view feeds the existing lineup solver for
 scoring. The weekly result still materializes and validates the complete
 reference state; waiver record construction is shared. No alternate
 execution is attempted after a failed indexed transition. Partial, timed

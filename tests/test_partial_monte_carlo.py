@@ -793,6 +793,7 @@ def test_prepared_partial_trade_matches_reference_through_full_season(
     from fantasy_football import scenario_evaluator as evaluator
     from fantasy_football.effective_trades import EffectiveTrade, TradeTransfer
     from fantasy_football.evolving_state import initialize_evolving_state
+    from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, IndexedWeeklyWindow
     from fantasy_football.player_outcomes import PreparedNormalOutcomes
 
     snapshot, config, model, transfers = _locked_trade_case()
@@ -896,7 +897,15 @@ def test_prepared_partial_trade_matches_reference_through_full_season(
     use_native = True
     monkeypatch.setattr(evaluator, "run_monte_carlo_batch", record_batch)
     monkeypatch.setattr(PreparedNormalOutcomes, "generate_scenario", record_draws)
-    assert run() == expected
+    def unexpected_window(*args):
+        pytest.fail("partial/timed-trade path entered the indexed weekly kernel")
+
+    monkeypatch.setattr(IndexedWeeklyWindow, "start", unexpected_window)
+    token = _INDEXED_WEEKLY.set(True)
+    try:
+        assert run() == expected
+    finally:
+        _INDEXED_WEEKLY.reset(token)
     assert tuple(traces) == reference_traces
     assert len(workspaces) == 2 and workspaces[0] is workspaces[1]
     assert len(generators) == 2 * config.path_count

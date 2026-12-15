@@ -362,3 +362,159 @@ def test_weekly_cache_keeps_reference_and_indexed_routes_separate():
     assert replayed == indexed
     assert branch.ledger is not after_new.ledger
     assert execution.transition_hits == 1
+
+
+def _repeated_manager_fixture(season_limit, matchup_limit=2):
+    snapshot, policy = _weekly_fixture()
+    first = snapshot.first_simulation_week
+    records = []
+    for row in snapshot.player_weeks:
+        if row.scoring_week == first and row.player_id in {113, 313}:
+            row = replace(row, raw_projection=12.0, effective_projection=12.0,
+                          projection_class=ProjectionClass.PRESENT, effective_source=ProjectionSource.ESPN)
+        if row.scoring_week == first and row.player_id in {214, 414}:
+            row = replace(row, raw_projection=None, effective_projection=0.0,
+                          projection_class=ProjectionClass.MISSING,
+                          effective_source=ProjectionSource.MISSING_PROJECTION_POLICY)
+        records.append(row)
+    records.extend(replace(row, player_id=502, raw_projection=16.0, effective_projection=16.0)
+                   for row in records.copy() if row.player_id == 501)
+    wr = replace(next(p for p in snapshot.players if p.player_id == 214),
+                 player_id=502, acquisition_status="FREEAGENT")
+    snapshot, automatic = _owned_policy(replace(
+        snapshot, players=snapshot.players + (wr,), player_weeks=tuple(records),
+        teams=tuple(replace(team, waiver_priority=1 if team.team_id == 14 else team.team_id + 1)
+                    for team in snapshot.teams),
+        rules=replace(snapshot.rules, acquisition=replace(
+            snapshot.rules.acquisition, season_limit=season_limit, matchup_limit=matchup_limit,
+        )),
+    ))
+    counts = {team.team_id: 0 for team in snapshot.teams}
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=first, ir_policy=IRPolicy.PROJECTION_BASED,
+        season_acquisition_counts=counts, matchup_acquisition_counts=counts,
+    )
+    return snapshot, replace(policy, automatic_rosters=automatic), initial
+
+
+def _window(snapshot):
+    from fantasy_football.prepared_season import prepare_season
+
+    workspace = prepare_lineup_optimization(snapshot)
+    workspace.prepared_season = prepare_season(snapshot)
+    return workspace, IndexedWeeklyWindow(workspace.prepared_season, KernelCounts())
+
+
+@pytest.mark.parametrize(("season_limit", "matchup_limit"), [(1, 2), (2, 1), (2, 2)])
+def test_same_manager_waiver_then_free_agent_matches_reference(season_limit, matchup_limit, monkeypatch):
+    from fantasy_football import automatic_rosters
+    from fantasy_football.evolving_state import TransactionErrorCode
+
+    limit = min(season_limit, matchup_limit)
+    snapshot, policy, initial = _repeated_manager_fixture(season_limit, matchup_limit)
+    trace = []
+    value = automatic_rosters._owned_projected_value
+    add = CompactSeasonState.add_player
+
+    def track_value(snapshot, owned, week, workspace):
+        result = value(snapshot, owned, week, workspace)
+        trace.append(("value", owned, week, result))
+        return result
+
+    def track_add(state, **kwargs):
+        try:
+            add(state, **kwargs)
+        except TransactionStateError as error:
+            trace.append((kwargs, error.code, str(error)))
+            raise
+        trace.append((kwargs, None, None))
+
+    monkeypatch.setattr(automatic_rosters, "_owned_projected_value", track_value)
+    monkeypatch.setattr(CompactSeasonState, "add_player", track_add)
+    expected = execute_weekly_essential_transactions(snapshot, initial, policy)
+    expected_trace = tuple(trace)
+    trace.clear()
+    workspace, window = _window(snapshot)
+    result = execute_weekly_essential_transactions(
+        snapshot, initial, policy, lineup_workspace=workspace, _indexed=window,
+    )
+    assert result == expected
+    assert tuple(trace) == expected_trace
+    assert [(row.team_id, row.phase, row.acquired_player_id) for row in result.acquisitions] == (
+        [(14, TransactionPhase.WAIVER, 500)]
+        + ([(14, TransactionPhase.FREE_AGENT, 502)] if limit == 2 else [])
+    )
+    assert window.counts.commits == limit
+    assert result.final_waiver_priority == initial.current_waiver_priority[1:] + (14,)
+    assert result.state.initial_window_waiver_priority == initial.current_waiver_priority
+    assert dict(result.state.season_acquisition_counts)[14] == limit
+    assert dict(result.state.matchup_acquisition_counts)[14] == limit
+    if limit == 2:
+        assert any(item[0] == "value" and {500, 502} <= set(item[1]) for item in trace)
+        assert all(row.dropped_player_ids for row in result.acquisitions)
+    else:
+        label = "season" if season_limit == 1 else "matchup-period"
+        assert any(
+            item[1:] == (TransactionErrorCode.ACQUISITION_LIMIT,
+                         f"team 14 has reached {label} acquisition limit 1")
+            for item in trace
+        )
+
+
+def _waiver_trial(window):
+    trial = window.trial()
+    trial.state.drop_player(team_id=14, player_id=114, phase=TransactionPhase.WAIVER)
+    trial.state.add_player(team_id=14, player_id=500, lineup_slot_id=0, phase=TransactionPhase.WAIVER)
+    return trial
+
+
+def test_sparse_trial_rejection_and_stale_sibling_isolation():
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    _, window = _window(snapshot)
+    window.start(initial)
+    parent = window.state
+    before = parent.to_reference()
+    rejected = window.trial()
+    rejected.state.drop_player(team_id=14, player_id=114, phase=TransactionPhase.WAIVER)
+    with pytest.raises(TransactionStateError, match="not waivers"):
+        rejected.state.add_player(
+            team_id=14, player_id=501, lineup_slot_id=0, phase=TransactionPhase.WAIVER,
+        )
+    assert parent.to_reference() == before
+    winner = _waiver_trial(window)
+    sibling = _waiver_trial(window)
+    assert parent.to_reference() == before
+    with pytest.raises(ValueError, match="invalid commit ledger"):
+        window.commit(rejected, 14, True)
+    assert parent.to_reference() == before
+    records = window.commit(winner, 14, True)
+    committed = parent.to_reference()
+    assert [item.action.value for item in records] == ["drop", "add", "priority_move"]
+    assert committed.ledger == before.ledger + records
+    with pytest.raises(ValueError, match="no longer matches"):
+        window.commit(sibling, 14, True)
+    assert parent.to_reference() == committed
+
+
+@pytest.mark.parametrize("field", ["slot_by_player", "waiver_priority", "ledger"])
+def test_commit_rolls_back_every_write_on_unexpected_failure(field):
+    class FailingList(list):
+        def __setitem__(self, key, value):
+            super().__setitem__(key, value)
+            raise RuntimeError("injected post-write failure")
+
+        def extend(self, values):
+            super().extend(values)
+            raise RuntimeError("injected post-write failure")
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    _, window = _window(snapshot)
+    window.start(initial)
+    parent = window.state
+    setattr(parent, field, FailingList(getattr(parent, field)))
+    before = parent.to_reference()
+    trial = _waiver_trial(window)
+    with pytest.raises(RuntimeError, match="injected post-write failure"):
+        window.commit(trial, 14, True)
+    assert parent.to_reference() == before
+    assert window.counts.commits == 0 and not window.committed
