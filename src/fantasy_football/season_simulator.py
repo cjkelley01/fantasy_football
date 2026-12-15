@@ -1159,7 +1159,7 @@ def simulate_deterministic_season(
             native = prepared_execution
             if default_initial and type(ir_policy) is IRPolicy and not effective_trades:
                 native.initial_references.setdefault(ir_policy, evolving)
-            native_state = native.start(evolving)
+            native_state = native.start(evolving, indexed=indexed)
 
     for scoring_week in range(
         snapshot.first_simulation_week, snapshot.final_simulation_week + 1

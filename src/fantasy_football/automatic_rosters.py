@@ -28,12 +28,14 @@ from fantasy_football.evolving_state import (
     validate_player_drop_permission,
 )
 from fantasy_football.exact_scores import score_units
+from fantasy_football.indexed_weekly import AcquisitionTrialInput, HorizonRosterInput
 from fantasy_football.lineup_optimizer import (
     LineupOptimizationError,
     LineupOptimizationWorkspace,
     optimize_candidate_lineup,
     optimize_starting_lineup,
 )
+from fantasy_football.prepared_season import PreparedSeason
 
 
 class AutomaticRosterError(ValueError):
@@ -235,14 +237,24 @@ def _owned_projected_value(snapshot, owned, first_week, workspace):
     return value
 
 
+def _value_indexed_candidate(
+    prepared: PreparedSeason, workspace: LineupOptimizationWorkspace, roster: HorizonRosterInput,
+) -> tuple[float, int]:
+    """Value one legal candidate over the bound source's complete remaining horizon."""
+    if workspace.snapshot is not prepared.snapshot:
+        raise LineupOptimizationError("indexed valuation preparation belongs to another snapshot")
+    return _owned_projected_value(
+        prepared.snapshot, roster.ordinary_player_ids, roster.first_week, workspace,
+    )
+
+
 def _compact_ordinary_ids(state, team_id):
     prepared = state.prepared
     team = prepared.team_index(team_id)
     return tuple(
         prepared.player_ids[i]
-        for i, owner in enumerate(state.owner_by_player)
-        if owner == team
-        and prepared.slot_kinds[state.slot_by_player[i]] != SlotKind.RESERVE.value
+        for i in state.team_players(team)
+        if prepared.slot_kinds[state.slot_by_player[i]] != SlotKind.RESERVE.value
     )
 
 
@@ -456,9 +468,10 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
     return state
 
 
-def drop_candidates(snapshot, state, team_id, ownership, *, team_roster=None):
+def drop_candidates(snapshot, state, team_id, ownership, *, team_roster=None, players=None):
     """Ordered per-position lists; callers advance only on a legality failure."""
-    players = {item.player_id: item for item in snapshot.players}
+    if players is None:
+        players = {item.player_id: item for item in snapshot.players}
     groups = {}
     entries = state.roster_entries if team_roster is None else team_roster
     for entry in entries:
@@ -590,10 +603,6 @@ def acquisition_plans(
                 entry.player_id: entry.lineup_slot_id for entry in team_roster
             }
     team_index = prepared.team_index(team_id) if indexed is not None else None
-    team_indices = (
-        {prepared.player_index(row.player_id) for row in team_roster}
-        if indexed is not None and team_roster is not None else None
-    )
     attempts = evaluations = 0
     for pid in available:
 
@@ -611,18 +620,21 @@ def acquisition_plans(
                 trial = indexed.trial() if indexed is not None else None
                 branch = compact.fork() if trial is None else trial.state
                 try:
-                    if drop_id is not None:
-                        branch.drop_player(
-                            team_id=team_id, player_id=drop_id, phase=phase
+                    if trial is None:
+                        if drop_id is not None:
+                            branch.drop_player(
+                                team_id=team_id, player_id=drop_id, phase=phase,
+                            )
+                        branch.add_player(
+                            team_id=team_id, player_id=pid, lineup_slot_id=slot, phase=phase,
                         )
-                    branch.add_player(
-                        team_id=team_id, player_id=pid, lineup_slot_id=slot, phase=phase
-                    )
+                    else:
+                        trial.apply(AcquisitionTrialInput(team_id, pid, slot, drop_id, phase))
                     after = optimize_candidate_lineup(
                         snapshot,
                         compact.scoring_week,
                         _compact_ordinary_ids(branch, team_id)
-                        if trial is None else trial.ordinary_ids(team_index, team_indices),
+                        if trial is None else trial.valuation_input(team_index).ordinary_player_ids,
                         workspace=workspace,
                     )
                     if len(after.vacant_slots) < before.vacancy_count:
@@ -641,11 +653,10 @@ def acquisition_plans(
         if direct is not None:
             choices.append((direct, None))
         else:
-            # Before the first commit, preserve the source order for any drop
-            # permission error. Subsequent winners use canonical roster order.
-            drop_roster = team_roster if indexed is not None and indexed.committed else None
             for group in drop_candidates(
-                snapshot, state, team_id, ownership, team_roster=drop_roster,
+                snapshot, state, team_id, ownership,
+                team_roster=None if indexed is None else indexed.drop_roster(team_id),
+                players=None if indexed is None else players,
             ):
                 for drop_id in group:
                     candidate = acquire(drop_id)
@@ -655,13 +666,15 @@ def acquisition_plans(
         if choices:
             scored = []
             for (candidate, after), dropped in choices:
-                value, exact_value = _owned_projected_value(
-                    snapshot,
-                    _compact_ordinary_ids(candidate, team_id)
-                    if indexed is None else candidate.ordinary_ids(team_index, team_indices),
-                    compact.scoring_week,
-                    workspace,
-                )
+                if indexed is None:
+                    value, exact_value = _owned_projected_value(
+                        snapshot, _compact_ordinary_ids(candidate, team_id),
+                        compact.scoring_week, workspace,
+                    )
+                else:
+                    value, exact_value = _value_indexed_candidate(
+                        prepared, workspace, candidate.valuation_input(team_index),
+                    )
                 evaluations += 1
                 key = (
                     -exact_value,

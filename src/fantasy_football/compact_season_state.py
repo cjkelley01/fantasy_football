@@ -7,6 +7,7 @@ The consolidated manager policy uses native transitions with reference parity.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from operator import is_
 
@@ -26,6 +27,7 @@ from fantasy_football.evolving_state import (
     _validate_drop_permission,
 )
 from fantasy_football.prepared_season import PreparedSeason
+from fantasy_football.team_roster_index import TeamRosterIndex, build_team_rosters
 from fantasy_football.observed_overflow import has_overflow_permission
 from fantasy_football import evolving_state as reference_transactions
 
@@ -58,6 +60,7 @@ class CompactSeasonState:
     scoring_week: int
     cycle_id: int
     matchup_period_id: int
+    team_index_rows: tuple[TeamRosterIndex, ...] | None = None
 
     @classmethod
     def from_reference(
@@ -133,6 +136,7 @@ class CompactSeasonState:
             self.scoring_week,
             self.cycle_id,
             self.matchup_period_id,
+            self.team_index_rows,
         )
 
     def team_roster(self, team_id: int) -> tuple[RosterEntry, ...]:
@@ -143,8 +147,54 @@ class CompactSeasonState:
                 prepared.player_ids[player], team_id,
                 prepared.slot_ids[self.slot_by_player[player]], self.raw_owner_by_player[player],
             )
-            for player, owner in enumerate(self.owner_by_player) if owner == team
+            for player in self.team_players(team)
         )
+
+    def enable_team_indexes(self) -> None:
+        if self.team_index_rows is None:
+            self.team_index_rows = build_team_rosters(
+                self.prepared, self.owner_by_player, self.slot_by_player,
+            )
+
+    def team_players(self, team: int) -> Iterable[int]:
+        if self.team_index_rows is not None:
+            return tuple(sorted(self.team_index_rows[team].players))
+        return (i for i, owner in enumerate(self.owner_by_player) if owner == team)
+
+    def _occupancy(self, team: int, slot: int) -> int:
+        if self.team_index_rows is not None:
+            return self.team_index_rows[team].slots[slot]
+        return sum(
+            owner == team and self.slot_by_player[i] == slot
+            for i, owner in enumerate(self.owner_by_player)
+        )
+
+    def _position_count(self, team: int, position: int) -> int:
+        if self.team_index_rows is not None:
+            return self.team_index_rows[team].position_count(position)
+        return sum(
+            owner == team and self.prepared.player_positions[i] == position
+            for i, owner in enumerate(self.owner_by_player)
+        )
+
+    def _set_assignment(self, player: int, team: int, slot: int, raw_owner: int | None):
+        rows = self.team_index_rows
+        if rows is not None:
+            prior_team = self.owner_by_player[player]
+            prior_slot = self.slot_by_player[player]
+            position = self.prepared.player_positions[player]
+            changed = list(rows)
+            if prior_team == team and team >= 0:
+                changed[team] = rows[team].change(player, position, prior_slot, slot)
+            elif prior_team != team:
+                if prior_team >= 0:
+                    changed[prior_team] = rows[prior_team].change(player, position, prior_slot, -1)
+                if team >= 0:
+                    changed[team] = rows[team].change(player, position, -1, slot)
+            self.team_index_rows = tuple(changed)
+        self.owner_by_player[player] = team
+        self.slot_by_player[player] = slot
+        self.raw_owner_by_player[player] = raw_owner
 
     def to_reference(self) -> EvolvingLeagueState:
         """Reconstruct every reference field, preserving provenance and ledger."""
@@ -387,9 +437,7 @@ class CompactSeasonState:
             None,
             ("same_cycle_drop_reentry_prohibited_v1",),
         )
-        self.owner_by_player[player] = -1
-        self.slot_by_player[player] = -1
-        self.raw_owner_by_player[player] = None
+        self._set_assignment(player, -1, -1, None)
         self.availability_by_player[player] = held
         self.ledger.append(record)
 
@@ -496,8 +544,8 @@ class CompactSeasonState:
         }
         reserve_players = sorted(
             prepared.player_ids[i]
-            for i, owner in enumerate(self.owner_by_player)
-            if owner == team and self.slot_by_player[i] in reserve_slot_indices
+            for i in self.team_players(team)
+            if self.slot_by_player[i] in reserve_slot_indices
         )
         if self.source.ir_policy is IRPolicy.STRICT:
             evidence = {
@@ -542,10 +590,7 @@ class CompactSeasonState:
                     TransactionErrorCode.IR_CORRECTION_REQUIRED,
                 )
 
-        occupancy = sum(
-            owner == team and self.slot_by_player[i] == slot
-            for i, owner in enumerate(self.owner_by_player)
-        )
+        occupancy = self._occupancy(team, slot)
         if occupancy >= prepared.slot_capacities[slot]:
             fail(
                 f"team {team_id} slot {lineup_slot_id} occupancy {occupancy + 1} "
@@ -562,10 +607,7 @@ class CompactSeasonState:
             None,
         )
         if position_limit is not None:
-            position_count = sum(
-                owner == team and prepared.player_positions[i] == position
-                for i, owner in enumerate(self.owner_by_player)
-            )
+            position_count = self._position_count(team, position)
             if position_count >= position_limit:
                 fail(
                     f"team {team_id} position {position} count {position_count + 1} "
@@ -602,9 +644,7 @@ class CompactSeasonState:
             None,
             (),
         )
-        self.owner_by_player[player] = team
-        self.slot_by_player[player] = slot
-        self.raw_owner_by_player[player] = team_id
+        self._set_assignment(player, team, slot, team_id)
         self.availability_by_player[player] = rostered
         if self.season_acquisitions[team] is not None:
             self.season_acquisitions[team] += 1
@@ -668,10 +708,7 @@ class CompactSeasonState:
                 f"player {player_id} injury status {injury!r} does not establish IR placement eligibility",
                 TransactionErrorCode.OTHER,
             )
-        occupancy = sum(
-            owner == team and self.slot_by_player[i] == slot
-            for i, owner in enumerate(self.owner_by_player)
-        )
+        occupancy = self._occupancy(team, slot)
         if occupancy >= prepared.slot_capacities[slot]:
             raise TransactionStateError(
                 f"team {team_id} slot {reserve_slot_id} occupancy {occupancy + 1} exceeds capacity {prepared.slot_capacities[slot]}",
@@ -700,7 +737,7 @@ class CompactSeasonState:
             None,
             (),
         )
-        self.slot_by_player[player] = slot
+        self._set_assignment(player, team, slot, self.raw_owner_by_player[player])
         self.ledger.append(record)
 
     def activate_from_ir(
@@ -777,10 +814,7 @@ class CompactSeasonState:
             fail(f"slot {ordinary_slot_id} is not ordinary configured capacity")
         if not prepared.player_eligible_slot_masks[player] & (1 << slot):
             fail(f"player {player_id} is ineligible for slot {ordinary_slot_id}")
-        occupancy = sum(
-            owner == team and candidate.slot_by_player[i] == slot
-            for i, owner in enumerate(candidate.owner_by_player)
-        )
+        occupancy = candidate._occupancy(team, slot)
         if occupancy >= prepared.slot_capacities[slot]:
             fail(
                 f"team {team_id} slot {ordinary_slot_id} occupancy {occupancy + 1} exceeds capacity {prepared.slot_capacities[slot]}"
@@ -810,7 +844,7 @@ class CompactSeasonState:
             else EvidenceBasis.APPROVED_ASSUMPTION,
             (f"ir_policy:{self.source.ir_policy.value}",),
         )
-        candidate.slot_by_player[player] = slot
+        candidate._set_assignment(player, team, slot, candidate.raw_owner_by_player[player])
         candidate.ledger.append(record)
         for field in (
             "owner_by_player",
@@ -818,12 +852,15 @@ class CompactSeasonState:
             "raw_owner_by_player",
             "availability_by_player",
             "ledger",
+            "team_index_rows",
         ):
             setattr(self, field, getattr(candidate, field))
 
     def apply_reference_transition(self, result: EvolvingLeagueState) -> None:
         """Temporary differential adapter, NOT a fast transaction implementation."""
         updated = type(self).from_reference(self.prepared, result)
+        if self.team_index_rows is not None:
+            updated.enable_team_indexes()
         for name in (
             "source",
             "owner_by_player",
@@ -838,5 +875,6 @@ class CompactSeasonState:
             "scoring_week",
             "cycle_id",
             "matchup_period_id",
+            "team_index_rows",
         ):
             setattr(self, name, getattr(updated, name))

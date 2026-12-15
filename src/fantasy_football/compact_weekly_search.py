@@ -43,8 +43,8 @@ def optimistic_coverage_possible(
     reserve = {i for i, kind in enumerate(prepared.slot_kinds) if kind == "reserve"}
     eligible = [
         i
-        for i, owner in enumerate(state.owner_by_player)
-        if owner == team and state.slot_by_player[i] not in reserve
+        for i in state.team_players(team)
+        if state.slot_by_player[i] not in reserve
     ]
     eligible.append(candidate)
     assigned = [-1] * len(starter_indices)
