@@ -8,14 +8,12 @@ from fantasy_football.evolving_state import (
     TransactionAction, TransactionPhase, _successful_waiver_record,
 )
 from fantasy_football.lineup_optimizer import _optimize_indexed_team_lineup
+from fantasy_football.path_arrays import PATH_ARRAY_FIELDS, PathArray
 
 
 _INDEXED_WEEKLY = ContextVar("indexed_weekly_kernel", default=False)
 
-_TRIAL_FIELDS = (
-    "owner_by_player", "slot_by_player", "raw_owner_by_player",
-    "availability_by_player", "season_acquisitions", "matchup_acquisitions",
-)
+_TRIAL_FIELDS = PATH_ARRAY_FIELDS + ("season_acquisitions", "matchup_acquisitions")
 
 
 @dataclass
@@ -135,9 +133,15 @@ class AcquisitionTrial:
             raise ValueError("indexed acquisition trial has an invalid commit ledger")
         cells = tuple(
             (vector.base, index, vector.base[index], value)
-            for vector in self.vectors.values() for index, value in vector.changes.items()
+            for vector in self.vectors.values() if not isinstance(vector.base, PathArray)
+            for index, value in vector.changes.items()
         )
-        return cells, records
+        arrays = tuple(
+            (name, vector.base, vector.base.with_changes(vector.changes))
+            for name, vector in self.vectors.items()
+            if isinstance(vector.base, PathArray) and vector.changes
+        )
+        return cells, arrays, records
 
 
 class IndexedWeeklyWindow:
@@ -161,6 +165,8 @@ class IndexedWeeklyWindow:
         else:
             self.state = CompactSeasonState.from_reference(self.prepared, state)
             self.counts.imports += 1
+            if self.incoming is not None and isinstance(self.incoming.owner_by_player, PathArray):
+                self.state.freeze_path_arrays()
         self.state.enable_team_indexes()
 
     def trial(self):
@@ -189,7 +195,7 @@ class IndexedWeeklyWindow:
         state = self.state
         start = len(state.ledger)
         phase = TransactionPhase.WAIVER if waiver else TransactionPhase.FREE_AGENT
-        cells, records = trial.changes_for(state, team_id, phase)
+        cells, arrays, records = trial.changes_for(state, team_id, phase)
         before_priority = state.waiver_priority.copy() if waiver else None
         previous_indexes = state.team_index_rows
         next_indexes = trial.state.team_index_rows
@@ -212,6 +218,8 @@ class IndexedWeeklyWindow:
             if waiver:
                 state.waiver_priority[:] = after_priority
             state.ledger.extend(records)
+            for name, _, replacement in arrays:
+                setattr(state, name, replacement)
             state.team_index_rows = next_indexes
         except BaseException:
             for vector, index, previous, _ in cells:
@@ -219,6 +227,8 @@ class IndexedWeeklyWindow:
             if waiver:
                 list.__setitem__(state.waiver_priority, slice(None), before_priority)
             list.__delitem__(state.ledger, slice(start, None))
+            for name, original, _ in arrays:
+                setattr(state, name, original)
             state.team_index_rows = previous_indexes
             raise
         self.committed = True

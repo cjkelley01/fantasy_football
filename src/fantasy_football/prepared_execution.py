@@ -127,11 +127,13 @@ class PreparedExecution:
                     prepared = CompactSeasonState.from_reference(self.prepared, reference)
                     if indexed:
                         prepared.enable_team_indexes()
+                        prepared.freeze_path_arrays()
                     self.initial_arrays[key] = prepared
                 return self.initial_arrays[key].fork()
         state = CompactSeasonState.from_reference(self.prepared, reference)
         if indexed:
             state.enable_team_indexes()
+            state.freeze_path_arrays()
         return state
 
     def reference_state(self, state):
@@ -242,22 +244,23 @@ class PreparedExecution:
             before,
         )
 
-    def weekly(self, state, policy, eligible, *, indexed=False):
-        from fantasy_football.weekly_transactions import (
-            execute_weekly_essential_transactions,
-        )
-
-        # Include every mutable field and history: no equivalence assumption
-        # about release evidence, counters, priorities or diagnostic identity.
-        key = (
+    @staticmethod
+    def _transition_key(state, policy, eligible, indexed):
+        # The cache still compares all content. Indexed dense vectors own
+        # exact immutable values and cache their component hashes.
+        owner = state.owner_by_player if indexed else tuple(state.owner_by_player)
+        slot = state.slot_by_player if indexed else tuple(state.slot_by_player)
+        raw_owner = state.raw_owner_by_player if indexed else tuple(state.raw_owner_by_player)
+        availability = state.availability_by_player if indexed else tuple(state.availability_by_player)
+        return (
             state.scoring_week,
             state.cycle_id,
             state.matchup_period_id,
-            tuple(state.owner_by_player),
-            tuple(state.slot_by_player),
-            tuple(state.raw_owner_by_player),
+            owner,
+            slot,
+            raw_owner,
             state.source.roster_entries,
-            tuple(state.availability_by_player),
+            availability,
             tuple(state.waiver_priority),
             tuple(state.initial_waiver_priority),
             tuple(state.season_acquisitions),
@@ -270,6 +273,15 @@ class PreparedExecution:
             eligible,
             indexed,
         )
+
+    def weekly(self, state, policy, eligible, *, indexed=False):
+        from fantasy_football.weekly_transactions import (
+            execute_weekly_essential_transactions,
+        )
+
+        if indexed:
+            state.freeze_path_arrays()
+        key = self._transition_key(state, policy, eligible, indexed)
         cached = self.transitions.get(key)
         if cached is None:
             self.transition_misses += 1

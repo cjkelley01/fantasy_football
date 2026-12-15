@@ -569,7 +569,8 @@ def test_team_indexes_persist_across_week_and_unchanged_cache_paths(monkeypatch)
     _assert_team_indexes(sibling, initial)
     _, result_cached, cached = execution.weekly(sibling, policy, None, indexed=True)
     assert result_cached == result and cached.team_index_rows is after.team_index_rows
-    assert cached.owner_by_player is not after.owner_by_player
+    assert cached.owner_by_player is after.owner_by_player
+    assert cached.ledger is not after.ledger
     next_week = after.scoring_week + 1
     previous_indexes = after.team_index_rows
     execution.advance(after, next_week)
@@ -647,3 +648,101 @@ def test_distinct_waiver_histories_keep_distinct_indexed_rosters():
         outcomes.append(actual.state.roster_entries)
     assert outcomes[0] != outcomes[1]
     assert execution.transition_misses == 2
+
+
+def test_frozen_path_arrays_share_until_commit_and_keep_branch_metadata_separate():
+    from fantasy_football.path_arrays import PATH_ARRAY_FIELDS, PathArray
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    workspace, _ = _window(snapshot)
+    execution = PreparedExecution(workspace)
+    parent = execution.start(initial, indexed=True)
+    sibling = parent.fork()
+    original = parent.to_reference()
+    assert all(
+        isinstance(getattr(parent, field), PathArray)
+        and getattr(parent, field) is getattr(sibling, field)
+        for field in PATH_ARRAY_FIELDS
+    )
+    with pytest.raises(ValueError, match="requires an isolated"):
+        sibling.drop_player(team_id=14, player_id=114, phase=TransactionPhase.WAIVER)
+    assert sibling.to_reference() == original
+
+    window = IndexedWeeklyWindow(execution.prepared, KernelCounts(), incoming=sibling, reference=initial)
+    window.start(initial)
+    first = _waiver_trial(window)
+    stale = _waiver_trial(window)
+    assert sibling.to_reference() == original
+    window.commit(first, 14, True)
+    assert all(getattr(parent, field) is not getattr(sibling, field) for field in PATH_ARRAY_FIELDS)
+    with pytest.raises(ValueError, match="no longer matches"):
+        window.commit(stale, 14, True)
+    assert parent.to_reference() == original
+    assert sibling.season_acquisitions != parent.season_acquisitions
+    assert sibling.ledger != parent.ledger
+    assert sibling.waiver_priority != parent.waiver_priority
+    _assert_team_indexes(sibling, sibling.to_reference())
+
+
+def test_frozen_commit_preserves_buffers_on_rollback():
+    from fantasy_football.path_arrays import PATH_ARRAY_FIELDS
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    class FailingLedger(list):
+        def extend(self, records):
+            super().extend(records)
+            raise RuntimeError("injected write failure")
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    workspace, _ = _window(snapshot)
+    execution = PreparedExecution(workspace)
+    state = execution.start(initial, indexed=True)
+    state.ledger = FailingLedger(state.ledger)
+    window = IndexedWeeklyWindow(execution.prepared, KernelCounts(), incoming=state, reference=initial)
+    window.start(initial)
+    previous = tuple(getattr(state, name) for name in PATH_ARRAY_FIELDS)
+    with pytest.raises(RuntimeError, match="injected write failure"):
+        window.commit(_waiver_trial(window), 14, True)
+    assert execution.reference_state(state) == initial
+    assert all(getattr(state, name) is array for name, array in zip(PATH_ARRAY_FIELDS, previous, strict=True))
+    assert not window.committed
+
+
+def test_indexed_key_has_exact_dense_key_equivalence_and_history_isolation():
+    from fantasy_football.path_arrays import PATH_ARRAY_FIELDS, PathArray
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    snapshot, policy, initial = _repeated_manager_fixture(2)
+    execution = PreparedExecution(prepare_lineup_optimization(snapshot))
+    state = execution.start(initial, indexed=True)
+    dense = execution.start(initial)
+    exact = execution._transition_key(state, policy, None, True)
+    original = execution._transition_key(dense, policy, None, False)
+    assert tuple(value.values if isinstance(value, PathArray) else value for value in exact[:-1]) == original[:-1]
+    independently_prepared = execution.start(initial, indexed=True)
+    same = execution._transition_key(independently_prepared, policy, None, True)
+    assert exact == same and hash(exact) == hash(same)
+    assert exact != original
+
+    def assert_distinct(changed):
+        assert execution._transition_key(changed, policy, None, True) != exact
+
+    for field in PATH_ARRAY_FIELDS:
+        changed = state.fork()
+        vector = getattr(changed, field)
+        setattr(changed, field, PathArray(tuple(reversed(vector.values))))
+        assert_distinct(changed)
+
+    for field in ("waiver_priority", "initial_waiver_priority", "season_acquisitions", "matchup_acquisitions"):
+        changed = state.fork()
+        getattr(changed, field)[0] += 1
+        assert_distinct(changed)
+
+    changed = state.fork()
+    execution.advance(changed, initial.scoring_week + 1)
+    changed.scoring_week, changed.cycle_id, changed.matchup_period_id = (
+        state.scoring_week, state.cycle_id, state.matchup_period_id,
+    )
+    assert_distinct(changed)
+    assert_distinct(replace(state, source=replace(initial, assumption_ids=initial.assumption_ids + ("test",))))
