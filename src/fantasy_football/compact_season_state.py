@@ -116,17 +116,21 @@ class CompactSeasonState:
             state.current_matchup_period_id,
         )
 
+    def _player_arrays(self):
+        arrays = tuple(getattr(self, name) for name in PATH_ARRAY_FIELDS)
+        frozen_count = sum(isinstance(array, PathArray) for array in arrays)
+        if frozen_count not in (0, len(arrays)):
+            raise ValueError("compact player arrays must be all immutable or all mutable")
+        return arrays, bool(frozen_count)
+
     def fork(self) -> CompactSeasonState:
         """Isolated compact branch for candidate exploration.
 
         Copy only mutable per-path arrays. Immutable prepared data and the
         canonical source metadata are shared; neither is modified by a fork.
         """
-        arrays = (
-            self.owner_by_player, self.slot_by_player,
-            self.raw_owner_by_player, self.availability_by_player,
-        )
-        if not isinstance(self.owner_by_player, PathArray):
+        arrays, frozen = self._player_arrays()
+        if not frozen:
             arrays = tuple(array.copy() for array in arrays)
         return type(self)(
             self.prepared,
@@ -145,9 +149,11 @@ class CompactSeasonState:
 
     def freeze_path_arrays(self) -> None:
         """Admit immutable player storage at an indexed coordinator boundary."""
-        if not isinstance(self.owner_by_player, PathArray):
-            for name in PATH_ARRAY_FIELDS:
-                setattr(self, name, PathArray(tuple(getattr(self, name))))
+        arrays, frozen = self._player_arrays()
+        if not frozen:
+            replacements = tuple(PathArray(tuple(array)) for array in arrays)
+            for name, replacement in zip(PATH_ARRAY_FIELDS, replacements, strict=True):
+                setattr(self, name, replacement)
 
     def team_roster(self, team_id: int) -> tuple[RosterEntry, ...]:
         prepared = self.prepared

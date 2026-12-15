@@ -746,3 +746,70 @@ def test_indexed_key_has_exact_dense_key_equivalence_and_history_isolation():
     )
     assert_distinct(changed)
     assert_distinct(replace(state, source=replace(initial, assumption_ids=initial.assumption_ids + ("test",))))
+
+
+@pytest.mark.parametrize("fail_after", ["slot_by_player", "team_index_rows"])
+def test_frozen_commit_rolls_back_after_installing_buffers(monkeypatch, fail_after):
+    from fantasy_football.path_arrays import PATH_ARRAY_FIELDS
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    workspace, _ = _window(snapshot)
+    execution = PreparedExecution(workspace)
+    state = execution.start(initial, indexed=True)
+    window = IndexedWeeklyWindow(execution.prepared, KernelCounts(), incoming=state, reference=initial)
+    window.start(initial)
+    trial = _waiver_trial(window)
+    previous = {name: getattr(state, name) for name in PATH_ARRAY_FIELDS}
+    prior_indexes = state.team_index_rows
+    prior_counters = (state.season_acquisitions.copy(), state.matchup_acquisitions.copy())
+    prior_priorities = (state.waiver_priority.copy(), state.initial_waiver_priority.copy())
+    prior_ledger = state.ledger.copy()
+    original_setattr = CompactSeasonState.__setattr__
+    failure = RuntimeError("fault after immutable buffer installation")
+    observed = []
+
+    def fail_after_install(target, name, value):
+        original_setattr(target, name, value)
+        if target is state and name == fail_after and not observed:
+            observed.append(tuple(
+                field for field, prior in previous.items() if getattr(state, field) is not prior
+            ))
+            assert observed[-1] == (
+                ("owner_by_player", "slot_by_player")
+                if fail_after == "slot_by_player" else PATH_ARRAY_FIELDS
+            )
+            assert state.ledger != prior_ledger
+            assert (state.season_acquisitions, state.matchup_acquisitions) != prior_counters
+            assert state.waiver_priority != prior_priorities[0]
+            assert (state.team_index_rows is prior_indexes) is (fail_after == "slot_by_player")
+            raise failure
+
+    monkeypatch.setattr(CompactSeasonState, "__setattr__", fail_after_install)
+    with pytest.raises(RuntimeError) as error:
+        window.commit(trial, 14, True)
+    assert error.value is failure
+    assert len(observed) == 1
+    assert execution.reference_state(state) == initial
+    assert all(getattr(state, name) is prior for name, prior in previous.items())
+    assert state.team_index_rows is prior_indexes
+    assert (state.season_acquisitions, state.matchup_acquisitions) == prior_counters
+    assert (state.waiver_priority, state.initial_waiver_priority) == prior_priorities
+    assert state.ledger == prior_ledger
+    assert not window.committed and window.counts.commits == 0
+
+
+@pytest.mark.parametrize("field", ["owner_by_player", "availability_by_player"])
+@pytest.mark.parametrize("operation", ["freeze_path_arrays", "fork"])
+def test_mixed_immutable_player_buffers_are_rejected(field, operation):
+    from fantasy_football.path_arrays import PATH_ARRAY_FIELDS, PathArray
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    _, window = _window(snapshot)
+    window.start(initial)
+    state = window.state
+    setattr(state, field, PathArray(tuple(getattr(state, field))))
+    previous = tuple(getattr(state, name) for name in PATH_ARRAY_FIELDS)
+    with pytest.raises(ValueError, match="all immutable or all mutable"):
+        getattr(state, operation)()
+    assert all(getattr(state, name) is prior for name, prior in zip(PATH_ARRAY_FIELDS, previous, strict=True))

@@ -340,8 +340,9 @@ Weekly cache keys, availability eligibility and validated reference outputs
 still use their existing complete-state contracts.
 
 The default-off path kernel shares immutable owner, slot, raw-owner and
-availability buffers on initial and weekly cache forks. Candidate deltas
-replace only edited player buffers at commit; untouched buffers are shared.
+availability buffers on initial and weekly cache forks. Freeze and fork reject
+mixed mutable and immutable player buffers. Candidate deltas replace only
+edited player buffers at commit; untouched buffers are shared.
 Priority, counters and the ledger retain isolated mutable copies. The weekly
 key reuses the buffers' cached component hashes, but still compares exact
 contents and includes source roster order, evidence, priority, counters,
