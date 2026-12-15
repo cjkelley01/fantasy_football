@@ -23,6 +23,7 @@ from fantasy_football.monte_carlo import (
     run_monte_carlo_path,
     simulation_configuration_fingerprint,
 )
+from fantasy_football.indexed_weekly import _INDEXED_WEEKLY
 from fantasy_football.player_outcomes import PlayerOutcomeModel
 
 
@@ -86,12 +87,14 @@ def _initialize_worker(
     config: MonteCarloConfig,
     model: PlayerOutcomeModel,
     stop_event=None,
+    indexed_weekly: bool = False,
 ) -> None:
     global _WORKER_SNAPSHOT, _WORKER_CONFIG, _WORKER_MODEL, _WORKER_LINEUPS, _WORKER_STOP
     _WORKER_SNAPSHOT = snapshot
     _WORKER_CONFIG = config
     _WORKER_MODEL = model
     _WORKER_STOP = stop_event
+    _INDEXED_WEEKLY.set(indexed_weekly)
     from fantasy_football.lineup_optimizer import prepare_lineup_optimization
 
     _WORKER_LINEUPS = prepare_lineup_optimization(snapshot)
@@ -168,6 +171,7 @@ class ParallelMonteCarloExecutor:
         self._stop_requested = stop_requested
         self._isolate_single_worker = isolate_single_worker
         self._stop_event = None
+        self._indexed_weekly = _INDEXED_WEEKLY.get()
 
     def __enter__(self) -> ParallelMonteCarloExecutor:
         if self._active:
@@ -184,7 +188,7 @@ class ParallelMonteCarloExecutor:
                 max_workers=workers,
                 mp_context=context,
                 initializer=_initialize_worker,
-                initargs=(self._snapshot, self._config, self._model, self._stop_event),
+                initargs=(self._snapshot, self._config, self._model, self._stop_event, self._indexed_weekly),
             )
         return self
 
@@ -237,13 +241,17 @@ class ParallelMonteCarloExecutor:
                 )
 
                 self._lineup_workspace = prepare_lineup_optimization(self._snapshot)
-            batch = run_monte_carlo_batch(
-                self._snapshot,
-                config,
-                self._model,
-                _lineup_workspace=self._lineup_workspace,
-                stop_requested=self._stop_requested,
-            )
+            token = _INDEXED_WEEKLY.set(self._indexed_weekly)
+            try:
+                batch = run_monte_carlo_batch(
+                    self._snapshot,
+                    config,
+                    self._model,
+                    _lineup_workspace=self._lineup_workspace,
+                    stop_requested=self._stop_requested,
+                )
+            finally:
+                _INDEXED_WEEKLY.reset(token)
         else:
             if self._pool is None:
                 raise ParallelExecutionError("parallel executor is not active")

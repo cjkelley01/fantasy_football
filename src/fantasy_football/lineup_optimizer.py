@@ -847,6 +847,17 @@ def optimize_starting_lineup(
     modeled_roster = snapshot.roster_entries if roster_entries is None else roster_entries
     # A team's exact starting lineup is unaffected by other teams' rosters.
     team_entries = prepared.team_roster(modeled_roster, team_id)
+    return _optimize_indexed_team_lineup(prepared, team_id, scoring_week, team_entries)
+
+
+def _optimize_indexed_team_lineup(
+    prepared: LineupOptimizationWorkspace,
+    team_id: int,
+    scoring_week: int,
+    team_entries: tuple[RosterEntry, ...],
+) -> OptimizedLineup:
+    """Solve from an already validated, player-ordered team roster."""
+    snapshot = prepared.snapshot
     cache_key = (team_id, scoring_week, team_entries)
     cached = prepared._get(prepared.starting_cache, cache_key)
     if cached is not None:

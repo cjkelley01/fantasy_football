@@ -452,6 +452,63 @@ def test_automatic_baseline_scheduler_keeps_newest_and_never_cancels_reused_manu
         scheduler.close()
 
 
+def test_indexed_weekly_retains_exact_fixture_baseline(tmp_path):
+    import json
+    from fantasy_football.espn_adapter import CapturedResponse
+    from fantasy_football.indexed_weekly import _INDEXED_WEEKLY
+    from fantasy_football.snapshot_store import StoredRawResponse
+    from tests.test_prepared_execution import _active_fixture
+
+    snapshot, ownership = _active_fixture()
+    snapshots = FixtureStore(snapshot)
+    captures = []
+    for source_id, payload in ownership.ownership_sources:
+        source = next(item for item in snapshot.sources if item.source_id == source_id)
+        captures.append(StoredRawResponse(
+            CapturedResponse(
+                source_id, "fixture", source.endpoint, source.view, source.parameters,
+                source.retrieved_at_utc, source.payload_sha256, json.loads(payload),
+            ),
+            len(payload), "fixture",
+        ))
+    snapshots.loaded = replace(snapshots.loaded, raw_sources=tuple(captures))
+    request = BaselineAnalysisRequest(
+        snapshot=_selector(snapshot), simulation=_simulation(2),
+        precision=_precision(2).model_copy(update={"minimum_paths": 2}),
+        outcome_model=_model(),
+    )
+
+    def retained(enabled):
+        class FixtureModeService(ApplicationService):
+            def run_baseline(self, request, **kwargs):
+                # Explicitly select the experiment in the test coordinator
+                # thread. The normal application exposes no such switch.
+                token = _INDEXED_WEEKLY.set(enabled)
+                try:
+                    return super().run_baseline(request, **kwargs)
+                finally:
+                    _INDEXED_WEEKLY.reset(token)
+
+        service = FixtureModeService(ApplicationDependencies(
+            snapshots, execution_nonce_factory=lambda: "indexed-weekly-fixture",
+            build_revision="fixture-revision",
+        ))
+        store = BackgroundRunStore(tmp_path / f"kernel-{enabled}.sqlite3")
+        coordinator = BackgroundRunCoordinator(service, store)
+        try:
+            run = coordinator.submit("baseline", request)
+            record = _wait(store, run.run_id, timeout=20)
+            assert record.status == "completed", record
+            saved = store.result(run.run_id)
+            assert saved.run.run_id == run.run_id
+            assert saved.result["completed_paths"] == 2
+            return record.request_sha256, saved.result
+        finally:
+            assert coordinator.close()
+
+    assert retained(True) == retained(False)
+
+
 def test_shared_forecast_uses_retained_compatible_run_and_rejects_expiry(background, monkeypatch):
     snapshot, service, store, coordinator = background
     request = BaselineAnalysisRequest(

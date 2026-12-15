@@ -306,6 +306,23 @@ unproven deltas keep full conversion. The parent index lives only for sibling
 trials of one recovered player. In a synthetic IR-heavy window, 42 incremental
 conversions replaced 42 full conversions with 28 parent index builds.
 Representative end-to-end savings remain unverified.
+
+A private, default-off indexed weekly kernel uses the same phase loop,
+automatic candidate ordering and exact valuation as reference execution.
+The ordinary projection-aligned automatic route with modeled weekly waivers
+can retain the path-owned compact state after the reference release and IR
+boundary. If that boundary changes state, the kernel imports its validated
+result once. Acquisition trials overlay only changed cells and a private
+ledger tail. The winner commits to the same parent across acting teams and
+both phases. An exact team roster view feeds the existing lineup solver for
+scoring. The weekly result still materializes and validates the complete
+reference state; waiver record construction is shared. No alternate
+execution is attempted after a failed indexed transition. Partial, timed
+trade, strict IR and overflow routes keep their established dispatch.
+Mode-separated weekly caches and worker-local selection preserve public
+request, numerical and checkpoint identity. WR-008 performance and promotion
+remain unverified.
+
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128
