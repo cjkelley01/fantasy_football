@@ -10,7 +10,8 @@ from enum import StrEnum
 from typing import Mapping
 
 from fantasy_football.observed_overflow import (
-    observed_scoring_scope, retains_observed_roster, revoke_overflow_permissions,
+    observed_bench_overflow_teams, observed_scoring_scope, retains_observed_roster,
+    revoke_overflow_permissions,
     scoring_overflow_teams,
 )
 from fantasy_football.canonical.model import (
@@ -22,6 +23,7 @@ from fantasy_football.canonical.model import (
 )
 from fantasy_football.canonical.validation import (
     authoritative_current_matchup_period_scoring_weeks,
+    supports_immutable_snapshot_reuse,
     validate_snapshot,
 )
 from fantasy_football.effective_trades import EffectiveTrade, apply_effective_trade
@@ -34,6 +36,7 @@ from fantasy_football.evolving_state import (
     reset_waiver_priority,
     validate_evolving_state,
 )
+from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, indexed_lineup
 from fantasy_football.lineup_optimizer import (
     LineupAssignment,
     LineupOptimizationWorkspace,
@@ -76,6 +79,7 @@ from fantasy_football.weekly_engine import (
 )
 from fantasy_football.weekly_transactions import (
     DecisionOutcome,
+    WaiverBoundaryPolicy,
     WeeklyTransactionPolicy,
     WeeklyTransactionResult,
     execute_weekly_essential_transactions,
@@ -1129,6 +1133,16 @@ def simulate_deterministic_season(
         )
     native = None
     native_state = None
+    indexed = (
+        _native_execution and _INDEXED_WEEKLY.get()
+        and default_initial and partial_week is None and not effective_trades
+        and ir_policy is IRPolicy.PROJECTION_BASED
+        and postseason_transaction_policy == DEFAULT_POSTSEASON_TRANSACTION_POLICY
+        and transaction_policy.automatic_rosters is not None
+        and transaction_policy.waiver_boundary is WaiverBoundaryPolicy.MODELED_WEEKLY_V1
+        and supports_immutable_snapshot_reuse(snapshot)
+        and not observed_bench_overflow_teams(snapshot)
+    )
     if _native_execution:
         from fantasy_football.prepared_execution import PreparedExecution
 
@@ -1271,7 +1285,7 @@ def simulate_deterministic_season(
             transaction_result = None
         elif native is not None:
             pre_transaction_state, transaction_result, native_state = native.weekly(
-                native_state, transaction_policy, eligible_team_ids
+                native_state, transaction_policy, eligible_team_ids, indexed=indexed
             )
         else:
             transaction_result = execute_weekly_essential_transactions(
@@ -1378,8 +1392,12 @@ def simulate_deterministic_season(
                     team_ids,
                     score_index,
                     lineup_workspace,
-                    prepared_lineups=native.lineups(
-                        native.roster(native_state), scoring_week, team_ids
+                    prepared_lineups=(
+                        tuple(indexed_lineup(native_state, lineup_workspace, team)
+                              for team in sorted(team_ids))
+                        if indexed else native.lineups(
+                            native.roster(native_state), scoring_week, team_ids
+                        )
                     ),
                 )
             else:

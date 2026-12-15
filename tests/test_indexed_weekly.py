@@ -1,0 +1,520 @@
+from dataclasses import replace
+
+import pytest
+
+from fantasy_football.canonical.model import (
+    LineupSlotNamespace, LineupSlotRule, Player, PlayerWeek, PositionLimit,
+    ProjectionClass, ProjectionSource, RosterEntry, SlotKind,
+)
+from fantasy_football.compact_season_state import CompactSeasonState
+from fantasy_football.evolving_state import (
+    IRPolicy, TransactionPhase, TransactionStateError, initialize_evolving_state,
+)
+from fantasy_football.indexed_weekly import (
+    _INDEXED_WEEKLY, IndexedWeeklyWindow, KernelCounts,
+)
+from fantasy_football.lineup_optimizer import prepare_lineup_optimization
+from fantasy_football.player_outcomes import ProvisionalNormalModel
+from fantasy_football.season_simulator import simulate_deterministic_season
+from fantasy_football.weekly_transactions import (
+    WaiverBoundaryPolicy, WeeklyTransactionPolicy, execute_weekly_essential_transactions,
+)
+from tests.test_automatic_rosters import _owned_policy
+from tests.test_season_simulator import _fourteen_team_postseason_snapshot
+
+
+def _weekly_fixture():
+    snapshot = _fourteen_team_postseason_snapshot()
+    first = snapshot.first_simulation_week
+    source = snapshot.sources[0].source_id
+    acting = {13, 14}
+    players = [
+        replace(player, eligible_lineup_slot_ids=(0, 20)) for player in snapshot.players
+    ]
+    entries = list(snapshot.roster_entries)
+    for team in snapshot.teams:
+        pid = 200 + team.team_id
+        players.append(Player(pid, f"WR {pid}", 4, (20, 23), 4, "ACTIVE", "ONTEAM", False, source))
+        entries.append(RosterEntry(pid, team.team_id, 23, team.team_id))
+    for team_id in sorted(acting):
+        for base, position, slots in ((300, 1, (0, 20)), (400, 4, (20, 23))):
+            pid = base + team_id
+            players.append(Player(pid, f"Bench {pid}", position, slots, position, "ACTIVE", "ONTEAM", False, source))
+            entries.append(RosterEntry(pid, team_id, 20, team_id))
+    for pid, status in ((500, "WAIVERS"), (501, "FREEAGENT")):
+        players.append(Player(pid, f"Candidate {pid}", 1, (0, 20), 1, "ACTIVE", status, False, source))
+    records = []
+    for player in players:
+        pid = player.player_id
+        for week in range(first, snapshot.final_simulation_week + 1):
+            missing = week == first and pid in {113, 114, 313, 314}
+            value = 0.0 if missing else 30.0 if pid in {313, 314} else 12.0
+            records.append(PlayerWeek(
+                pid, snapshot.season, week, None if missing else value,
+                ProjectionClass.MISSING if missing else ProjectionClass.PRESENT, value,
+                ProjectionSource.MISSING_PROJECTION_POLICY if missing else ProjectionSource.ESPN,
+                source,
+            ))
+    snapshot, automatic = _owned_policy(replace(
+        snapshot,
+        players=tuple(players),
+        player_weeks=tuple(records),
+        roster_entries=tuple(entries),
+        lineup_slot_namespace=LineupSlotNamespace((0, 20, 23)),
+        rules=replace(
+            snapshot.rules,
+            lineup_slots=(
+                LineupSlotRule(0, 1, SlotKind.STARTER, "QB"),
+                LineupSlotRule(20, 2, SlotKind.BENCH, "Bench"),
+                LineupSlotRule(23, 1, SlotKind.STARTER, "WR"),
+            ),
+            position_limits=(PositionLimit(1, 2), PositionLimit(4, 2)),
+        ),
+    ))
+    return snapshot, WeeklyTransactionPolicy(
+        WaiverBoundaryPolicy.MODELED_WEEKLY_V1, automatic_rosters=automatic,
+    )
+
+
+def test_indexed_weekly_decisions_share_one_parent_and_match_reference(monkeypatch):
+    from fantasy_football import automatic_rosters, evolving_state, weekly_transactions
+
+    snapshot, policy = _weekly_fixture()
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=snapshot.first_simulation_week, ir_policy=IRPolicy.PROJECTION_BASED,
+    )
+    additions = []
+    valuations = []
+    conversions = []
+    validations = []
+    add = CompactSeasonState.add_player
+    value = automatic_rosters._owned_projected_value
+    import_state = CompactSeasonState.from_reference
+    materialize = CompactSeasonState.to_reference
+    validate = weekly_transactions.validate_evolving_state
+
+    def trace_add(state, **kwargs):
+        expected_attempt = None
+        if isinstance(state.ledger, list):
+            # Build the oracle input from the original dense branch. Bypass the
+            # measurement wrapper so test-only conversions are excluded.
+            before = materialize(state)
+            try:
+                expected_attempt = evolving_state.add_player(before, snapshot, **kwargs)
+            except TransactionStateError as error:
+                expected_attempt = error
+        try:
+            add(state, **kwargs)
+        except TransactionStateError as exc:
+            if expected_attempt is not None:
+                assert isinstance(expected_attempt, TransactionStateError)
+                assert (exc.code, str(exc)) == (expected_attempt.code, str(expected_attempt))
+            additions.append((kwargs, exc.code, str(exc)))
+            raise
+        if expected_attempt is not None:
+            assert materialize(state) == expected_attempt
+        additions.append((kwargs, None, None))
+
+    def trace_value(snapshot, owned, first_week, workspace):
+        result = value(snapshot, owned, first_week, workspace)
+        valuations.append((owned, first_week, result))
+        return result
+
+    def import_probe(cls, prepared, state):
+        conversions.append("import")
+        return import_state(prepared, state)
+
+    def materialize_probe(state):
+        conversions.append("materialize")
+        return materialize(state)
+
+    def validate_probe(state, source):
+        validations.append(state)
+        return validate(state, source)
+
+    monkeypatch.setattr(CompactSeasonState, "add_player", trace_add)
+    monkeypatch.setattr(automatic_rosters, "_owned_projected_value", trace_value)
+    monkeypatch.setattr(CompactSeasonState, "from_reference", classmethod(import_probe))
+    monkeypatch.setattr(CompactSeasonState, "to_reference", materialize_probe)
+    monkeypatch.setattr(weekly_transactions, "validate_evolving_state", validate_probe)
+    reference = execute_weekly_essential_transactions(snapshot, initial, policy)
+    expected = tuple(additions), tuple(valuations)
+    old_counts = conversions.count("import"), conversions.count("materialize"), len(validations)
+    additions.clear()
+    valuations.clear()
+    conversions.clear()
+    validations.clear()
+
+    from fantasy_football.prepared_season import prepare_season
+
+    workspace = prepare_lineup_optimization(snapshot)
+    workspace.prepared_season = prepare_season(snapshot)
+    counts = KernelCounts()
+    window = IndexedWeeklyWindow(workspace.prepared_season, counts)
+    parents = []
+    commit = window.commit
+
+    def trace_commit(*args):
+        parents.append(window.state)
+        return commit(*args)
+
+    monkeypatch.setattr(window, "commit", trace_commit)
+    actual = execute_weekly_essential_transactions(
+        snapshot, initial, policy, lineup_workspace=workspace, _indexed=window,
+    )
+    assert actual == reference
+    assert (tuple(additions), tuple(valuations)) == expected
+    assert len({record.team_id for record in actual.acquisitions}) == 2
+    assert {record.phase for record in actual.acquisitions} == {
+        TransactionPhase.WAIVER, TransactionPhase.FREE_AGENT,
+    }
+    assert any(error is not None for _, error, _ in additions)
+    assert valuations and any(exact for _, _, (_, exact) in valuations)
+    assert len(parents) == counts.commits == 2 and all(parent is parents[0] for parent in parents)
+    assert counts.candidate_deltas >= len(additions)
+    assert (counts.imports, counts.materializations, counts.boundary_validations) == (1, 1, 2)
+    assert (conversions.count("import"), conversions.count("materialize"), len(validations)) == (1, 1, 2)
+    assert old_counts == (4, 2, 2)
+    assert counts.candidate_deltas == 4
+
+
+def test_indexed_kernel_full_season_and_scoring_match_reference(monkeypatch):
+    from fantasy_football import season_simulator
+
+    snapshot, policy = _weekly_fixture()
+    scenario = ProvisionalNormalModel(3.0, 0.35).generate_scenario(snapshot, master_seed=161, path_index=7)
+    frozen = []
+    original = season_simulator._freeze_and_score
+
+    def trace(*args, **kwargs):
+        result = original(*args, **kwargs)
+        frozen.append(result)
+        return result
+
+    monkeypatch.setattr(season_simulator, "_freeze_and_score", trace)
+    reference = simulate_deterministic_season(
+        snapshot, scenario, ir_policy=IRPolicy.PROJECTION_BASED, transaction_policy=policy,
+    )
+    expected = tuple(frozen)
+    frozen.clear()
+    workspace = prepare_lineup_optimization(snapshot)
+    token = _INDEXED_WEEKLY.set(True)
+    try:
+        result = simulate_deterministic_season(
+            snapshot, scenario, ir_policy=IRPolicy.PROJECTION_BASED,
+            transaction_policy=policy, lineup_workspace=workspace, _native_execution=True,
+        )
+    finally:
+        _INDEXED_WEEKLY.reset(token)
+    assert result == replace(reference, weeks=())
+    assert tuple(frozen) == expected
+    assert workspace.execution.kernel_counts.commits == 2
+
+
+def _initialize_kernel_probe(*args):
+    import os
+    from pathlib import Path
+
+    from fantasy_football.monte_carlo_parallel import _initialize_worker
+
+    _initialize_worker(*args)
+    original = IndexedWeeklyWindow.commit
+
+    def commit(self, *args):
+        records = original(self, *args)
+        assert _INDEXED_WEEKLY.get()
+        (Path(os.environ["FANTASYOS_TEST_WEEKLY_PROBE"]) / str(os.getpid())).touch()
+        return records
+
+    IndexedWeeklyWindow.commit = commit
+
+
+def test_indexed_kernel_worker_checkpoint_and_cancellation(tmp_path, monkeypatch):
+    import os
+
+    from fantasy_football import monte_carlo_parallel
+    from fantasy_football.monte_carlo import run_monte_carlo_batch
+    from fantasy_football.monte_carlo_execution import (
+        ExecutionProfileName, SimulationExecutionProfile, execute_monte_carlo_profile,
+    )
+    from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
+    from fantasy_football.monte_carlo_precision import PrecisionConfiguration, StoppingReason
+    from tests.test_monte_carlo import _config
+    from tests.test_monte_carlo_execution import _store
+
+    snapshot, policy = _weekly_fixture()
+    config = replace(_config(first=7, count=4), transaction_policy=policy)
+    profile = SimulationExecutionProfile(
+        ExecutionProfileName.CUSTOM, PrecisionConfiguration(0.95, 0.01, 2, 4, 2),
+        ParallelExecutionConfiguration(2, 1),
+    )
+    model = ProvisionalNormalModel(3.0, 0.35)
+    reference = execute_monte_carlo_profile(snapshot, config, model, profile)
+    store = _store(tmp_path)
+    stopped = execute_monte_carlo_profile(
+        snapshot, config, model, profile,
+        checkpoint_store=store, cancellation_requested=lambda: True,
+    )
+    assert stopped.result.stopping_reason is StoppingReason.CANCELLED
+    assert stopped.result.requested_paths == 2
+
+    token = _INDEXED_WEEKLY.set(True)
+    try:
+        assert run_monte_carlo_batch(snapshot, config, model) == reference.result.batch
+        monkeypatch.setattr(monte_carlo_parallel, "_initialize_worker", _initialize_kernel_probe)
+        probe_dir = tmp_path / "resumed"
+        probe_dir.mkdir()
+        monkeypatch.setenv("FANTASYOS_TEST_WEEKLY_PROBE", str(probe_dir))
+        resumed = execute_monte_carlo_profile(
+            snapshot, config, model, profile, checkpoint_store=store, resume=True,
+        )
+        assert any(path.name != str(os.getpid()) for path in probe_dir.iterdir())
+        probe_dir = tmp_path / "fresh"
+        probe_dir.mkdir()
+        monkeypatch.setenv("FANTASYOS_TEST_WEEKLY_PROBE", str(probe_dir))
+        fresh = execute_monte_carlo_profile(snapshot, config, model, profile)
+        assert any(path.name != str(os.getpid()) for path in probe_dir.iterdir())
+    finally:
+        _INDEXED_WEEKLY.reset(token)
+    assert resumed.recovered_paths == resumed.newly_executed_paths == 2
+    assert resumed.result == fresh.result == reference.result
+
+
+def test_indexed_boundary_error_never_retries_reference_executor(monkeypatch):
+    snapshot, policy = _weekly_fixture()
+    scenario = ProvisionalNormalModel(3.0, 0.35).generate_scenario(
+        snapshot, master_seed=161, path_index=7,
+    )
+    original = IndexedWeeklyWindow.commit
+    calls = []
+
+    def fail_after_commit(window, *args):
+        calls.append(original(window, *args))
+        raise ValueError("fixture failure after indexed commit")
+
+    monkeypatch.setattr(IndexedWeeklyWindow, "commit", fail_after_commit)
+    token = _INDEXED_WEEKLY.set(True)
+    try:
+        with pytest.raises(ValueError, match="fixture failure after indexed commit"):
+            simulate_deterministic_season(
+                snapshot, scenario, ir_policy=IRPolicy.PROJECTION_BASED,
+                transaction_policy=policy, _native_execution=True,
+            )
+    finally:
+        _INDEXED_WEEKLY.reset(token)
+    assert len(calls) == 1
+
+
+def test_unsupported_authority_and_incomplete_result_keep_reference_contract(monkeypatch):
+    from fantasy_football.season_simulator import DeterministicScoreScenario
+    from fantasy_football.weekly_engine import RealizedPlayerScore
+    from tests.test_season_simulator import _snapshot
+
+    snapshot, automatic = _owned_policy(_snapshot())
+    snapshot = replace(snapshot, teams=tuple(
+        replace(team, wins=0, losses=0, ties=0, points_for=0.0, points_against=0.0)
+        for team in snapshot.teams
+    ))
+    policy = WeeklyTransactionPolicy(
+        WaiverBoundaryPolicy.MODELED_WEEKLY_V1, automatic_rosters=automatic,
+    )
+    scenario = DeterministicScoreScenario("ties", tuple(
+        RealizedPlayerScore(row.player_id, row.season, row.scoring_week, 0.0)
+        for row in snapshot.player_weeks
+    ))
+    expected = simulate_deterministic_season(
+        snapshot, scenario, ir_policy=IRPolicy.STRICT, transaction_policy=policy,
+    )
+    assert expected.status.value == "incomplete"
+
+    def unexpected(*args):
+        pytest.fail("strict IR route entered experimental window")
+
+    monkeypatch.setattr(IndexedWeeklyWindow, "start", unexpected)
+    token = _INDEXED_WEEKLY.set(True)
+    try:
+        actual = simulate_deterministic_season(
+            snapshot, scenario, ir_policy=IRPolicy.STRICT,
+            transaction_policy=policy, _native_execution=True,
+        )
+    finally:
+        _INDEXED_WEEKLY.reset(token)
+    assert actual == replace(expected, weeks=())
+
+
+def test_weekly_cache_keeps_reference_and_indexed_routes_separate():
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    snapshot, policy = _weekly_fixture()
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=snapshot.first_simulation_week, ir_policy=IRPolicy.PROJECTION_BASED,
+    )
+    execution = PreparedExecution(prepare_lineup_optimization(snapshot))
+    before, ordinary, after = execution.weekly(execution.start(initial), policy, None)
+    incoming = execution.start(initial)
+    before_new, indexed, after_new = execution.weekly(incoming, policy, None, indexed=True)
+    assert (before_new, indexed, after_new.to_reference()) == (before, ordinary, after.to_reference())
+    assert execution.kernel_counts.imports == 0
+    assert execution.kernel_counts.commits == 2
+    assert execution.kernel_counts.materializations == 2
+    assert execution.transition_misses == 2
+    _, replayed, branch = execution.weekly(execution.start(initial), policy, None, indexed=True)
+    assert replayed == indexed
+    assert branch.ledger is not after_new.ledger
+    assert execution.transition_hits == 1
+
+
+def _repeated_manager_fixture(season_limit, matchup_limit=2):
+    snapshot, policy = _weekly_fixture()
+    first = snapshot.first_simulation_week
+    records = []
+    for row in snapshot.player_weeks:
+        if row.scoring_week == first and row.player_id in {113, 313}:
+            row = replace(row, raw_projection=12.0, effective_projection=12.0,
+                          projection_class=ProjectionClass.PRESENT, effective_source=ProjectionSource.ESPN)
+        if row.scoring_week == first and row.player_id in {214, 414}:
+            row = replace(row, raw_projection=None, effective_projection=0.0,
+                          projection_class=ProjectionClass.MISSING,
+                          effective_source=ProjectionSource.MISSING_PROJECTION_POLICY)
+        records.append(row)
+    records.extend(replace(row, player_id=502, raw_projection=16.0, effective_projection=16.0)
+                   for row in records.copy() if row.player_id == 501)
+    wr = replace(next(p for p in snapshot.players if p.player_id == 214),
+                 player_id=502, acquisition_status="FREEAGENT")
+    snapshot, automatic = _owned_policy(replace(
+        snapshot, players=snapshot.players + (wr,), player_weeks=tuple(records),
+        teams=tuple(replace(team, waiver_priority=1 if team.team_id == 14 else team.team_id + 1)
+                    for team in snapshot.teams),
+        rules=replace(snapshot.rules, acquisition=replace(
+            snapshot.rules.acquisition, season_limit=season_limit, matchup_limit=matchup_limit,
+        )),
+    ))
+    counts = {team.team_id: 0 for team in snapshot.teams}
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=first, ir_policy=IRPolicy.PROJECTION_BASED,
+        season_acquisition_counts=counts, matchup_acquisition_counts=counts,
+    )
+    return snapshot, replace(policy, automatic_rosters=automatic), initial
+
+
+def _window(snapshot):
+    from fantasy_football.prepared_season import prepare_season
+
+    workspace = prepare_lineup_optimization(snapshot)
+    workspace.prepared_season = prepare_season(snapshot)
+    return workspace, IndexedWeeklyWindow(workspace.prepared_season, KernelCounts())
+
+
+@pytest.mark.parametrize(("season_limit", "matchup_limit"), [(1, 2), (2, 1), (2, 2)])
+def test_same_manager_waiver_then_free_agent_matches_reference(season_limit, matchup_limit, monkeypatch):
+    from fantasy_football import automatic_rosters
+    from fantasy_football.evolving_state import TransactionErrorCode
+
+    limit = min(season_limit, matchup_limit)
+    snapshot, policy, initial = _repeated_manager_fixture(season_limit, matchup_limit)
+    trace = []
+    value = automatic_rosters._owned_projected_value
+    add = CompactSeasonState.add_player
+
+    def track_value(snapshot, owned, week, workspace):
+        result = value(snapshot, owned, week, workspace)
+        trace.append(("value", owned, week, result))
+        return result
+
+    def track_add(state, **kwargs):
+        try:
+            add(state, **kwargs)
+        except TransactionStateError as error:
+            trace.append((kwargs, error.code, str(error)))
+            raise
+        trace.append((kwargs, None, None))
+
+    monkeypatch.setattr(automatic_rosters, "_owned_projected_value", track_value)
+    monkeypatch.setattr(CompactSeasonState, "add_player", track_add)
+    expected = execute_weekly_essential_transactions(snapshot, initial, policy)
+    expected_trace = tuple(trace)
+    trace.clear()
+    workspace, window = _window(snapshot)
+    result = execute_weekly_essential_transactions(
+        snapshot, initial, policy, lineup_workspace=workspace, _indexed=window,
+    )
+    assert result == expected
+    assert tuple(trace) == expected_trace
+    assert [(row.team_id, row.phase, row.acquired_player_id) for row in result.acquisitions] == (
+        [(14, TransactionPhase.WAIVER, 500)]
+        + ([(14, TransactionPhase.FREE_AGENT, 502)] if limit == 2 else [])
+    )
+    assert window.counts.commits == limit
+    assert result.final_waiver_priority == initial.current_waiver_priority[1:] + (14,)
+    assert result.state.initial_window_waiver_priority == initial.current_waiver_priority
+    assert dict(result.state.season_acquisition_counts)[14] == limit
+    assert dict(result.state.matchup_acquisition_counts)[14] == limit
+    if limit == 2:
+        assert any(item[0] == "value" and {500, 502} <= set(item[1]) for item in trace)
+        assert all(row.dropped_player_ids for row in result.acquisitions)
+    else:
+        label = "season" if season_limit == 1 else "matchup-period"
+        assert any(
+            item[1:] == (TransactionErrorCode.ACQUISITION_LIMIT,
+                         f"team 14 has reached {label} acquisition limit 1")
+            for item in trace
+        )
+
+
+def _waiver_trial(window):
+    trial = window.trial()
+    trial.state.drop_player(team_id=14, player_id=114, phase=TransactionPhase.WAIVER)
+    trial.state.add_player(team_id=14, player_id=500, lineup_slot_id=0, phase=TransactionPhase.WAIVER)
+    return trial
+
+
+def test_sparse_trial_rejection_and_stale_sibling_isolation():
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    _, window = _window(snapshot)
+    window.start(initial)
+    parent = window.state
+    before = parent.to_reference()
+    rejected = window.trial()
+    rejected.state.drop_player(team_id=14, player_id=114, phase=TransactionPhase.WAIVER)
+    with pytest.raises(TransactionStateError, match="not waivers"):
+        rejected.state.add_player(
+            team_id=14, player_id=501, lineup_slot_id=0, phase=TransactionPhase.WAIVER,
+        )
+    assert parent.to_reference() == before
+    winner = _waiver_trial(window)
+    sibling = _waiver_trial(window)
+    assert parent.to_reference() == before
+    with pytest.raises(ValueError, match="invalid commit ledger"):
+        window.commit(rejected, 14, True)
+    assert parent.to_reference() == before
+    records = window.commit(winner, 14, True)
+    committed = parent.to_reference()
+    assert [item.action.value for item in records] == ["drop", "add", "priority_move"]
+    assert committed.ledger == before.ledger + records
+    with pytest.raises(ValueError, match="no longer matches"):
+        window.commit(sibling, 14, True)
+    assert parent.to_reference() == committed
+
+
+@pytest.mark.parametrize("field", ["slot_by_player", "waiver_priority", "ledger"])
+def test_commit_rolls_back_every_write_on_unexpected_failure(field):
+    class FailingList(list):
+        def __setitem__(self, key, value):
+            super().__setitem__(key, value)
+            raise RuntimeError("injected post-write failure")
+
+        def extend(self, values):
+            super().extend(values)
+            raise RuntimeError("injected post-write failure")
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    _, window = _window(snapshot)
+    window.start(initial)
+    parent = window.state
+    setattr(parent, field, FailingList(getattr(parent, field)))
+    before = parent.to_reference()
+    trial = _waiver_trial(window)
+    with pytest.raises(RuntimeError, match="injected post-write failure"):
+        window.commit(trial, 14, True)
+    assert parent.to_reference() == before
+    assert window.counts.commits == 0 and not window.committed

@@ -145,6 +145,7 @@ def test_pregame_acquisition_and_baseline_with_observed_overflow(
         RuleInterpretation,
     )
     from fantasy_football.espn_adapter import capture_response
+    from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, IndexedWeeklyWindow
     from fantasy_football.live_scoring import NFLGameStatus, resolve_live_scoring_state
     from fantasy_football.monte_carlo import simulation_configuration_fingerprint
     from fantasy_football.partial_week import LockState
@@ -190,7 +191,19 @@ def test_pregame_acquisition_and_baseline_with_observed_overflow(
         retrieved_at_utc=source.retrieved_at_utc,
     )
     fixtures.loaded = replace(fixtures.loaded, raw_sources=(StoredRawResponse(response, len(raw), "gzip"),))
-    service = ApplicationService(ApplicationDependencies(fixtures))
+    class OverflowProbeService(ApplicationService):
+        def run_baseline(self, *args, **kwargs):
+            token = _INDEXED_WEEKLY.set(True)
+            try:
+                return super().run_baseline(*args, **kwargs)
+            finally:
+                _INDEXED_WEEKLY.reset(token)
+
+    def unexpected_window(*args):
+        pytest.fail("observed overflow entered the indexed weekly kernel")
+
+    monkeypatch.setattr(IndexedWeeklyWindow, "start", unexpected_window)
+    service = OverflowProbeService(ApplicationDependencies(fixtures))
     request = _action_request(snapshot).model_copy(update={
         "candidate_search": UnifiedCandidateConfiguration(
             requesting_team_id=1, action_families=("acquisition",),
@@ -256,7 +269,9 @@ def test_pregame_acquisition_and_baseline_with_observed_overflow(
                 json.dumps(stale), submitted_baseline.run_id,
             ))
         assert shared_forecast(service, store, baseline.snapshot) is None
-        assert not coordinator.ensure_baseline(baseline, automatic=True).reused
+        replacement = coordinator.ensure_baseline(baseline, automatic=True)
+        assert not replacement.reused
+        assert _wait(store, replacement.run_id).status == "completed"
     finally:
         assert coordinator.close()
 

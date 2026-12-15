@@ -456,11 +456,12 @@ def reconcile_ir(snapshot, state, eligible_teams, workspace, prepared, ownership
     return state
 
 
-def drop_candidates(snapshot, state, team_id, ownership):
+def drop_candidates(snapshot, state, team_id, ownership, *, team_roster=None):
     """Ordered per-position lists; callers advance only on a legality failure."""
     players = {item.player_id: item for item in snapshot.players}
     groups = {}
-    for entry in state.roster_entries:
+    entries = state.roster_entries if team_roster is None else team_roster
+    for entry in entries:
         if entry.team_id != team_id:
             continue
         player = players[entry.player_id]
@@ -496,31 +497,36 @@ def _full_acquisition_slots(snapshot, team_roster, ordinary_slots, reserve_slot_
     )
 
 
-def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, ownership):
+def acquisition_plans(
+    snapshot, state, team_id, phase, workspace, prepared, ownership, *,
+    indexed=None, before=None,
+):
     """Scarcity first, weekly projection second; marginal value selects drops."""
     from fantasy_football.weekly_transactions import _Plan, _PlanDiagnostics
 
-    before = optimize_starting_lineup(
-        snapshot,
-        team_id,
-        state.scoring_week,
-        roster_entries=state.roster_entries,
-        workspace=workspace,
-    )
-    compact = CompactSeasonState.from_reference(prepared, state)
+    if indexed is None:
+        before = optimize_starting_lineup(
+            snapshot, team_id, state.scoring_week, roster_entries=state.roster_entries,
+            workspace=workspace,
+        )
+        compact = CompactSeasonState.from_reference(prepared, state)
+        availability = state.availability
+    else:
+        compact = indexed.state
+        availability = compact.availability_by_player
     players = workspace.players
     wanted = (
         AcquisitionAvailability.WAIVERS
         if phase is TransactionPhase.WAIVER
         else AcquisitionAvailability.FREE_AGENT
     )
-    slots, eligible = workspace.acquisition_preparation(state.scoring_week)
-    records = workspace.week_records[state.scoring_week]
+    slots, eligible = workspace.acquisition_preparation(compact.scoring_week)
+    records = workspace.week_records[compact.scoring_week]
     available = [
         item.player_id
-        for item in state.availability
+        for item in availability
         if item.status is wanted
-        and item.prohibited_cycle_id != state.cycle_id
+        and item.prohibited_cycle_id != compact.cycle_id
         and item.player_id in eligible
     ]
     vacancies = tuple(item.slot.lineup_slot_id for item in before.vacancies)
@@ -570,8 +576,12 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
     ordinary = slots.ordinary
     full_slots = frozenset()
     drop_slots = {}
+    team_roster = None
     if available:
-        team_roster = workspace.team_roster(state.roster_entries, team_id)
+        team_roster = (
+            workspace.team_roster(state.roster_entries, team_id)
+            if indexed is None else compact.team_roster(team_id)
+        )
         full_slots = _full_acquisition_slots(
             snapshot, team_roster, ordinary, workspace.reserve_slot_ids
         )
@@ -579,6 +589,11 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
             drop_slots = {
                 entry.player_id: entry.lineup_slot_id for entry in team_roster
             }
+    team_index = prepared.team_index(team_id) if indexed is not None else None
+    team_indices = (
+        {prepared.player_index(row.player_id) for row in team_roster}
+        if indexed is not None and team_roster is not None else None
+    )
     attempts = evaluations = 0
     for pid in available:
 
@@ -593,7 +608,8 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
                 # ownership and drop permission before any paired add.
                 if slot in full_slots and slot != drop_slots.get(drop_id):
                     continue
-                branch = compact.fork()
+                trial = indexed.trial() if indexed is not None else None
+                branch = compact.fork() if trial is None else trial.state
                 try:
                     if drop_id is not None:
                         branch.drop_player(
@@ -604,12 +620,13 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
                     )
                     after = optimize_candidate_lineup(
                         snapshot,
-                        state.scoring_week,
-                        _compact_ordinary_ids(branch, team_id),
+                        compact.scoring_week,
+                        _compact_ordinary_ids(branch, team_id)
+                        if trial is None else trial.ordinary_ids(team_index, team_indices),
                         workspace=workspace,
                     )
                     if len(after.vacant_slots) < before.vacancy_count:
-                        return branch, after
+                        return (branch if trial is None else trial), after
                 except TransactionStateError as error:
                     if error.code in {
                         TransactionErrorCode.AUTHORIZATION_UNRESOLVED,
@@ -624,7 +641,12 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
         if direct is not None:
             choices.append((direct, None))
         else:
-            for group in drop_candidates(snapshot, state, team_id, ownership):
+            # Before the first commit, preserve the source order for any drop
+            # permission error. Subsequent winners use canonical roster order.
+            drop_roster = team_roster if indexed is not None and indexed.committed else None
+            for group in drop_candidates(
+                snapshot, state, team_id, ownership, team_roster=drop_roster,
+            ):
                 for drop_id in group:
                     candidate = acquire(drop_id)
                     if candidate is not None:
@@ -635,8 +657,9 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
             for (candidate, after), dropped in choices:
                 value, exact_value = _owned_projected_value(
                     snapshot,
-                    _compact_ordinary_ids(candidate, team_id),
-                    state.scoring_week,
+                    _compact_ordinary_ids(candidate, team_id)
+                    if indexed is None else candidate.ordinary_ids(team_index, team_indices),
+                    compact.scoring_week,
                     workspace,
                 )
                 evaluations += 1
@@ -648,7 +671,7 @@ def acquisition_plans(snapshot, state, team_id, phase, workspace, prepared, owne
                 scored.append((key, candidate, after, value, exact_value))
             key, candidate, after, value, exact_value = min(scored, key=lambda item: item[0])
             plan = _Plan(
-                candidate.to_reference(),
+                candidate.to_reference() if indexed is None else candidate,
                 pid,
                 before.vacancy_count,
                 len(after.vacant_slots),

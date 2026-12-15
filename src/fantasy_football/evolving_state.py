@@ -1117,15 +1117,24 @@ def apply_successful_waiver_priority(
     before = state.current_waiver_priority
     if team_id not in before:
         _fail(f"unknown waiver-priority team {team_id}")
-    after = tuple(item for item in before if item != team_id) + (team_id,)
-    result = replace(state, current_waiver_priority=after)
-    result = _append(
-        result, phase=TransactionPhase.WAIVER, action=TransactionAction.PRIORITY_MOVE,
-        team_id=team_id, player_id=None, priority_before=before, priority_after=after,
-        assumption_ids=("successful_traditional_claim_moves_to_last",),
+    record = _successful_waiver_record(
+        len(state.ledger) + 1, state.scoring_week, state.cycle_id, before, team_id,
+    )
+    result = replace(
+        state, current_waiver_priority=record.priority_after,
+        ledger=state.ledger + (record,),
     )
     validate_evolving_state(result, snapshot)
     return result
+
+
+def _successful_waiver_record(sequence, week, cycle, before, team_id):
+    after = tuple(item for item in before if item != team_id) + (team_id,)
+    return TransactionRecord(
+        sequence, week, cycle, TransactionPhase.WAIVER, TransactionAction.PRIORITY_MOVE,
+        team_id, None, None, None, None, None, None, None, None, before, after,
+        None, None, ("successful_traditional_claim_moves_to_last",),
+    )
 
 
 def apply_failed_waiver_claim(

@@ -34,6 +34,7 @@ from fantasy_football.evolving_state import (
     place_on_ir,
     validate_evolving_state,
 )
+from fantasy_football.indexed_weekly import AcquisitionTrial, IndexedWeeklyWindow
 from fantasy_football.lineup_optimizer import (
     LineupOptimizationWorkspace,
     optimize_starting_lineup,
@@ -177,7 +178,7 @@ class WeeklyTransactionResult:
 
 @dataclass(frozen=True, slots=True)
 class _Plan:
-    state: EvolvingLeagueState
+    state: EvolvingLeagueState | AcquisitionTrial
     player_id: int
     before_vacancies: int
     after_vacancies: int
@@ -1022,6 +1023,7 @@ def execute_weekly_essential_transactions(
     experimental_indexed_coverage: bool = False,
     experimental_compact_corrections: bool = False,
     lineup_workspace: LineupOptimizationWorkspace | None = None,
+    _indexed: IndexedWeeklyWindow | None = None,
 ) -> WeeklyTransactionResult:
     """Execute one immutable sequential weekly waiver/free-agent window.
 
@@ -1032,6 +1034,16 @@ def execute_weekly_essential_transactions(
 
     validate_snapshot(snapshot)
     validate_evolving_state(state, snapshot)
+    if _indexed is not None:
+        _indexed.counts.boundary_validations += 1
+        if (
+            _indexed.prepared.snapshot is not snapshot
+            or state.ir_policy is not IRPolicy.PROJECTION_BASED
+            or policy.automatic_rosters is None
+            or policy.waiver_boundary is not WaiverBoundaryPolicy.MODELED_WEEKLY_V1
+            or any(has_overflow_permission(state, team) for team in state.current_waiver_priority)
+        ):
+            raise WeeklyTransactionError("unsupported indexed weekly input")
     require_supported_transaction_rules(snapshot)
     if (
         state.scoring_week < snapshot.first_simulation_week
@@ -1098,6 +1110,11 @@ def execute_weekly_essential_transactions(
             ownership,
         )
 
+    if _indexed is not None:
+        if _indexed.prepared is not experimental_prepared:
+            raise WeeklyTransactionError("indexed weekly preparation identity changed")
+        _indexed.start(current)
+
     def run_phase(phase: TransactionPhase, order_factory) -> tuple[int, int]:
         nonlocal current, total_candidates, total_corrections, total_attempted
         nonlocal total_unique_legal, total_evaluations, valuation_seconds
@@ -1110,12 +1127,12 @@ def execute_weekly_essential_transactions(
                 team_id for team_id in order_factory(current) if team_id in eligible
             )
             for team_id in order:
-                lineup = optimize_starting_lineup(
-                    snapshot,
-                    team_id,
-                    current.scoring_week,
-                    roster_entries=current.roster_entries,
-                    workspace=lineup_workspace,
+                lineup = (
+                    _indexed.lineup(lineup_workspace, team_id) if _indexed is not None
+                    else optimize_starting_lineup(
+                        snapshot, team_id, current.scoring_week,
+                        roster_entries=current.roster_entries, workspace=lineup_workspace,
+                    )
                 )
                 if lineup.vacancy_count == 0:
                     decisions.append(
@@ -1155,6 +1172,8 @@ def execute_weekly_essential_transactions(
                         lineup_workspace,
                         experimental_prepared,
                         ownership,
+                        indexed=_indexed,
+                        before=lineup,
                     )
                 else:
                     (
@@ -1214,13 +1233,18 @@ def execute_weekly_essential_transactions(
                     if outcome is DecisionOutcome.UNRESOLVED_VALUATION:
                         return pass_number, successes
                     continue
-                before = current
-                current = selected.state
-                if phase is TransactionPhase.WAIVER:
-                    current = apply_successful_waiver_priority(
-                        current, snapshot, team_id=team_id
+                if _indexed is None:
+                    before = current
+                    current = selected.state
+                    if phase is TransactionPhase.WAIVER:
+                        current = apply_successful_waiver_priority(
+                            current, snapshot, team_id=team_id
+                        )
+                    records = _ledger_delta(before, current)
+                else:
+                    records = _indexed.commit(
+                        selected.state, team_id, phase is TransactionPhase.WAIVER,
                     )
-                records = _ledger_delta(before, current)
                 dropped = tuple(
                     sorted(
                         record.player_id
@@ -1289,7 +1313,9 @@ def execute_weekly_essential_transactions(
     if policy.waiver_boundary is WaiverBoundaryPolicy.MODELED_WEEKLY_V1:
         waiver_passes, waiver_successes = run_phase(
             TransactionPhase.WAIVER,
-            lambda current_state: current_state.current_waiver_priority,
+            lambda current_state: (
+                current_state.current_waiver_priority if _indexed is None else _indexed.priority()
+            ),
         )
     else:
         waiver_passes, waiver_successes = 0, 0
@@ -1335,6 +1361,9 @@ def execute_weekly_essential_transactions(
         (0, 0) if decisions and decisions[-1].outcome is DecisionOutcome.UNRESOLVED_VALUATION
         else run_phase(TransactionPhase.FREE_AGENT, lambda _current_state: free_agent_order)
     )
+    if _indexed is not None:
+        current = _indexed.finish(current)
+        _indexed.counts.boundary_validations += 1
     validate_evolving_state(current, snapshot)
     assumptions = (
         "essential_coverage_improvement_only_v1",

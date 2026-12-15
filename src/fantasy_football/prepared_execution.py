@@ -20,6 +20,7 @@ from fantasy_football.evolving_state import (
     advance_cycle,
     validate_evolving_state,
 )
+from fantasy_football.indexed_weekly import IndexedWeeklyWindow, KernelCounts
 from fantasy_football.lineup_optimizer import optimize_starting_lineup
 from fantasy_football.prepared_season import prepare_season
 from fantasy_football.weekly_engine import _regular_matchups, _regular_transition
@@ -58,6 +59,7 @@ class PreparedExecution:
         self.no_action_weeks = 0
         self.initial_references = {}
         self.initial_arrays = {}
+        self.kernel_counts = KernelCounts()
 
     def roster(self, state):
         key = (
@@ -221,7 +223,7 @@ class PreparedExecution:
             before,
         )
 
-    def weekly(self, state, policy, eligible):
+    def weekly(self, state, policy, eligible, *, indexed=False):
         from fantasy_football.weekly_transactions import (
             execute_weekly_essential_transactions,
         )
@@ -247,19 +249,31 @@ class PreparedExecution:
             state.source.assumption_ids,
             policy,
             eligible,
+            indexed,
         )
         cached = self.transitions.get(key)
         if cached is None:
             self.transition_misses += 1
             before = self.reference_state(state)
+            window = None
+            if indexed:
+                self.kernel_counts.materializations += 1
+                window = IndexedWeeklyWindow(
+                    self.prepared, self.kernel_counts, incoming=state, reference=before,
+                )
             result = execute_weekly_essential_transactions(
                 self.snapshot,
                 before,
                 policy,
                 eligible_team_ids=eligible,
                 lineup_workspace=self.workspace,
+                _indexed=window,
             )
-            after = self.start(result.state)
+            if window is None:
+                after = self.start(result.state)
+            else:
+                after = window.state
+                after.source = result.state
             cached = before, result, after
             self._put(self.transitions, key, cached)
         else:

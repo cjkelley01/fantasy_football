@@ -135,6 +135,17 @@ class CompactSeasonState:
             self.matchup_period_id,
         )
 
+    def team_roster(self, team_id: int) -> tuple[RosterEntry, ...]:
+        prepared = self.prepared
+        team = prepared.team_index(team_id)
+        return tuple(
+            RosterEntry(
+                prepared.player_ids[player], team_id,
+                prepared.slot_ids[self.slot_by_player[player]], self.raw_owner_by_player[player],
+            )
+            for player, owner in enumerate(self.owner_by_player) if owner == team
+        )
+
     def to_reference(self) -> EvolvingLeagueState:
         """Reconstruct every reference field, preserving provenance and ledger."""
         prepared = self.prepared
