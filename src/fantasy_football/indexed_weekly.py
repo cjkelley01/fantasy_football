@@ -58,10 +58,26 @@ class _LedgerTail:
         self.records.append(record)
 
 
+@dataclass(frozen=True, slots=True)
+class AcquisitionTrialInput:
+    team_id: int
+    acquired_player_id: int
+    destination_slot_id: int
+    drop_player_id: int | None
+    phase: TransactionPhase
+
+
+@dataclass(frozen=True, slots=True)
+class HorizonRosterInput:
+    first_week: int
+    ordinary_player_ids: tuple[int, ...]
+
+
 class AcquisitionTrial:
     def __init__(self, parent):
         self.parent = parent
         self.source = parent.source
+        self.team_index_rows = parent.team_index_rows
         self.boundary = (parent.scoring_week, parent.cycle_id, parent.matchup_period_id)
         self.tail = _LedgerTail(parent.ledger)
         self.vectors = {
@@ -75,19 +91,29 @@ class AcquisitionTrial:
             initial_waiver_priority=tuple(parent.initial_waiver_priority),
         )
 
-    def ordinary_ids(self, team, team_indices):
+    def apply(self, request: AcquisitionTrialInput) -> None:
+        """Apply the exact ordered drop/add against an isolated candidate state."""
+        if request.drop_player_id is not None:
+            self.state.drop_player(
+                team_id=request.team_id, player_id=request.drop_player_id, phase=request.phase,
+            )
+        self.state.add_player(
+            team_id=request.team_id, player_id=request.acquired_player_id,
+            lineup_slot_id=request.destination_slot_id, phase=request.phase,
+        )
+
+    def valuation_input(self, team: int) -> HorizonRosterInput:
         state = self.state
         prepared = state.prepared
-        candidates = team_indices | self.vectors["owner_by_player"].changes.keys()
-        return tuple(
-            prepared.player_ids[i] for i in sorted(candidates)
-            if state.owner_by_player[i] == team
-            and prepared.slot_kinds[state.slot_by_player[i]] != "reserve"
-        )
+        return HorizonRosterInput(state.scoring_week, tuple(
+            prepared.player_ids[i] for i in state.team_players(team)
+            if prepared.slot_kinds[state.slot_by_player[i]] != "reserve"
+        ))
 
     def changes_for(self, parent, team_id, phase):
         if (
             parent is not self.parent or parent.source is not self.source
+            or parent.team_index_rows is not self.team_index_rows
             or (parent.scoring_week, parent.cycle_id, parent.matchup_period_id) != self.boundary
             or parent.ledger is not self.tail.base or len(parent.ledger) != self.tail.start
             or tuple(parent.waiver_priority) != self.state.waiver_priority
@@ -122,6 +148,7 @@ class IndexedWeeklyWindow:
         self.committed = False
         self.incoming = incoming
         self.reference = reference
+        self._initial_team_rosters = None
 
     def start(self, state):
         if self.state is not None:
@@ -134,6 +161,7 @@ class IndexedWeeklyWindow:
         else:
             self.state = CompactSeasonState.from_reference(self.prepared, state)
             self.counts.imports += 1
+        self.state.enable_team_indexes()
 
     def trial(self):
         self.counts.candidate_deltas += 1
@@ -145,12 +173,27 @@ class IndexedWeeklyWindow:
     def lineup(self, workspace, team_id):
         return indexed_lineup(self.state, workspace, team_id)
 
+    def drop_roster(self, team_id):
+        if self.committed:
+            return self.state.team_roster(team_id)
+        # Before the first winner, the reference's source order governs the
+        # first permission error. Index that order at most once per window.
+        if self._initial_team_rosters is None:
+            teams = {key: [] for key in self.prepared.team_ids}
+            for entry in self.state.source.roster_entries:
+                teams[entry.team_id].append(entry)
+            self._initial_team_rosters = teams
+        return self._initial_team_rosters[team_id]
+
     def commit(self, trial, team_id, waiver):
         state = self.state
         start = len(state.ledger)
         phase = TransactionPhase.WAIVER if waiver else TransactionPhase.FREE_AGENT
         cells, records = trial.changes_for(state, team_id, phase)
         before_priority = state.waiver_priority.copy() if waiver else None
+        previous_indexes = state.team_index_rows
+        next_indexes = trial.state.team_index_rows
+        next_commit_count = self.counts.commits + 1
         if waiver:
             team = self.prepared.team_index(team_id)
             priority = self.priority()
@@ -169,15 +212,17 @@ class IndexedWeeklyWindow:
             if waiver:
                 state.waiver_priority[:] = after_priority
             state.ledger.extend(records)
+            state.team_index_rows = next_indexes
         except BaseException:
             for vector, index, previous, _ in cells:
                 list.__setitem__(vector, index, previous)
             if waiver:
                 list.__setitem__(state.waiver_priority, slice(None), before_priority)
             list.__delitem__(state.ledger, slice(start, None))
+            state.team_index_rows = previous_indexes
             raise
         self.committed = True
-        self.counts.commits += 1
+        self.counts.commits = next_commit_count
         return records
 
     def finish(self, unchanged):

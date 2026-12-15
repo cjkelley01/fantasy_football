@@ -326,6 +326,19 @@ Mode-separated weekly caches and worker-local selection preserve public
 request, numerical and checkpoint identity. WR-008 performance and promotion
 remain unverified.
 
+The indexed route also carries immutable per-team membership, slot counts and
+position counts on each path. Acquisition and correction branches update only
+affected team rows. Winning trials install the new rows with the existing
+atomic state/ledger commit, and a failed write restores the original rows.
+Unchanged weeks and cache forks share the immutable rows. A changed
+authoritative release or reserve boundary rebuilds them from validated state.
+Typed acquisition inputs describe the acting team, add/drop, slot and phase.
+The horizon interface carries the exact scoring-week start and sorted ordinary
+player identities to the existing lineup solver and valuation arithmetic.
+Indexed feasibility, legality and lineup selection consume team-local views.
+Weekly cache keys, availability eligibility and validated reference outputs
+still use their existing complete-state contracts.
+
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128

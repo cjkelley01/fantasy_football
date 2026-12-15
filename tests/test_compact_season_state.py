@@ -1,5 +1,7 @@
 """Differential gates for the isolated compact state representation."""
 
+import pytest
+
 from fantasy_football.compact_season_state import CompactSeasonState
 from fantasy_football.evolving_state import (
     IRPolicy,
@@ -294,7 +296,8 @@ def test_native_acquisition_rejections_match_reference_across_slots_and_players(
                     assert compact.to_reference() == expected
 
 
-def test_native_ir_placement_matches_reference_when_legal() -> None:
+@pytest.mark.parametrize("indexed", [False, True])
+def test_native_ir_placement_matches_reference_when_legal(indexed) -> None:
     from dataclasses import replace
 
     from fantasy_football.evolving_state import place_on_ir
@@ -335,6 +338,11 @@ def test_native_ir_placement_matches_reference_when_legal() -> None:
         reserve_slot_id=reserve.slot_id,
     )
     compact = CompactSeasonState.from_reference(prepare_season(snapshot), reference)
+    if indexed:
+        compact.enable_team_indexes()
+        from tests.test_indexed_weekly import _assert_team_indexes
+
+
     compact.place_on_ir(
         team_id=entry.team_id,
         player_id=entry.player_id,
@@ -342,6 +350,8 @@ def test_native_ir_placement_matches_reference_when_legal() -> None:
     )
     assert compact.to_reference() == expected
     validate_evolving_state(compact.to_reference(), snapshot)
+    if indexed:
+        _assert_team_indexes(compact, expected)
 
 
 def test_native_ir_placement_wrong_owner_is_atomic() -> None:
@@ -388,7 +398,8 @@ def test_compact_fork_isolates_candidate_mutations() -> None:
     assert len(fork.ledger) == len(compact.ledger) + 1
 
 
-def test_native_ir_activation_matches_reference_after_placement() -> None:
+@pytest.mark.parametrize("indexed", [False, True])
+def test_native_ir_activation_matches_reference_after_placement(indexed) -> None:
     from dataclasses import replace
 
     import pytest
@@ -438,6 +449,11 @@ def test_native_ir_activation_matches_reference_after_placement() -> None:
         ordinary_slot_id=entry.lineup_slot_id,
     )
     compact = CompactSeasonState.from_reference(prepare_season(snapshot), placed)
+    if indexed:
+        compact.enable_team_indexes()
+        from tests.test_indexed_weekly import _assert_team_indexes
+
+
     with pytest.raises(TransactionStateError, match="not ordinary configured capacity"):
         compact.activate_from_ir(
             team_id=entry.team_id,
@@ -452,3 +468,5 @@ def test_native_ir_activation_matches_reference_after_placement() -> None:
     )
     assert compact.to_reference() == expected
     validate_evolving_state(compact.to_reference(), snapshot)
+    if indexed:
+        _assert_team_indexes(compact, expected)

@@ -513,8 +513,137 @@ def test_commit_rolls_back_every_write_on_unexpected_failure(field):
     parent = window.state
     setattr(parent, field, FailingList(getattr(parent, field)))
     before = parent.to_reference()
+    indexes = parent.team_index_rows
     trial = _waiver_trial(window)
+    assert trial.state.team_index_rows is not indexes
     with pytest.raises(RuntimeError, match="injected post-write failure"):
         window.commit(trial, 14, True)
     assert parent.to_reference() == before
+    assert parent.team_index_rows is indexes
     assert window.counts.commits == 0 and not window.committed
+
+
+def _assert_team_indexes(state, reference):
+    from collections import Counter
+
+    prepared = state.prepared
+    for team_id in prepared.team_ids:
+        entries = tuple(sorted(
+            (row for row in reference.roster_entries if row.team_id == team_id),
+            key=lambda row: row.player_id,
+        ))
+        team = prepared.team_index(team_id)
+        slot_counts = Counter(row.lineup_slot_id for row in entries)
+        pos_counts = Counter(
+            prepared.player_positions[prepared.player_index(row.player_id)] for row in entries
+        )
+        assert state.team_roster(team_id) == entries
+        assert state.team_index_rows[team].slots == tuple(slot_counts[slot] for slot in prepared.slot_ids)
+        assert dict(state.team_index_rows[team].positions) == dict(pos_counts)
+
+
+def test_team_indexes_persist_across_week_and_unchanged_cache_paths(monkeypatch):
+    from fantasy_football import compact_season_state
+    from fantasy_football.evolving_state import advance_cycle
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    snapshot, policy, initial = _repeated_manager_fixture(2)
+    workspace = prepare_lineup_optimization(snapshot)
+    builds = []
+    build = compact_season_state.build_team_rosters
+
+    def count_build(*args):
+        builds.append(None)
+        return build(*args)
+
+    monkeypatch.setattr(compact_season_state, "build_team_rosters", count_build)
+    execution = PreparedExecution(workspace)
+    execution.initial_references[IRPolicy.PROJECTION_BASED] = initial
+    start = execution.start(initial, indexed=True)
+    sibling = execution.start(initial, indexed=True)
+    assert len(builds) == 1 and start.team_index_rows is sibling.team_index_rows
+    _assert_team_indexes(start, initial)
+    _, result, after = execution.weekly(start, policy, None, indexed=True)
+    assert result == execute_weekly_essential_transactions(snapshot, initial, policy)
+    _assert_team_indexes(after, result.state)
+    _assert_team_indexes(sibling, initial)
+    _, result_cached, cached = execution.weekly(sibling, policy, None, indexed=True)
+    assert result_cached == result and cached.team_index_rows is after.team_index_rows
+    assert cached.owner_by_player is not after.owner_by_player
+    next_week = after.scoring_week + 1
+    previous_indexes = after.team_index_rows
+    execution.advance(after, next_week)
+    advanced = advance_cycle(
+        result.state, snapshot, cycle_id=after.cycle_id, scoring_week=next_week,
+    )
+    assert after.to_reference() == advanced
+    assert after.team_index_rows is previous_indexes
+    _assert_team_indexes(after, advanced)
+    # The following weekly reference release boundary may replace the compact state.
+    _, next_result, next_state = execution.weekly(after, policy, None, indexed=True)
+    assert next_result == execute_weekly_essential_transactions(snapshot, advanced, policy)
+    _assert_team_indexes(next_state, next_result.state)
+    assert len(builds) == 2  # initial preparation and the changed authoritative release boundary
+
+
+def test_indexed_trials_and_scoring_do_not_scan_owner_vector():
+    from fantasy_football.compact_weekly_search import optimistic_coverage_possible
+    from fantasy_football.indexed_weekly import indexed_lineup
+    from fantasy_football.lineup_optimizer import optimize_starting_lineup
+
+    class NoOwnerScan(list):
+        def __iter__(self):
+            pytest.fail("indexed team operation scanned the league owner vector")
+
+    snapshot, _, initial = _repeated_manager_fixture(2)
+    workspace, window = _window(snapshot)
+    window.start(initial)
+    parent = window.state
+    parent.owner_by_player = NoOwnerScan(parent.owner_by_player)
+    team = parent.prepared.team_index(14)
+    exact = optimize_starting_lineup(snapshot, 14, initial.scoring_week, workspace=workspace)
+    assert indexed_lineup(parent, workspace, 14) == exact
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    assert not PreparedExecution(workspace).no_actions(parent, None)
+    slots, eligible = workspace.acquisition_preparation(initial.scoring_week)
+    assert optimistic_coverage_possible(
+        parent.prepared, parent, team_id=14, candidate_id=500,
+        baseline_filled=exact.filled_starting_slot_count,
+        starting_slot_ids=slots.starters, projected_available=eligible,
+    )
+    illegal = window.trial()
+    ordinary = next(slot for slot, _ in slots.ordinary if slot == 0)
+    with pytest.raises(TransactionStateError, match="exceeds capacity"):
+        illegal.state.add_player(
+            team_id=14, player_id=500, lineup_slot_id=ordinary, phase=TransactionPhase.WAIVER,
+        )
+    trial = _waiver_trial(window)
+    assert 500 in trial.valuation_input(team).ordinary_player_ids
+    assert 114 not in trial.valuation_input(team).ordinary_player_ids
+    assert 114 in {row.player_id for row in parent.team_roster(14)}
+    window.commit(trial, 14, True)
+    assert 500 in {row.player_id for row in parent.team_roster(14)}
+
+
+def test_distinct_waiver_histories_keep_distinct_indexed_rosters():
+    from fantasy_football.prepared_execution import PreparedExecution
+
+    snapshot, policy = _weekly_fixture()
+    initial = initialize_evolving_state(
+        snapshot, scoring_week=snapshot.first_simulation_week, ir_policy=IRPolicy.PROJECTION_BASED,
+    )
+    altered_priority = tuple(reversed(initial.current_waiver_priority))
+    alternate = replace(
+        initial, current_waiver_priority=altered_priority,
+        initial_window_waiver_priority=altered_priority,
+    )
+    execution = PreparedExecution(prepare_lineup_optimization(snapshot))
+    outcomes = []
+    for state in (initial, alternate):
+        _, actual, indexed = execution.weekly(execution.start(state, indexed=True), policy, None, indexed=True)
+        assert actual == execute_weekly_essential_transactions(snapshot, state, policy)
+        _assert_team_indexes(indexed, actual.state)
+        outcomes.append(actual.state.roster_entries)
+    assert outcomes[0] != outcomes[1]
+    assert execution.transition_misses == 2

@@ -20,7 +20,7 @@ from fantasy_football.evolving_state import (
     advance_cycle,
     validate_evolving_state,
 )
-from fantasy_football.indexed_weekly import IndexedWeeklyWindow, KernelCounts
+from fantasy_football.indexed_weekly import IndexedWeeklyWindow, KernelCounts, indexed_lineup
 from fantasy_football.lineup_optimizer import optimize_starting_lineup
 from fantasy_football.prepared_season import prepare_season
 from fantasy_football.weekly_engine import _regular_matchups, _regular_transition
@@ -83,16 +83,30 @@ class PreparedExecution:
         ):
             return False
         players = self.workspace.players
-        for entry in self.roster(state):
-            if entry.lineup_slot_id in self.workspace.reserve_slot_ids or (
-                self.reserve_enabled
-                and players[entry.player_id].injury_status in {"OUT", "IR"}
-            ):
-                return False
         teams = self.prepared.team_ids if eligible is None else eligible
+        if state.team_index_rows is None:
+            roster = self.roster(state)
+            assignments = ((entry.player_id, entry.lineup_slot_id) for entry in roster)
+        else:
+            assignments = (
+                (self.prepared.player_ids[i], self.prepared.slot_ids[state.slot_by_player[i]])
+                for row in state.team_index_rows for i in row.players
+            )
+        if any(
+            slot in self.workspace.reserve_slot_ids or (
+                self.reserve_enabled and players[player].injury_status in {"OUT", "IR"}
+            )
+            for player, slot in assignments
+        ):
+            return False
+        lineups = (
+            self.lineups(roster, state.scoring_week, teams)
+            if state.team_index_rows is None
+            else (indexed_lineup(state, self.workspace, team) for team in sorted(teams))
+        )
         if all(
             lineup.vacancy_count == 0
-            for lineup in self.lineups(self.roster(state), state.scoring_week, teams)
+            for lineup in lineups
         ):
             self.no_action_weeks += 1
             return True
@@ -105,15 +119,20 @@ class PreparedExecution:
         while len(cache) > 256:
             cache.popitem(last=False)
 
-    def start(self, reference):
+    def start(self, reference, *, indexed=False):
         for policy, initial in self.initial_references.items():
             if reference is initial:
-                if policy not in self.initial_arrays:
-                    self.initial_arrays[policy] = CompactSeasonState.from_reference(
-                        self.prepared, reference
-                    )
-                return self.initial_arrays[policy].fork()
-        return CompactSeasonState.from_reference(self.prepared, reference)
+                key = policy, indexed
+                if key not in self.initial_arrays:
+                    prepared = CompactSeasonState.from_reference(self.prepared, reference)
+                    if indexed:
+                        prepared.enable_team_indexes()
+                    self.initial_arrays[key] = prepared
+                return self.initial_arrays[key].fork()
+        state = CompactSeasonState.from_reference(self.prepared, reference)
+        if indexed:
+            state.enable_team_indexes()
+        return state
 
     def reference_state(self, state):
         """Materialize the compact state, retaining the source roster order."""
