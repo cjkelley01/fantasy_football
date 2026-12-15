@@ -339,6 +339,16 @@ Indexed feasibility, legality and lineup selection consume team-local views.
 Weekly cache keys, availability eligibility and validated reference outputs
 still use their existing complete-state contracts.
 
+The default-off path kernel shares immutable owner, slot, raw-owner and
+availability buffers on initial and weekly cache forks. Freeze and fork reject
+mixed mutable and immutable player buffers. Candidate deltas replace only
+edited player buffers at commit; untouched buffers are shared.
+Priority, counters and the ledger retain isolated mutable copies. The weekly
+key reuses the buffers' cached component hashes, but still compares exact
+contents and includes source roster order, evidence, priority, counters,
+ledger and execution mode. These storage changes do not enter request,
+checkpoint or analytical identity. There is no cache lifetime change.
+
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128

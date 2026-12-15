@@ -26,6 +26,7 @@ from fantasy_football.evolving_state import (
     TransactionStateError,
     _validate_drop_permission,
 )
+from fantasy_football.path_arrays import PATH_ARRAY_FIELDS, PathArray
 from fantasy_football.prepared_season import PreparedSeason
 from fantasy_football.team_roster_index import TeamRosterIndex, build_team_rosters
 from fantasy_football.observed_overflow import has_overflow_permission
@@ -48,10 +49,10 @@ class _IRTrialRoster:
 class CompactSeasonState:
     prepared: PreparedSeason
     source: EvolvingLeagueState
-    owner_by_player: list[int]
-    slot_by_player: list[int]
-    raw_owner_by_player: list[int | None]
-    availability_by_player: list[PlayerAvailability]
+    owner_by_player: list[int] | PathArray[int]
+    slot_by_player: list[int] | PathArray[int]
+    raw_owner_by_player: list[int | None] | PathArray[int | None]
+    availability_by_player: list[PlayerAvailability] | PathArray[PlayerAvailability]
     waiver_priority: list[int]
     initial_waiver_priority: list[int]
     season_acquisitions: list[int | None]
@@ -115,19 +116,26 @@ class CompactSeasonState:
             state.current_matchup_period_id,
         )
 
+    def _player_arrays(self):
+        arrays = tuple(getattr(self, name) for name in PATH_ARRAY_FIELDS)
+        frozen_count = sum(isinstance(array, PathArray) for array in arrays)
+        if frozen_count not in (0, len(arrays)):
+            raise ValueError("compact player arrays must be all immutable or all mutable")
+        return arrays, bool(frozen_count)
+
     def fork(self) -> CompactSeasonState:
         """Isolated compact branch for candidate exploration.
 
         Copy only mutable per-path arrays. Immutable prepared data and the
         canonical source metadata are shared; neither is modified by a fork.
         """
+        arrays, frozen = self._player_arrays()
+        if not frozen:
+            arrays = tuple(array.copy() for array in arrays)
         return type(self)(
             self.prepared,
             self.source,
-            self.owner_by_player.copy(),
-            self.slot_by_player.copy(),
-            self.raw_owner_by_player.copy(),
-            self.availability_by_player.copy(),
+            *arrays,
             self.waiver_priority.copy(),
             self.initial_waiver_priority.copy(),
             self.season_acquisitions.copy(),
@@ -138,6 +146,14 @@ class CompactSeasonState:
             self.matchup_period_id,
             self.team_index_rows,
         )
+
+    def freeze_path_arrays(self) -> None:
+        """Admit immutable player storage at an indexed coordinator boundary."""
+        arrays, frozen = self._player_arrays()
+        if not frozen:
+            replacements = tuple(PathArray(tuple(array)) for array in arrays)
+            for name, replacement in zip(PATH_ARRAY_FIELDS, replacements, strict=True):
+                setattr(self, name, replacement)
 
     def team_roster(self, team_id: int) -> tuple[RosterEntry, ...]:
         prepared = self.prepared
@@ -178,6 +194,8 @@ class CompactSeasonState:
         )
 
     def _set_assignment(self, player: int, team: int, slot: int, raw_owner: int | None):
+        if isinstance(self.owner_by_player, PathArray):
+            raise ValueError("immutable path assignment requires an isolated acquisition trial")
         rows = self.team_index_rows
         if rows is not None:
             prior_team = self.owner_by_player[player]
@@ -861,6 +879,8 @@ class CompactSeasonState:
         updated = type(self).from_reference(self.prepared, result)
         if self.team_index_rows is not None:
             updated.enable_team_indexes()
+        if isinstance(self.owner_by_player, PathArray):
+            updated.freeze_path_arrays()
         for name in (
             "source",
             "owner_by_player",
