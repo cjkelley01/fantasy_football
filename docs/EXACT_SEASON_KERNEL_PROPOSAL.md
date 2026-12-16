@@ -380,13 +380,89 @@ permissions and published identity checks in the shared Python boundary.
   existing scope-specific permissions and policy tests pass. No new
   prediction, ranking or roster capability is authorized here.
 
+## Native computational engine initiative
+
+Package 2 now evaluates coarse compiled execution. The earlier default-off
+indexed increments provide exactness fixtures and useful storage interfaces.
+The fork, hash, snapshot-proof and IR-specific workstreams are closed. Package 3
+remains paused. Preserve the 10,000-path milestones of 120 seconds and
+60 seconds, with 20 to 30 seconds as a longer-term ambition and 5 to 10 seconds
+as the stretch objective. Interactive latency, responsiveness, precision,
+resource ceilings and release evidence remain separate requirements.
+
+### Native boundary and technology
+
+Python owns canonical admission, source authority, request and checkpoint
+identity, orchestration, progress, retention and publication. Prepare a
+versioned typed batch from one verified snapshot and explicit policy.
+PreparedSeason provides dense IDs, projections and eligibility.
+PreparedExecution and CompactSeasonState supply weekly phase ordering, state
+invariants and reference adapters. Team indexes and immutable arrays inform
+the native layout. Typed acquisition and horizon inputs provide a starting
+point for a later coarse decision API. The native runtime would eventually
+retain isolated path state across weeks and emit ordered results and ledger
+deltas. Python remains the independent oracle and rollback. The web client
+and existing public contracts continue to consume the same evidence.
+
+| Technology | Fit and constraints for this repository |
+| --- | --- |
+| Rust with PyO3 and maturin | Preferred candidate for persistent typed path state, checked or arbitrary-width integer arithmetic, and ownership-controlled speculative transactions. Establish a Windows compiler/linker and pinned wheel build before selection. Coarse GIL-free batches could share preparation with isolated states. [PyO3 distribution](https://pyo3.rs/main/building-and-distribution) |
+| C++ with pybind11 | Comparable control over indexed state, custom exact integer representations and GIL-free batches. Requires a Windows compiler, wheel ABI matrix and explicit review of ownership, bounds and overflow. Use if an existing library or deployment advantage offsets the integration cost. [pybind11](https://pybind11.readthedocs.io/en/stable/advanced/misc.html) |
+| Numba | Feasible local experiment with pinned Windows wheels and typed NumPy buffers. Its nopython JIT and GIL release suit bounded loops. Fixed-width arithmetic needs an explicit exactness guard. JIT startup, memory and mutable state integration weigh against choosing it for the entire season engine. [Numba JIT](https://numba.readthedocs.io/en/stable/user/jit.html) |
+| Cython | Ahead-of-time extension with typed memoryviews and a narrow migration from Python. Windows compiler and wheels still need a build path. Python objects require the GIL, and exact integer semantics require deliberate representation and overflow handling. [Cython memoryviews](https://docs.cython.org/en/latest/src/userguide/memoryviews.html) |
+| NumPy | Useful for typed input preparation and well-bounded bulk transforms. Complex candidate search, ledger mutation and deterministic tie ordering still need explicit kernels. Larger broadcast temporaries, float reduction order and random stream changes require review. [NumPy broadcasting](https://numpy.org/doc/stable/user/basics.broadcasting.html) |
+
+The isolated prototype uses Numba on Windows CPython 3.12. Rust and C++
+compilers were unavailable in the local toolchain search. The prototype
+exercises the existing exact unlimited lineup objective in a coarse batch.
+Python normalizes binary64 score units by a shared power of two and proves
+the signed integer sum bound before admission. Dense native masks solve
+legal assignments and preserve the exact score, filled-slot count and
+stable player-ID tie order. Inputs outside the typed envelope use the
+existing Python solver. Provenance, scoring sums, scenario draws, transactions
+and retained output stay in Python. Native scenario work would need explicit
+proof for RNG streams, float operation ordering and fused operations.
+
+### Native migration and compiler gates
+
+1. Admit one optional solver batch only where measured cache misses and batch
+   sizes justify it. Preserve production caching. Measure candidate packing,
+   exact fallback frequency, horizon assembly, cold startup and memory at the
+   whole-workflow boundary. Require exact independent parity before any
+   default-on decision.
+2. Evaluate a conventional native weekly kernel when workloads justify
+   moving candidate legality and valuation together. Carry persistent
+   occupancy, counters, waiver order, locks and provenance-bound permissions
+   per path. Publish exact deltas and reconstruct authoritative ledgers.
+   Establish complete and incomplete path parity, retained identity and
+   checkpoint replay before widening the dispatch envelope.
+3. Evaluate bounded native threads as a separate lifecycle experiment. Release
+   the GIL only around typed work, share immutable preparation and isolate
+   mutable path state. Maintain one resource budget across Python processes
+   and native threads. Commit ordered absolute indices, checkpoint at existing
+   boundaries and test cancellation, progress, shutdown and concurrent requests.
+   The observed 1.26 to 1.38 seconds before the first worker task informs
+   startup design separately from recurring computation.
+4. Add a typed domain execution planner only after a conventional native
+   baseline exists. Its operations can include scenario preparation,
+   eligibility, assignment, valuation, roster transition and scoring.
+   Specialize by verified league rules, scoring, roster constraints, manager
+   policy and horizon. Hoist proven invariant work, plan memory, batch jobs
+   and fuse only operations whose order and numerical behavior remain exact.
+   Bind reuse to source and policy identity and retain deterministic replay.
+5. Consider specialized code generation only if the planner and native
+   baseline expose material remaining dispatch or representation costs.
+   Compare LLVM ORC and Cranelift on compilation latency, generated-code
+   performance, portability and validation burden. Cache specialization
+   only with exact rule, input and code identities. Require cold and warm
+   improvement over the existing native baseline, rollback and independent
+   exactness review before runtime code generation. [LLVM ORC](https://llvm.org/docs/ORCv2.html)
+   [Cranelift](https://cranelift.dev/)
+
 ## Phases and promotion gates
 
-The next phase is the automatic IR slice above. Review completed evidence
-before expanding its supported boundary. Prototype authorization includes
-routine implementation, verification and PR preparation in that slice.
-Every wider operation, new compiled dependency, worker policy or authentic
-measurement budget remains a distinct decision.
+The table records earlier evidence and sequencing. Follow the native
+initiative above for the current implementation direction.
 
 | Phase | Deliverable and dependencies | Exit gate or stopping condition |
 |---|---|---|
