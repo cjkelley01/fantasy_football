@@ -71,14 +71,86 @@ Independent review accepted the saved-evidence scope at merged revision 8dc037a9
 
 This closes the approved saved-evidence increment. Live weekly refresh and repeated delivery, broader snapshot eligibility, lifecycle recovery, representative performance, statistical precision, and formal release acceptance remain open. The results are historical acceptance evidence after expiry. TTL remains unchanged, and the jobs do not need to be repeated for this acceptance.
 
+### Package 1 scheduled settlement evidence
+
+The three Tuesday, December 15, 2026 CGL captures were accepted as scheduled
+source observations. All required source roles and all 27 payload digests
+passed the capture checker. The original compressed captures remain private.
+
+| Eastern window | Observed ESPN state |
+| --- | --- |
+| 12:20 a.m. | All 15 NFL games were final. ESPN still showed Week 14 and all seven fantasy matchups were undecided. |
+| 2:30 a.m. | The 02:30:07 league reread still showed Week 14 and unsettled fantasy matchups. |
+| 8:30 a.m. | The 08:30:03 league read showed Week 15, all seven Week 14 winners, and all 14 team records reconciled to the results. |
+
+This brackets settlement after the 02:30:07 reread and by the 08:30:03 read.
+The reported Tuesday 3:00 to 6:00 a.m. Eastern rollover window falls within
+that interval. The observations establish neither the exact rollover time nor
+the cause of the score changes between captures. Capture acceptance supplies
+source evidence for WR-010. The unattended refresh-to-forecast lifecycle
+remains open.
+
+**Proposed operating window.** Start settlement checks on Tuesday at
+3:00 a.m. Eastern and recheck every 30 minutes while settlement is unresolved.
+At 8:00 a.m. report delayed data. Continue until the gate succeeds or the
+noon Eastern check completes. After the cutoff, report that intervention or
+a later refresh is needed. The start, interval, delayed threshold and cutoff
+are configurable defaults. Interpret the schedule in America/New_York using
+local calendar dates and daylight-saving rules. A missed invocation or restart
+may resume the same cycle within its window without bypassing the gate.
+
+**Proposed lifecycle.** Track polling, retrieval, canonical snapshot
+publication, forecast execution and retained forecast publication separately.
+Require ESPN fantasy settlement, reconciliation of scores and standings, and
+verified new-week evidence. NFL finality or a changed week marker alone is
+insufficient. Stop polling when settlement is verified and the new-week gate
+succeeds. Retrieve and publish a validated snapshot, then admit the baseline
+against its exact identity under existing eligibility and precision rules.
+A snapshot can be published successfully while a forecast remains unavailable.
+
+Persist the cycle identity and its verified input and stage status so restarts
+can reconcile existing snapshots and jobs before issuing work. Repeated
+observations of identical analytical inputs should reuse their specific
+publication and eligible active or retained run. Do not rebind a run to a
+different snapshot or collapse independent manual work. Preserve an eligible
+previous forecast as earlier evidence, with its own snapshot and age, until a
+replacement is eligible and retained. Keep expiry and incompatibility rules.
+Surface source failures, failed jobs and overdue cycles separately. Recover
+only within the configured policy. Future projection, waiver, roster, trade
+and injury update triggers are outside this increment.
+
+| Stage | Existing foundation | Implementation or validation gap |
+| --- | --- | --- |
+| Settlement polling | Private captures, source verification and standings reconciliation | Configurable durable Tuesday controller, settlement gate, delayed/cutoff status and missed-window recovery |
+| Snapshot retrieval and publication | Refresh coordinator, canonical validation and immutable store | Verified settlement handoff, durable cycle linkage and prevention of duplicate scheduled publications |
+| Baseline admission and retention | Opt-in automatic baseline offer, exact request identity, bounded coordinator and retained results | Durable admission reconciliation, recovery after a failed job or restart, and continuity of the prior eligible forecast until its replacement is retained |
+| Manager views | Existing Home and Playoff Race shared forecast selector | Verify both reopen the same exact current retained run or label the same eligible earlier run during delay or failure |
+
+**Smallest acceptance case.** Use a disposable profile and store with an
+earlier eligible retained result. Replay the private Week 14 observations
+through a controllable Eastern clock to demonstrate unresolved and delayed
+states, followed by reconciled rollover. Use a verified saved Week 15 source
+bundle if one is available and sufficient. The settlement captures provide
+rollover evidence but target Week 14 player data, so they do not establish
+complete Week 15 projections or snapshot admission. If necessary, separately
+authorize one bounded new-week retrieval and one capped compatible baseline.
+Verify exact snapshot and run IDs and digests through retention and both
+manager views. Reissue the same trigger before and after an injected restart
+and verify one publication and one eligible baseline. Replay incomplete or
+inconsistent data and a failed job to check withholding, truthful status and
+recovery without changing or duplicating the earlier eligible result. Use
+fixtures for fault cases and disclose their scope. Keep statistical precision,
+repeated live delivery and operational release gates separate.
+
 ## 2. Simulation Engine Performance
 
 **Current priority.** Package 2 remains the active development priority.
 Its diagnostics, exact implementation increments and consolidated Week 13
 measurement are complete phases. The [phased season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md#phases-and-promotion-gates)
-covers the remaining engine work. Its next candidate is a bounded indexed
-IR window, with later gates for weekly execution, compiled or batched
-kernels, scheduling and representative acceptance. Package 3 implementation
+covers the remaining engine work. Three default-off indexed increments
+established exactness without a demonstrated material whole-engine speedup.
+Use stage attribution to select the next execution boundary before
+considering compiled or batched kernels. Package 3 implementation
 is paused pending a separate owner decision. Roadmap review grants no new
 implementation or benchmark budget.
 
