@@ -813,3 +813,114 @@ def test_mixed_immutable_player_buffers_are_rejected(field, operation):
     with pytest.raises(ValueError, match="all immutable or all mutable"):
         getattr(state, operation)()
     assert all(getattr(state, name) is prior for name, prior in zip(PATH_ARRAY_FIELDS, previous, strict=True))
+
+
+def test_worker_snapshot_proof_is_validated_and_scoped_to_exact_preparation(monkeypatch):
+    from contextvars import copy_context
+    from threading import Event
+
+    from fantasy_football import indexed_weekly, monte_carlo_parallel
+    from fantasy_football.canonical import validation
+    from fantasy_football.monte_carlo import MonteCarloCancelled
+    from tests.test_monte_carlo import _config
+
+    snapshot, policy = _weekly_fixture()
+    config = replace(_config(first=7, count=4), transaction_policy=policy)
+    model = ProvisionalNormalModel(3.0, 0.35)
+    equal_snapshot = replace(snapshot)
+    later_snapshot = replace(snapshot, sources=())
+    fallback_inputs = []
+    original_validate = validation._validate_snapshot
+    observed_validation = []
+    watched_workers = []
+
+    def validate(source):
+        original_validate(source)
+        observed_validation.append(source)
+
+    def establish(source):
+        assert observed_validation[-1] is source
+        watched_workers.append(source)
+        return validation.supports_immutable_snapshot_reuse(source)
+
+    def fallback(source):
+        fallback_inputs.append(source)
+        return validation.supports_immutable_snapshot_reuse(source)
+
+    observed = []
+
+    def exercise_path(source, config, model, index, *, lineup_workspace):
+        assert indexed_weekly.supports_indexed_snapshot(source, lineup_workspace)
+        assert indexed_weekly.supports_indexed_snapshot(source, lineup_workspace)
+        assert indexed_weekly.supports_indexed_snapshot(equal_snapshot, lineup_workspace)
+        # Stale source evidence and a replacement workspace cannot reuse the proof.
+        indexed_weekly.supports_indexed_snapshot(later_snapshot, lineup_workspace)
+        assert indexed_weekly.supports_indexed_snapshot(
+            source, prepare_lineup_optimization(source),
+        )
+        observed.append(index)
+        return index, None
+
+    monkeypatch.setattr(validation, "_validate_snapshot", validate)
+    monkeypatch.setattr(monte_carlo_parallel, "supports_immutable_snapshot_reuse", establish)
+    monkeypatch.setattr(indexed_weekly, "supports_immutable_snapshot_reuse", fallback)
+    monkeypatch.setattr(monte_carlo_parallel, "run_monte_carlo_path", exercise_path)
+    for name in ("_WORKER_SNAPSHOT", "_WORKER_CONFIG", "_WORKER_MODEL", "_WORKER_STOP", "_WORKER_PREPARATION"):
+        monkeypatch.setattr(monte_carlo_parallel, name, None)
+
+    def run_worker():
+        event = Event()
+        monte_carlo_parallel._initialize_worker(snapshot, config, model, event, indexed_weekly=True)
+        assert indexed_weekly._WORKER_INDEXED_PROOF.get() is None
+        assert monte_carlo_parallel._run_worker_chunk((7,)) == (7,)
+        assert monte_carlo_parallel._run_worker_chunk((8,)) == (8,)
+        event.set()
+        with pytest.raises(MonteCarloCancelled):
+            monte_carlo_parallel._run_worker_chunk((9,))
+        assert indexed_weekly._WORKER_INDEXED_PROOF.get() is None
+        monte_carlo_parallel._initialize_worker(equal_snapshot, config, model, indexed_weekly=False)
+        assert monte_carlo_parallel._WORKER_PREPARATION[1] is None
+
+    copy_context().run(run_worker)
+    assert observed == [7, 8]
+    assert len(watched_workers) == 1 and watched_workers[0] is snapshot
+    assert len(fallback_inputs) == 6
+    for offset in (0, 3):
+        assert all(left is right for left, right in zip(
+            fallback_inputs[offset:offset + 3], (equal_snapshot, later_snapshot, snapshot), strict=True,
+        ))
+
+
+def test_worker_snapshot_proof_rejects_mutable_and_invalid_sources(monkeypatch):
+    from contextvars import copy_context
+
+    from fantasy_football import indexed_weekly, monte_carlo_parallel
+    from tests.test_monte_carlo import _config
+
+    snapshot, _ = _weekly_fixture()
+    from dataclasses import fields
+
+    class AlternateSnapshot(type(snapshot)):
+        pass
+
+    alternate = AlternateSnapshot(**{field.name: getattr(snapshot, field.name) for field in fields(snapshot)})
+    mutable = replace(snapshot, players=list(snapshot.players))
+    incomplete = replace(snapshot, roster_entries=(), sources=())
+    model = ProvisionalNormalModel(3.0, 0.35)
+    for name in ("_WORKER_SNAPSHOT", "_WORKER_CONFIG", "_WORKER_MODEL", "_WORKER_STOP", "_WORKER_PREPARATION"):
+        monkeypatch.setattr(monte_carlo_parallel, name, None)
+
+    def check_sources():
+        monte_carlo_parallel._initialize_worker(alternate, _config(), model, indexed_weekly=True)
+        workspace, proof = monte_carlo_parallel._WORKER_PREPARATION
+        assert proof is None
+        assert not indexed_weekly.supports_indexed_snapshot(alternate, workspace)
+        mutable.players.append(snapshot.players[0])
+        with pytest.raises(ValueError, match="immutable tuple"):
+            monte_carlo_parallel._initialize_worker(mutable, _config(), model, indexed_weekly=True)
+        assert monte_carlo_parallel._WORKER_PREPARATION is None
+        with pytest.raises(ValueError):
+            monte_carlo_parallel._initialize_worker(incomplete, _config(), model, indexed_weekly=True)
+        assert monte_carlo_parallel._WORKER_PREPARATION is None
+
+    copy_context().run(check_sources)

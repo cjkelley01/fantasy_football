@@ -3,6 +3,7 @@
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 
+from fantasy_football.canonical.validation import supports_immutable_snapshot_reuse
 from fantasy_football.compact_season_state import CompactSeasonState
 from fantasy_football.evolving_state import (
     TransactionAction, TransactionPhase, _successful_waiver_record,
@@ -12,6 +13,15 @@ from fantasy_football.path_arrays import PATH_ARRAY_FIELDS, PathArray
 
 
 _INDEXED_WEEKLY = ContextVar("indexed_weekly_kernel", default=False)
+_WORKER_INDEXED_PROOF = ContextVar("worker_indexed_snapshot_proof", default=None)
+
+
+def supports_indexed_snapshot(snapshot, workspace):
+    proof = _WORKER_INDEXED_PROOF.get()
+    if proof is not None and proof[0] is snapshot and proof[1] is workspace:
+        return True
+    return supports_immutable_snapshot_reuse(snapshot)
+
 
 _TRIAL_FIELDS = PATH_ARRAY_FIELDS + ("season_acquisitions", "matchup_acquisitions")
 

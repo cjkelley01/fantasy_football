@@ -23,7 +23,6 @@ from fantasy_football.canonical.model import (
 )
 from fantasy_football.canonical.validation import (
     authoritative_current_matchup_period_scoring_weeks,
-    supports_immutable_snapshot_reuse,
     validate_snapshot,
 )
 from fantasy_football.effective_trades import EffectiveTrade, apply_effective_trade
@@ -36,7 +35,7 @@ from fantasy_football.evolving_state import (
     reset_waiver_priority,
     validate_evolving_state,
 )
-from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, indexed_lineup
+from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, indexed_lineup, supports_indexed_snapshot
 from fantasy_football.lineup_optimizer import (
     LineupAssignment,
     LineupOptimizationWorkspace,
@@ -1140,7 +1139,7 @@ def simulate_deterministic_season(
         and postseason_transaction_policy == DEFAULT_POSTSEASON_TRANSACTION_POLICY
         and transaction_policy.automatic_rosters is not None
         and transaction_policy.waiver_boundary is WaiverBoundaryPolicy.MODELED_WEEKLY_V1
-        and supports_immutable_snapshot_reuse(snapshot)
+        and supports_indexed_snapshot(snapshot, lineup_workspace)
         and not observed_bench_overflow_teams(snapshot)
     )
     if _native_execution:

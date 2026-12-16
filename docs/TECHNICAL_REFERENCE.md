@@ -349,6 +349,14 @@ contents and includes source roster order, evidence, priority, counters,
 ledger and execution mode. These storage changes do not enter request,
 checkpoint or analytical identity. There is no cache lifetime change.
 
+An indexed spawn worker proves deep snapshot immutability once after validating
+and preparing its lineup workspace. During each chunk, indexed admission
+can reuse that proof only for the identical snapshot and lineup workspace.
+Chunk exit releases the binding, including on cancellation. Serial and
+unsupported representations use the existing immutability check. Chunk
+validation and the independent domain gates still apply.
+
+
 Selected effects return to the shared season coordinator; canonical snapshots
 remain immutable. A bounded snapshot-bound lineup workspace is reused per batch
 or initialized worker, including exact team-local lineup keys, at most 128

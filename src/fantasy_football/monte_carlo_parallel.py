@@ -10,7 +10,7 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 
 from fantasy_football.canonical.model import LeagueSnapshot
-from fantasy_football.canonical.validation import validated_snapshot
+from fantasy_football.canonical.validation import supports_immutable_snapshot_reuse, validated_snapshot
 from fantasy_football.monte_carlo import (
     MonteCarloBatchResult,
     MonteCarloCancelled,
@@ -23,7 +23,7 @@ from fantasy_football.monte_carlo import (
     run_monte_carlo_path,
     simulation_configuration_fingerprint,
 )
-from fantasy_football.indexed_weekly import _INDEXED_WEEKLY
+from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, _WORKER_INDEXED_PROOF
 from fantasy_football.player_outcomes import PlayerOutcomeModel
 
 
@@ -78,7 +78,7 @@ class ParallelMonteCarloResult:
 _WORKER_SNAPSHOT: LeagueSnapshot | None = None
 _WORKER_CONFIG: MonteCarloConfig | None = None
 _WORKER_MODEL: PlayerOutcomeModel | None = None
-_WORKER_LINEUPS = None
+_WORKER_PREPARATION = None
 _WORKER_STOP = None
 
 
@@ -89,7 +89,7 @@ def _initialize_worker(
     stop_event=None,
     indexed_weekly: bool = False,
 ) -> None:
-    global _WORKER_SNAPSHOT, _WORKER_CONFIG, _WORKER_MODEL, _WORKER_LINEUPS, _WORKER_STOP
+    global _WORKER_SNAPSHOT, _WORKER_CONFIG, _WORKER_MODEL, _WORKER_PREPARATION, _WORKER_STOP
     _WORKER_SNAPSHOT = snapshot
     _WORKER_CONFIG = config
     _WORKER_MODEL = model
@@ -97,27 +97,39 @@ def _initialize_worker(
     _INDEXED_WEEKLY.set(indexed_weekly)
     from fantasy_football.lineup_optimizer import prepare_lineup_optimization
 
-    _WORKER_LINEUPS = prepare_lineup_optimization(snapshot)
+    _WORKER_PREPARATION = None
+    workspace = prepare_lineup_optimization(snapshot)
+    # The workspace constructor above performs authoritative validation.
+    proof = (snapshot, workspace) if indexed_weekly and supports_immutable_snapshot_reuse(snapshot) else None
+    _WORKER_PREPARATION = workspace, proof
 
 
 def _run_worker_chunk(
     path_indices: tuple[int, ...],
 ) -> tuple[MonteCarloPathSummary, ...]:
-    if _WORKER_SNAPSHOT is None or _WORKER_CONFIG is None or _WORKER_MODEL is None:
+    if (
+        _WORKER_SNAPSHOT is None or _WORKER_CONFIG is None or _WORKER_MODEL is None
+        or _WORKER_PREPARATION is None
+    ):
         raise ParallelExecutionError("Monte Carlo worker was not initialized")
-    with validated_snapshot(_WORKER_SNAPSHOT):
-        paths = []
-        for path_index in path_indices:
-            if _WORKER_STOP is not None and _WORKER_STOP.is_set():
-                raise MonteCarloCancelled
-            paths.append(run_monte_carlo_path(
-                _WORKER_SNAPSHOT,
-                _WORKER_CONFIG,
-                _WORKER_MODEL,
-                path_index,
-                lineup_workspace=_WORKER_LINEUPS,
-            )[0])
-        return tuple(paths)
+    workspace, proof = _WORKER_PREPARATION
+    token = _WORKER_INDEXED_PROOF.set(proof)
+    try:
+        with validated_snapshot(_WORKER_SNAPSHOT):
+            paths = []
+            for path_index in path_indices:
+                if _WORKER_STOP is not None and _WORKER_STOP.is_set():
+                    raise MonteCarloCancelled
+                paths.append(run_monte_carlo_path(
+                    _WORKER_SNAPSHOT,
+                    _WORKER_CONFIG,
+                    _WORKER_MODEL,
+                    path_index,
+                    lineup_workspace=workspace,
+                )[0])
+            return tuple(paths)
+    finally:
+        _WORKER_INDEXED_PROOF.reset(token)
 
 
 def _chunks(values: tuple[int, ...], size: int) -> tuple[tuple[int, ...], ...]:
