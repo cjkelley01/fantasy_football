@@ -84,7 +84,7 @@ passed the capture checker. The original compressed captures remain private.
 | 8:30 a.m. | The 08:30:03 league read showed Week 15, all seven Week 14 winners, and all 14 team records reconciled to the results. |
 
 This brackets settlement after the 02:30:07 reread and by the 08:30:03 read.
-The reported Tuesday 3:00?6:00 a.m. Eastern rollover window falls within
+The reported Tuesday 3:00 to 6:00 a.m. Eastern rollover window falls within
 that interval. The observations establish neither the exact rollover time nor
 the cause of the score changes between captures. Capture acceptance supplies
 source evidence for WR-010. The unattended refresh-to-forecast lifecycle
