@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import os
 from pathlib import Path
 import time
 
@@ -124,7 +125,15 @@ def test_parallel_incomplete_capability_matches_sequential_fail_closed_behavior(
 
 
 @pytest.mark.parametrize("workers", [1, 2])
-def test_parallel_precision_checkpoints_match_sequential(workers) -> None:
+@pytest.mark.parametrize("lightweight", [
+    False,
+    pytest.param(True, marks=pytest.mark.skipif(os.name != "nt", reason="Windows spawn only")),
+])
+def test_parallel_precision_checkpoints_match_sequential(workers, lightweight, monkeypatch, tmp_path) -> None:
+    import fantasy_football.monte_carlo_parallel as parallel_module
+
+    monkeypatch.setenv("WAR_ROOM_LIGHTWEIGHT_SPAWN", str(lightweight).lower())
+    monkeypatch.setattr(parallel_module.tempfile, "tempdir", str(tmp_path))
     snapshot = _snapshot()
     simulation = _config(0, 4)
     precision = PrecisionConfiguration(0.95, 0.01, 2, 4, 1)
@@ -140,6 +149,7 @@ def test_parallel_precision_checkpoints_match_sequential(workers) -> None:
         isolate_single_worker=True,
     )
     assert parallel == sequential
+    assert not list(tmp_path.iterdir())
 
 
 @dataclass(frozen=True)
@@ -181,3 +191,100 @@ def test_reusable_executor_rejects_batch_with_different_master_seed() -> None:
     ) as executor:
         with pytest.raises(ParallelExecutionError, match="run identity"):
             executor.run_batch(replace(initialized, master_seed=9876))
+
+
+def _cancel_bootstrap_worker(preparation, stop_event, indexed_weekly, *, stage, marker):
+    from contextlib import contextmanager
+
+    from fantasy_football.monte_carlo_parallel import _initialize_lightweight_worker
+
+    def wait_for_stop():
+        marker.touch()
+        assert stop_event.wait(10)
+
+    if stage == "bootstrap":
+        wait_for_stop()
+    else:
+        original_open = Path.open
+
+        @contextmanager
+        def interrupt_read(path, *args, **kwargs):
+            with original_open(path, *args, **kwargs) as stream:
+                class Probe:
+                    def read(self, size):
+                        data = stream.read(size)
+                        if not marker.exists():
+                            wait_for_stop()
+                        return data
+
+                yield Probe()
+
+        Path.open = interrupt_read
+    _initialize_lightweight_worker(preparation, stop_event, indexed_weekly)
+
+
+def _exit_before_preparation(*args):
+    import os
+
+    os._exit(31)
+
+
+@pytest.mark.parametrize("stage", ("bootstrap", "preparation", "active"))
+@pytest.mark.skipif(os.name != "nt", reason="Windows spawn experiment")
+def test_lightweight_spawn_cancellation_and_cleanup(tmp_path, monkeypatch, stage):
+    from functools import partial
+
+    from fantasy_football import monte_carlo_parallel as parallel
+
+    monkeypatch.setenv("WAR_ROOM_LIGHTWEIGHT_SPAWN", "true")
+    monkeypatch.setattr(parallel.tempfile, "tempdir", str(tmp_path))
+    markers = tmp_path / "markers"
+    markers.mkdir()
+    if stage == "active":
+        model = MarkedPathModel(markers)
+    else:
+        model = PrescribedModel()
+        monkeypatch.setattr(parallel, "_initialize_lightweight_worker", partial(
+            _cancel_bootstrap_worker, stage=stage, marker=markers / "ready",
+        ))
+    config = _config(0, 20)
+    with pytest.raises(MonteCarloCancelled):
+        with ParallelMonteCarloExecutor(
+            _snapshot(), config, model, _execution(2, 10),
+            stop_requested=lambda: any(markers.iterdir()),
+        ) as executor:
+            preparation = Path(executor._preparation_dir.name)
+            executor.run_batch(config)
+    assert tuple(markers.iterdir())
+    assert not preparation.exists()
+    assert executor._pool is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows spawn experiment")
+def test_lightweight_spawn_identity_failure_and_recovery(tmp_path, monkeypatch):
+    from concurrent.futures.process import BrokenProcessPool
+
+    from fantasy_football import monte_carlo_parallel as parallel
+
+    monkeypatch.setenv("WAR_ROOM_LIGHTWEIGHT_SPAWN", "true")
+    monkeypatch.setattr(parallel.tempfile, "tempdir", str(tmp_path))
+    model = PrescribedModel()
+    snapshot, config = _snapshot(), _config(0, 4)
+    for failure in ("truncated", "different-job", "early-exit"):
+        with monkeypatch.context() as local:
+            if failure == "early-exit":
+                local.setattr(parallel, "_initialize_lightweight_worker", _exit_before_preparation)
+            with pytest.raises(BrokenProcessPool):
+                with ParallelMonteCarloExecutor(snapshot, config, model, _execution()) as executor:
+                    directory = Path(executor._preparation_dir.name)
+                    path = directory / "preparation.pickle"
+                    if failure == "truncated":
+                        path.write_bytes(b"")
+                    elif failure == "different-job":
+                        path.write_bytes(executor._serialize_preparation(
+                            snapshot, replace(config, master_seed=config.master_seed + 1), model,
+                        ))
+                    executor.run_batch(config)
+            assert not directory.exists()
+    expected = run_monte_carlo_batch(snapshot, config, model)
+    assert run_monte_carlo_batch_parallel(snapshot, config, model, _execution()).batch == expected

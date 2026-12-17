@@ -349,6 +349,18 @@ contents and includes source roster order, evidence, priority, counters,
 ledger and execution mode. These storage changes do not enter request,
 checkpoint or analytical identity. There is no cache lifetime change.
 
+The private, default-off `WAR_ROOM_LIGHTWEIGHT_SPAWN=true` experiment on
+Windows changes only delivery of spawn initialization inputs. The executor writes
+the job's serialized worker inputs once to a private temporary directory before
+launch. Each child receives the file descriptor (path, length and SHA-256),
+verifies the bytes before decoding, and runs the existing initializer and
+authoritative validation on those inputs. The preparation stays worker-local
+across chunks and precision checkpoints for that executor. Cancellation is checked
+during reads and before decode. A missing, incomplete or mismatched file fails
+the job. Pool shutdown precedes directory cleanup, including failed startup.
+Unset the flag to use inline spawn initialization. The flag does not participate
+in request, model, snapshot, result or checkpoint identity.
+
 An indexed spawn worker proves deep snapshot immutability once after validating
 and preparing its lineup workspace. During each chunk, indexed admission
 can reuse that proof only for the identical snapshot and lineup workspace.

@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import multiprocessing
+import os
 import pickle
+import sys
+import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import dataclass
+from pathlib import Path
 
 from fantasy_football.canonical.model import LeagueSnapshot
 from fantasy_football.canonical.validation import supports_immutable_snapshot_reuse, validated_snapshot
@@ -25,6 +29,7 @@ from fantasy_football.monte_carlo import (
 )
 from fantasy_football.indexed_weekly import _INDEXED_WEEKLY, _WORKER_INDEXED_PROOF
 from fantasy_football.player_outcomes import PlayerOutcomeModel
+from fantasy_football.spawn_preparation import SpawnPreparation
 
 
 class ParallelExecutionError(MonteCarloError):
@@ -104,9 +109,28 @@ def _initialize_worker(
     _WORKER_PREPARATION = workspace, proof
 
 
+def _initialize_lightweight_worker(preparation, stop_event, indexed_weekly):
+    global _WORKER_STOP
+    _WORKER_STOP = stop_event
+    try:
+        snapshot, config, model = preparation.read(stop_event)
+    except MonteCarloCancelled:
+        # Let a submitted task report cooperative cancellation.
+        return
+    if (
+        not isinstance(snapshot, LeagueSnapshot) or not isinstance(config, MonteCarloConfig)
+        or not getattr(model, "model_id", None) or not callable(getattr(model, "generate_scenario", None))
+    ):
+        raise ParallelExecutionError("invalid Windows spawn preparation")
+    if stop_event is None or not stop_event.is_set():
+        _initialize_worker(snapshot, config, model, stop_event, indexed_weekly)
+
+
 def _run_worker_chunk(
     path_indices: tuple[int, ...],
 ) -> tuple[MonteCarloPathSummary, ...]:
+    if _WORKER_STOP is not None and _WORKER_STOP.is_set():
+        raise MonteCarloCancelled
     if (
         _WORKER_SNAPSHOT is None or _WORKER_CONFIG is None or _WORKER_MODEL is None
         or _WORKER_PREPARATION is None
@@ -167,12 +191,15 @@ class ParallelMonteCarloExecutor:
             )
         if not getattr(model, "model_id", None) or not hasattr(model, "generate_scenario"):
             raise ParallelExecutionError("model does not satisfy PlayerOutcomeModel")
-        try:
-            pickle.dumps((snapshot, config, model), protocol=pickle.HIGHEST_PROTOCOL)
-        except (pickle.PickleError, TypeError, AttributeError) as exc:
-            raise ParallelExecutionError(
-                "snapshot, configuration, and outcome model must be process-serializable"
-            ) from exc
+        self._lightweight_spawn = (
+            os.name == "nt" and execution.start_method == "spawn"
+            and os.environ.get("WAR_ROOM_LIGHTWEIGHT_SPAWN") == "true"
+            and (isolate_single_worker or (
+                execution.worker_count > 1 and config.path_count > execution.paths_per_task
+            ))
+        )
+        if not self._lightweight_spawn:
+            self._serialize_preparation(snapshot, config, model)
         self._snapshot = snapshot
         self._config = config
         self._model = model
@@ -184,6 +211,16 @@ class ParallelMonteCarloExecutor:
         self._isolate_single_worker = isolate_single_worker
         self._stop_event = None
         self._indexed_weekly = _INDEXED_WEEKLY.get()
+        self._preparation_dir = None
+
+    @staticmethod
+    def _serialize_preparation(snapshot, config, model):
+        try:
+            return pickle.dumps((snapshot, config, model), protocol=pickle.HIGHEST_PROTOCOL)
+        except (pickle.PickleError, TypeError, AttributeError) as exc:
+            raise ParallelExecutionError(
+                "snapshot, configuration, and outcome model must be process-serializable"
+            ) from exc
 
     def __enter__(self) -> ParallelMonteCarloExecutor:
         if self._active:
@@ -196,22 +233,41 @@ class ParallelMonteCarloExecutor:
         if workers > 1 or self._isolate_single_worker:
             context = multiprocessing.get_context(self._execution.start_method)
             self._stop_event = context.Event() if self._stop_requested is not None else None
-            self._pool = ProcessPoolExecutor(
-                max_workers=workers,
-                mp_context=context,
-                initializer=_initialize_worker,
-                initargs=(self._snapshot, self._config, self._model, self._stop_event, self._indexed_weekly),
-            )
+            initializer = _initialize_worker
+            initargs = (self._snapshot, self._config, self._model, self._stop_event, self._indexed_weekly)
+            try:
+                self._check_cancelled()
+                if self._lightweight_spawn:
+                    self._preparation_dir = tempfile.TemporaryDirectory(prefix="fantasyos-spawn-")
+                    preparation = SpawnPreparation.write(
+                        Path(self._preparation_dir.name),
+                        self._serialize_preparation(self._snapshot, self._config, self._model),
+                    )
+                    self._check_cancelled()
+                    initializer = _initialize_lightweight_worker
+                    initargs = (preparation, self._stop_event, self._indexed_weekly)
+                self._pool = ProcessPoolExecutor(
+                    max_workers=workers, mp_context=context,
+                    initializer=initializer, initargs=initargs,
+                )
+            except BaseException:
+                self.__exit__(*sys.exc_info())
+                raise
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        if self._pool is not None:
-            if exc is not None and self._stop_event is not None:
-                self._stop_event.set()
-            self._pool.shutdown(wait=True, cancel_futures=exc is not None)
+        try:
+            if self._pool is not None:
+                if exc is not None and self._stop_event is not None:
+                    self._stop_event.set()
+                self._pool.shutdown(wait=True, cancel_futures=exc is not None)
+        finally:
             self._pool = None
-        self._active = False
-        self._stop_event = None
+            self._active = False
+            self._stop_event = None
+            if self._preparation_dir is not None:
+                self._preparation_dir.cleanup()
+                self._preparation_dir = None
 
     def _check_cancelled(self) -> None:
         if self._stop_requested is not None and self._stop_requested():
