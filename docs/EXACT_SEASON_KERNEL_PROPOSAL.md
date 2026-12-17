@@ -390,6 +390,28 @@ remains paused. Preserve the 10,000-path milestones of 120 seconds and
 as the stretch objective. Interactive latency, responsiveness, precision,
 resource ceilings and release evidence remain separate requirements.
 
+### Current Package 2 priority
+
+Close fixed-roster native promotion ([#294](https://github.com/tdkelley2001/fantasy_football/pull/294))
+and the weekly Python callback hybrid ([#295](https://github.com/tdkelley2001/fantasy_football/pull/295)).
+Preserve the compiled prototypes and complete-result differential fixtures.
+A future native candidate needs a self-contained recurring domain with few
+Python crossings. Transaction decisions, path state and ordered ledgers
+may need to migrate together. Representative workload evidence and separate
+approval precede any rewrite, planner or compiler work.
+
+The next proposed Python slice is worker-local immutable postseason routing
+preparation. Build round/period mappings, graph nodes and source routing
+indexes once for one validated snapshot and supported bracket configuration.
+Reuse those inputs through seeding and weekly advancement on the existing
+prepared execution route. Keep path-specific seeds, participants, totals,
+matchup status, placements and evidence isolated. Keep the independent
+reference route and rollback. The measured scoring/standings/final-record
+family offered a 4-18% synthetic engine ceiling for eliminating the entire
+family. Routing reuse addresses only part of that work. Measure exact
+before/after construction counts and paired fixture timings before broader
+use. No new execution or implementation budget follows from this proposal.
+
 ### Native boundary and technology
 
 Python owns canonical admission, source authority, request and checkpoint
@@ -461,15 +483,15 @@ proof for RNG streams, float operation ordering and fused operations.
 
 ## Phases and promotion gates
 
-The table records earlier evidence and sequencing. Follow the native
-initiative above for the current implementation direction.
+The table records earlier evidence and sequencing. Follow the current
+Package 2 priority above for the next proposed implementation.
 
 | Phase | Deliverable and dependencies | Exit gate or stopping condition |
 |---|---|---|
 | **0. Diagnostics - complete** | Freeze reproducible Week 13 workloads, distinguish cold setup from recurring season and transaction work, and retain the diagnostic profiles. | Existing sample identifies major costs. No representative latency claim. Keep the rejected occupancy-scan evidence. |
 | **1. Exact implementation increments - complete** | Integrate bounded conversion, immutable preparation and score/scenario reuse through #275-#280 with exact fixture checks. | Existing independent parity and release limitations stand. Preserve the cases where a fast path is unavailable or adds cold cost. |
 | **2. Consolidated checkpoint - complete** | Compare both approved revisions over the eight frozen Week 13 runs with exact retained and path parity. | Product accepted the observed forecast gain and inconclusive add/drop latency. WR-008 and WR-025 stay open. |
-| **3. Persistent automatic IR window - proposed next** | Extend the existing compact parent/branch model through one supported IR window, with a single reference handoff to unchanged acquisition and scoring. Preserve strict, overflow, partial, timed-trade and unsupported route boundaries. | Use the exact fixture and separately authorized eight-run synthetic gate above. Require repeatable 5% active-fixture engine improvement in both matched orderings, with no material ordinary regression. Preserve the current path if net gain disappears or proof requires weaker validation. |
+| **3. Persistent automatic IR window - closed** | Extend the existing compact parent/branch model through one supported IR window, with a single reference handoff to unchanged acquisition and scoring. Preserve strict, overflow, partial, timed-trade and unsupported route boundaries. | Use the exact fixture and separately authorized eight-run synthetic gate above. Require repeatable 5% active-fixture engine improvement in both matched orderings, with no material ordinary regression. Preserve the current path if net gain disappears or proof requires weaker validation. |
 | **4. Indexed weekly decisions and scoring handoff** | Extend one validated boundary at a time through release, waiver and free-agent passes, exact roster transitions, lineup/valuation inputs and frozen scoring. Reuse the current pass ordering, exact solver and ledger. Keep postseason standings, supported trade adapters and unresolved provenance behavior authoritative. Admit each newly supported case explicitly. | Require full differential state/trace parity at each boundary. Before calling the season path ready for broader measurement, target at least 15% cumulative whole-engine improvement against the accepted integrated revision in both orderings of an agreed CGL-shaped active fixture. Compare ordinary, vacancy-heavy and IR-heavy controls. If allocation savings shift into validation/setup or only affect rare branches, keep the proven subset and reassess. |
 | **5. Batch and compiled feasibility decision** | Reprofile only the remaining material stage. Compare structural batching against at most one selected compiled candidate in a separately bounded fixture spike. Build no parallel product engine. Record dependency, cold install/build, exactness and maintenance costs. | Require at least 15% net improvement on the targeted warm stage and 5% whole-workflow engine improvement in both controlled fixture orderings, with no material cold or memory regression. Drop a candidate if correctness, packaging or transfer cost erases the gain. If Python meets the objectives, omit compilation. |
 | **6. Scheduling, resource and workflow integration** | Tune proven chunk, transport and preparation costs within current limits. Demonstrate the same path core for baseline and supported acquisition/trade evaluation. Verify queue responsiveness, cancellation and restart integrity, serial/worker replay and retained publication. Distinguish cold startup, steady path cost and interactive submit-to-retained results. | Preserve the existing 100 ms responsiveness requirement, resource policy and normal cancel/lease checkpoints. Proposed regression screen is no more than 5% growth in peak tree RSS or ordinary/interactive median beyond measurement noise, within stricter applicable resource limits. Any unresolved deterministic or lifecycle defect blocks promotion. |

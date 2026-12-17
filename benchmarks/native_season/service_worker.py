@@ -24,6 +24,8 @@ def measured_chunk(indices):
     if mode == "rust":
         with validated_snapshot(worker._WORKER_SNAPSHOT):
             results = native_chunk(indices, timing)
+    elif mode == "persistent":
+        results = persistent_chunk(indices, timing)
     elif mode == "python":
         results = worker._run_worker_chunk(indices)
     else:
@@ -97,3 +99,63 @@ def native_chunk(indices, timing):
         ))
     timing["decode"] = perf_counter() - started
     return tuple(summaries)
+
+
+def persistent_chunk(indices, timing):
+    from fantasy_football.player_outcomes import PreparedNormalOutcomes
+    from benchmarks.native_season.persistent_weekly import UnsupportedWeeklySeason, WeeklyExecution
+
+    global _prepared_worker
+    snapshot, config, model = worker._WORKER_SNAPSHOT, worker._WORKER_CONFIG, worker._WORKER_MODEL
+    workspace, _ = worker._WORKER_PREPARATION
+    stop = worker._WORKER_STOP
+    stopped = None if stop is None else stop.is_set
+    with validated_snapshot(snapshot):
+        check_stop(stopped)
+        started = perf_counter()
+        if _prepared_worker is None:
+            import _fantasyos_native_season
+            try:
+                execution = WeeklyExecution(snapshot, config, _fantasyos_native_season)
+            except UnsupportedWeeklySeason:
+                execution = None
+            _prepared_worker = snapshot, config, model, execution
+        bound_snapshot, bound_config, bound_model, execution = _prepared_worker
+        if bound_snapshot is not snapshot or bound_config is not config or bound_model is not model:
+            raise ValueError("persistent native worker context mismatch")
+        timing["prepare"] = perf_counter() - started
+        timing["fallback"] = execution is None
+        if execution is None:
+            return worker._run_worker_chunk(indices)
+
+        started = perf_counter()
+        if PreparedNormalOutcomes.supports(model) and workspace.outcomes is None:
+            workspace.outcomes = PreparedNormalOutcomes(snapshot, model, config.master_seed, prepare_index=True)
+        paths = []
+        for index in indices:
+            check_stop(stopped)
+            scenario = (workspace.outcomes.generate_scenario(index) if workspace.outcomes is not None
+                        else model.generate_scenario(snapshot, master_seed=config.master_seed, path_index=index))
+            paths.append((index, scenario))
+        timing["scenarios"] = perf_counter() - started
+        before = dict(execution.metrics, hits=execution.execution.transition_hits,
+                      misses=execution.execution.transition_misses)
+        seasons = execution.run(paths, stop_requested=stopped)
+        after = dict(execution.metrics, hits=execution.execution.transition_hits,
+                     misses=execution.execution.transition_misses)
+        timing.update({key: value - before[key] for key, value in after.items()})
+        started = perf_counter()
+        results = []
+        for (index, scenario), season in zip(paths, seasons, strict=True):
+            if config.require_complete and season.status is not SeasonCompletionStatus.COMPLETE:
+                raise ValueError(f"path {index} is capability-incomplete: {season.unresolved_capabilities}")
+            teams = tuple(PathTeamOutcome(
+                r.team_id, r.championship_qualifier, r.final_placement, r.final_regular_rank,
+                r.final_regular_standing.wins, r.final_regular_standing.points_for,
+            ) for r in season.team_records)
+            results.append(MonteCarloPathSummary(
+                index, scenario.scenario_id, _scenario_digest(scenario, workspace.outcomes),
+                season.status, season.unresolved_capabilities, teams,
+            ))
+        timing["decode"] = perf_counter() - started
+        return tuple(results)

@@ -7,6 +7,9 @@ type Match = (usize, usize);
 type Source = (u8, usize); // seed, winner, loser
 type Node = (Vec<usize>, Vec<Source>, Option<usize>); // weeks, sources, first place
 type Path = (u64, Vec<f64>);
+type RosterCell = (i64, i64, Option<i64>, String, Option<i64>, Option<i64>, Option<String>, Option<String>);
+type StateUpdate = (usize, usize, i64, Vec<(usize, RosterCell)>, Vec<usize>, Vec<Option<u32>>, Vec<Option<u32>>, Vec<Vec<usize>>);
+type StateMirror = (Vec<RosterCell>, Vec<usize>, Vec<Option<u32>>, Vec<Option<u32>>, usize, usize, i64);
 type Outcome = (u64, Vec<Record>, Vec<Vec<f64>>, Vec<usize>, Vec<usize>);
 
 fn err(message: &str) -> PyErr {
@@ -69,6 +72,39 @@ fn compare_percentage(left: &Record, right: &Record) -> Ordering {
     let (a, b) = percentage(left);
     let (c, d) = percentage(right);
     (u128::from(a) * u128::from(d)).cmp(&(u128::from(c) * u128::from(b)))
+}
+
+fn seed_order(records: &[Record]) -> Vec<usize> {
+    let mut seeds: Vec<usize> = (0..records.len()).collect();
+    seeds.sort_by(|&a, &b| compare_percentage(&records[b], &records[a])
+        .then_with(|| records[b].3.partial_cmp(&records[a].3).unwrap())
+        .then_with(|| a.cmp(&b)));
+    if seeds.windows(2).any(|p| {
+        let (a, b) = (records[p[0]], records[p[1]]);
+        compare_percentage(&a, &b) == Ordering::Equal
+            && ((a.0, a.1, a.2) != (b.0, b.1, b.2) || a.3 == b.3)
+    }) {
+        return Vec::new();
+    }
+    seeds
+}
+
+fn update_records(records: &mut [Record], scores: &[f64], matches: &[Match]) -> PyResult<()> {
+    for &(home, away) in matches {
+        let (h, a) = (scores[home], scores[away]);
+        for (team, pf, pa) in [(home, h, a), (away, a, h)] {
+            let row = &mut records[team];
+            if pf > pa { row.0 += 1; }
+            else if pf < pa { row.1 += 1; }
+            else { row.2 += 1; }
+            row.3 += pf;
+            row.4 += pa;
+            if !row.3.is_finite() || !row.4.is_finite() {
+                return Err(err("non-finite cumulative standing"));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[pyclass(frozen)]
@@ -134,6 +170,72 @@ impl PreparedSeason {
         }
         py.allow_threads(|| paths.into_iter().map(|(i, scores)| self.execute(i, &scores)).collect())
     }
+
+    // A single interpreter entry per ordered batch. Python owns the existing
+    // transaction cache and returns sparse effects plus frozen score columns.
+    fn run_weekly(
+        &self, version: u32, paths: Vec<Path>, initial_roster: Vec<RosterCell>,
+        boundary: &Bound<'_, PyAny>,
+    ) -> PyResult<Vec<(Option<Outcome>, Vec<Vec<f64>>, Option<StateMirror>)>> {
+        if version != 1 || paths.len() > 32 || paths.windows(2).any(|p| p[0].0 >= p[1].0)
+            || paths.iter().any(|(_, scores)| scores.len() != self.score_count
+                || scores.iter().any(|s| !s.is_finite()))
+        {
+            return Err(err("invalid persistent path batch v1"));
+        }
+        let mut results = Vec::with_capacity(paths.len());
+        for (index, scores) in paths {
+            let mut roster = initial_roster.clone();
+            let mut cycle = 0;
+            let mut ledger_length = 0;
+            let mut final_window = (Vec::new(), Vec::new(), Vec::new(), 0);
+            let mut weeks = Vec::with_capacity(self.starters.len());
+            let mut records = self.initial.clone();
+            for offset in 0..self.starters.len() {
+                let update: Option<StateUpdate> = boundary.call1((index, offset, ledger_length, seed_order(&records)))?.extract()?;
+                let Some((next_cycle, next_length, period, changes, priority, season_counts,
+                          matchup_counts, starters)) = update else { break };
+                let teams = self.initial.len();
+                let mut sorted_priority = priority.clone();
+                sorted_priority.sort_unstable();
+                if (offset > 0 && next_cycle != cycle + 1)
+                    || next_length < ledger_length
+                    || sorted_priority != (0..teams).collect::<Vec<_>>()
+                    || season_counts.len() != teams || matchup_counts.len() != teams
+                    || starters.len() != teams || starters.iter().flatten().any(|&i| i >= scores.len())
+                    || changes.iter().any(|(i, _)| *i >= roster.len())
+                    || changes.windows(2).any(|p| p[0].0 >= p[1].0)
+                {
+                    return Err(err("invalid atomic weekly update"));
+                }
+                // Apply the fully validated delta to the private path. A
+                // subsequent error drops the whole batch before publication.
+                for (slot, cell) in changes { roster[slot] = cell; }
+                let players = roster.len();
+                if players == 0 || starters.iter().enumerate().any(|(team, columns)| {
+                    columns.iter().any(|&column| column / players != offset
+                        || roster[column % players].0 != team as i64)
+                }) {
+                    return Err(err("frozen lineup conflicts with indexed ownership"));
+                }
+                let totals = starters.iter().map(|slots| fsum(slots.iter().map(|&i| scores[i])))
+                    .collect::<PyResult<Vec<_>>>()?;
+                update_records(&mut records, &totals, &self.regular[offset])?;
+                cycle = next_cycle;
+                ledger_length = next_length;
+                final_window = (priority, season_counts, matchup_counts, period);
+                weeks.push(totals);
+            }
+            if weeks.len() == self.starters.len() {
+                let (priority, season_counts, matchup_counts, period) = final_window;
+                let mirror = (roster, priority, season_counts, matchup_counts, cycle, ledger_length, period);
+                results.push((Some(self.place(index, records, weeks)?), Vec::new(), Some(mirror)));
+            } else {
+                results.push((None, weeks, None));
+            }
+        }
+        Ok(results)
+    }
 }
 
 impl PreparedSeason {
@@ -141,35 +243,20 @@ impl PreparedSeason {
         let weeks: Vec<Vec<f64>> = self.starters.iter().map(|week| {
             week.iter().map(|slots| fsum(slots.iter().map(|&i| scores[i]))).collect()
         }).collect::<PyResult<_>>()?;
+        self.finish(index, weeks)
+    }
+
+    fn finish(&self, index: u64, weeks: Vec<Vec<f64>>) -> PyResult<Outcome> {
         let mut records = self.initial.clone();
         for (scores, matches) in weeks.iter().zip(&self.regular) {
-            for &(home, away) in matches {
-                let (h, a) = (scores[home], scores[away]);
-                for (team, pf, pa) in [(home, h, a), (away, a, h)] {
-                    let row = &mut records[team];
-                    if pf > pa { row.0 += 1; }
-                    else if pf < pa { row.1 += 1; }
-                    else { row.2 += 1; }
-                    row.3 += pf;
-                    row.4 += pa;
-                    if !row.3.is_finite() || !row.4.is_finite() {
-                        return Err(err("non-finite cumulative standing"));
-                    }
-                }
-            }
+            update_records(&mut records, scores, matches)?;
         }
-        let mut seeds: Vec<usize> = (0..records.len()).collect();
-        seeds.sort_by(|&a, &b| compare_percentage(&records[b], &records[a])
-            .then_with(|| records[b].3.partial_cmp(&records[a].3).unwrap())
-            .then_with(|| a.cmp(&b)));
-        // A different W/L/T record at equal percentage is itself unresolved,
-        // even when points for differs. Empty seed/placement output represents
-        // an incomplete path, never an order invented from team IDs.
-        if seeds.windows(2).any(|p| {
-            let (a, b) = (records[p[0]], records[p[1]]);
-            compare_percentage(&a, &b) == Ordering::Equal
-                && ((a.0, a.1, a.2) != (b.0, b.1, b.2) || a.3 == b.3)
-        }) {
+        self.place(index, records, weeks)
+    }
+
+    fn place(&self, index: u64, records: Vec<Record>, weeks: Vec<Vec<f64>>) -> PyResult<Outcome> {
+        let seeds = seed_order(&records);
+        if seeds.is_empty() {
             return Ok((index, records, weeks, Vec::new(), Vec::new()));
         }
         let mut seed_for_team = vec![0; seeds.len()];

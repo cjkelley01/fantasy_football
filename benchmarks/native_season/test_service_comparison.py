@@ -20,7 +20,10 @@ from tests.test_app_service import FixtureStore, _model, _precision, _selector, 
 
 def test_synthetic_service_comparison(tmp_path, monkeypatch):
     pytest.importorskip("_fantasyos_native_season")
-    snapshot = fixture()
+    compare(tmp_path, monkeypatch, fixture(), FIXED_POLICY, "rust")
+
+
+def compare(tmp_path, monkeypatch, snapshot, policy, candidate):
     simulation = _simulation(24).model_copy(update={"first_path_index": 11})
     precision = _precision(24).model_copy(update={
         "target_half_width_probability": 0.001, "minimum_paths": 12,
@@ -36,7 +39,7 @@ def test_synthetic_service_comparison(tmp_path, monkeypatch):
             return MonteCarloConfig(
                 master_seed=configuration.master_seed, path_count=configuration.path_count,
                 first_path_index=configuration.first_path_index,
-                ir_policy=IRPolicy(configuration.ir_policy), transaction_policy=FIXED_POLICY,
+                ir_policy=IRPolicy(configuration.ir_policy), transaction_policy=policy,
                 require_complete=configuration.require_complete,
             )
 
@@ -46,10 +49,11 @@ def test_synthetic_service_comparison(tmp_path, monkeypatch):
         build_revision="c114a39022255d1ba08a7970cd536b81c6b7e8eb",
     ))
     config = service._simulation(simulation, loaded=service._load(request.snapshot))
-    prepared = prepare(snapshot, transaction_policy=FIXED_POLICY)
-    for index in config.path_indices[:2]:
-        _, reference = run_monte_carlo_path(snapshot, config, model, index, retain_result=True)
-        assert prepared.final_state == reference.final_evolving_state
+    if candidate == "rust":
+        prepared = prepare(snapshot, transaction_policy=FIXED_POLICY)
+        for index in config.path_indices[:2]:
+            _, reference = run_monte_carlo_path(snapshot, config, model, index, retain_result=True)
+            assert prepared.final_state == reference.final_evolving_state
 
     trace = []
     shutdown = []
@@ -76,7 +80,7 @@ def test_synthetic_service_comparison(tmp_path, monkeypatch):
     monkeypatch.delenv("WAR_ROOM_LIGHTWEIGHT_SPAWN", raising=False)
     process = psutil.Process()
     baseline = None
-    for ordinal, mode in enumerate(("python", "rust", "rust", "python")):
+    for ordinal, mode in enumerate(("python", candidate, candidate, "python")):
         folder = tmp_path / str(ordinal)
         folder.mkdir()
         monkeypatch.setenv("FANTASYOS_NATIVE_SEASON_EXPERIMENT", mode)
@@ -119,6 +123,8 @@ def test_synthetic_service_comparison(tmp_path, monkeypatch):
         reads = {file.stem: [json.loads(line) for line in file.read_text().splitlines()]
                  for file in folder.glob("*.jsonl")}
         assert sorted(i for worker in reads.values() for chunk in worker for i in chunk["indices"]) == list(config.path_indices)
+        if mode == "persistent":
+            assert all(not chunk["fallback"] for worker in reads.values() for chunk in worker)
         print(json.dumps(dict(mode=mode, engine_seconds=engine_time,
                               submit_to_retained_seconds=latency, peak_rss_bytes=peak,
                               first_task_seconds=min(chunk["start"] for worker in reads.values() for chunk in worker) - engine_start,
