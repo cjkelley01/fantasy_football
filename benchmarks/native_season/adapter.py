@@ -6,6 +6,7 @@ from typing import Any
 from fantasy_football.canonical.model import LeagueSnapshot, MatchupEntryStatus, MatchupPhase
 from fantasy_football.canonical.validation import supports_immutable_snapshot_reuse, validate_snapshot
 from fantasy_football.evolving_state import (
+    EvolvingLeagueState,
     IRPolicy,
     advance_cycle,
     initialize_evolving_state,
@@ -49,6 +50,7 @@ class Prepared:
     starters: tuple
     regular: tuple
     bracket: tuple
+    final_state: EvolvingLeagueState
 
     def bind(self, module):
         kernel = module.PreparedSeason(
@@ -216,7 +218,7 @@ def prepare(snapshot, *, transaction_policy, stop_requested=None):
                 raise UnsupportedSeason("regular matchup coverage is incomplete")
         regular.append(tuple(matches))
     return Prepared(snapshot, teams, weeks, tuple(score_columns), initial,
-                    tuple(starters), tuple(regular), bracket)
+                    tuple(starters), tuple(regular), bracket, state)
 
 
 @dataclass(frozen=True)

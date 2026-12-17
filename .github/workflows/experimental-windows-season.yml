@@ -33,7 +33,7 @@ jobs:
           & $nativePython --version
           rustc -Vv
           cargo --version
-          & $nativePython -m pip install maturin==1.8.3 pytest==8.4.2 .
+          & $nativePython -m pip install maturin==1.8.3 pytest==8.4.2 httpx==0.28.1 psutil==7.2.2 '.[app]'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./.native-build/Scripts/maturin.exe --version
           & ./.native-build/Scripts/maturin.exe build --release --manifest-path benchmarks/native_season/Cargo.toml --interpreter $nativePython --out .native-build/wheels
@@ -49,3 +49,9 @@ jobs:
           & $nativePython -c 'import _fantasyos_native_season'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $nativePython -m pytest -q benchmarks/native_season/test_adapter.py tests/test_season_simulator.py tests/test_postseason.py
+
+      - name: Compare opt-in synthetic service runs
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = 'src;.'
+          & .native-build/Scripts/python.exe -m pytest -q -s benchmarks/native_season/test_service_comparison.py
