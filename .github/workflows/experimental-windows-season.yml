@@ -1,0 +1,51 @@
+name: Experimental Windows season kernel
+
+on:
+  push:
+    branches: [experiment/rust-season-kernel]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compiled-parity:
+    if: github.repository == 'cjkelley01/fantasy_football' && github.ref == 'refs/heads/experiment/rust-season-kernel'
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - name: Build isolated experimental wheel
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.85.1-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:RUSTUP_TOOLCHAIN = '1.85.1-x86_64-pc-windows-msvc'
+          python -m venv .native-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $nativePython = (Resolve-Path .native-build/Scripts/python.exe).Path
+          & $nativePython --version
+          rustc -Vv
+          cargo --version
+          & $nativePython -m pip install maturin==1.8.3 pytest==8.4.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./.native-build/Scripts/maturin.exe --version
+          & ./.native-build/Scripts/maturin.exe build --release --manifest-path benchmarks/native_season/Cargo.toml --interpreter $nativePython --out .native-build/wheels
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $wheel = (Get-ChildItem .native-build/wheels/*.whl).FullName
+          & $nativePython -m pip install --no-deps $wheel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Require compiled oracle comparisons
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = 'src;.'
+          $nativePython = '.native-build/Scripts/python.exe'
+          & $nativePython -c 'import _fantasyos_native_season'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $nativePython -m pytest -q benchmarks/native_season/test_adapter.py tests/test_season_simulator.py tests/test_postseason.py
