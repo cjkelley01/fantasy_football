@@ -121,3 +121,66 @@ def test_cancelled_batch_is_discarded_without_retry():
     with pytest.raises(MonteCarloCancelled):
         prepared.bind(StubModule).run([(15, _scenario(snapshot))], lambda: bool(calls))
     assert len(calls) == 1
+
+@pytest.mark.parametrize("all_tied", [False, True])
+def test_native_byes_and_multi_round_consolation(all_tied):
+    module = pytest.importorskip("_fantasyos_native_season")
+    from benchmarks.native_season.adapter import _bracket
+    from fantasy_football.postseason import (
+        MatchupStatus, WeeklyTeamScore, apply_postseason_team_scores,
+        initialize_postseason,
+    )
+    from tests.test_postseason import _snapshot as playoff_snapshot, _standings
+
+    snapshot = playoff_snapshot(team_count=14, qualifier_count=6)
+    initial = _standings(snapshot)
+    week_indices = {week: index for index, week in enumerate(range(15, 19))}
+    team_count = len(initial)
+    bracket = _bracket(snapshot, week_indices, 6)
+    starters = [[(index * team_count + team,) for team in range(team_count)]
+                for index in week_indices.values()]
+    records = [(row.wins, row.losses, row.ties, row.points_for, row.points_against)
+               for row in initial]
+    scores = [0.0 if all_tied else float((index * 11 + index // team_count * 9) % 29 - 14)
+              for index in range(len(starters) * team_count)]
+    kernel = module.PreparedSeason(1, records, starters, [()] * 4, bracket, len(scores))
+    [(index, observed_records, _, seeds, places)] = kernel.run(1, [(347, scores)])
+    expected = initialize_postseason(snapshot, initial)
+    assert sum(row.status is MatchupStatus.BYE for row in expected.championship_matchups) == 2
+    for week, offset in week_indices.items():
+        active = {
+            team for match in expected.championship_matchups + expected.consolation_matchups
+            if week in match.scoring_weeks and match.status in (
+                MatchupStatus.SCHEDULED, MatchupStatus.IN_PROGRESS,
+            )
+            for team in (match.home_team_id, match.away_team_id)
+        }
+        expected = apply_postseason_team_scores(snapshot, expected, week, tuple(
+            WeeklyTeamScore(week, team, scores[offset * team_count + team - 1])
+            for team in sorted(active)
+        ))
+    assert index == 347
+    assert observed_records == records
+    assert [team + 1 for team in seeds] == [row.team_id for row in expected.seeds]
+    assert [team + 1 for team in places] == [row.team_id for row in expected.placements]
+    assert len(places) == team_count
+
+
+@pytest.mark.parametrize("records", [
+    [(2, 2, 0, 10.0, 0.0), (2, 2, 0, 10.0, 0.0)],
+    [(2, 2, 0, 15.0, 0.0), (1, 1, 2, 10.0, 0.0)],
+])
+def test_native_does_not_invent_a_seed_on_unresolved_standings(records):
+    module = pytest.importorskip("_fantasyos_native_season")
+    from fantasy_football.weekly_engine import ModeledStanding, rank_standings
+    from tests.test_postseason import _snapshot as playoff_snapshot
+
+    snapshot = playoff_snapshot(team_count=2, qualifier_count=2)
+    expected = rank_standings(snapshot, tuple(
+        ModeledStanding(team, *row) for team, row in enumerate(records, 1)
+    ))
+    assert not expected.has_unique_order
+    kernel = module.PreparedSeason(
+        1, records, [[(0,), (1,)]], [()], [([0], [(0, 0), (0, 1)], 0)], 2,
+    )
+    assert kernel.run(1, [(1, [0.0, 0.0])])[0][3:] == ([], [])

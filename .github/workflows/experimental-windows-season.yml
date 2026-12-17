@@ -33,7 +33,7 @@ jobs:
           & $nativePython --version
           rustc -Vv
           cargo --version
-          & $nativePython -m pip install maturin==1.8.3 pytest==8.4.2
+          & $nativePython -m pip install maturin==1.8.3 pytest==8.4.2 .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./.native-build/Scripts/maturin.exe --version
           & ./.native-build/Scripts/maturin.exe build --release --manifest-path benchmarks/native_season/Cargo.toml --interpreter $nativePython --out .native-build/wheels
