@@ -91,7 +91,10 @@ class WeeklyExecution:
             raise UnsupportedWeeklySeason("unsupported regular matchup coverage")
         self.metrics = {"boundaries": 0, "changed_cells": 0, "boundary_seconds": 0.0,
                         "packing_seconds": 0.0, "native_including_callbacks_seconds": 0.0,
-                        "reconstruction_seconds": 0.0}
+                        "cache_and_transaction_seconds": 0.0, "miss_transaction_seconds": 0.0,
+                        "state_conversion_seconds": 0.0,
+                        "reconstruction_seconds": 0.0, "python_to_native_payload_bytes": 0,
+                        "native_to_python_payload_bytes": 0}
         self.kernel = module.PreparedSeason(
             1, [(r.wins, r.losses, r.ties, r.points_for, r.points_against) for r in self.initial_standings],
             tuple(tuple(() for _ in self.teams) for _ in self.weeks), regular,
@@ -105,7 +108,8 @@ class WeeklyExecution:
         row = state.availability_by_player[index]
         return (state.owner_by_player[index], state.slot_by_player[index],
                 state.raw_owner_by_player[index], row.status.value,
-                row.hold_until_cycle, row.prohibited_cycle_id)
+                row.hold_until_cycle, row.prohibited_cycle_id,
+                row.clearance_at_utc, row.source_id)
 
     def run(self, paths, *, stop_requested=None, retain_trace=False):
         with validated_snapshot(self.snapshot):
@@ -121,18 +125,21 @@ class WeeklyExecution:
             score_index = _preflight(
                 snapshot, scenario, self.policy, DEFAULT_POSTSEASON_TRANSACTION_POLICY, None,
             )
-            # Only starters require scores within the admitted horizon. Missing
-            # non-starters remain absent from the Python map and are never used.
+            if any((p, w) not in score_index for w in self.weeks for p in self.players):
+                raise UnsupportedWeeklySeason("native batch requires complete score coverage")
             packed.append((index, tuple(
-                score_index[player, week].points if (player, week) in score_index else 0.0
-                for week in self.weeks for player in self.players
+                score_index[player, week].points for week in self.weeks for player in self.players
             )))
             cases[index] = [scenario, score_index, self.base.fork(), [], None]
 
+        # Logical scalar payload, excluding PyObject and container overhead.
+        self.metrics["python_to_native_payload_bytes"] += sum(8 + len(scores) * 8 for _, scores in packed)
+        self.metrics["python_to_native_payload_bytes"] += sum(_cell_bytes(cell) for cell in self.initial_cells)
         self.metrics["packing_seconds"] += perf_counter() - started
 
         def boundary(index, offset, ledger_len, seeds):
             started = perf_counter()
+            self.metrics["native_to_python_payload_bytes"] += 24 + 8 * len(seeds)
             try:
                 return transition(index, offset, ledger_len, seeds)
             finally:
@@ -157,7 +164,13 @@ class WeeklyExecution:
                 return None
             prior = state.fork()
             self.metrics["boundaries"] += 1
+            before_misses = self.execution.transition_misses
+            started = perf_counter()
             _, transaction, state = self.execution.weekly(state, self.policy, None, indexed=True)
+            elapsed = perf_counter() - started
+            self.metrics["cache_and_transaction_seconds"] += elapsed
+            if self.execution.transition_misses != before_misses:
+                self.metrics["miss_transaction_seconds"] += elapsed
             case[2] = state
             decision = next((d for d in transaction.decisions if d.outcome is DecisionOutcome.UNRESOLVED_VALUATION), None)
             if decision is not None:
@@ -179,11 +192,21 @@ class WeeklyExecution:
                     assignments.append(offset * len(self.players) + self.player_rows[assignment.player_id])
                 columns.append(tuple(assignments))
             trace.append((replace(transaction, valuation_seconds=0.0), lineups))
-            changed = tuple((i, after) for i in range(len(self.players))
-                            if (after := self._cell(state, i)) != self._cell(prior, i))
+            conversion_started = perf_counter()
+            changed = ()
+            if any(getattr(state, name) is not getattr(prior, name) for name in (
+                "owner_by_player", "slot_by_player", "raw_owner_by_player", "availability_by_player",
+            )):
+                changed = tuple((i, after) for i in range(len(self.players))
+                                if (after := self._cell(state, i)) != self._cell(prior, i))
+            self.metrics["python_to_native_payload_bytes"] += (
+                24 + 16 * len(self.teams) + 8 * sum(map(len, columns))
+                + sum(8 + _cell_bytes(cell) for _, cell in changed)
+            )
             self.metrics["changed_cells"] += len(changed)
+            self.metrics["state_conversion_seconds"] += perf_counter() - conversion_started
             check_stop(stop_requested)
-            return (state.cycle_id, len(state.ledger), changed, state.waiver_priority,
+            return (state.cycle_id, len(state.ledger), state.matchup_period_id, changed, state.waiver_priority,
                     state.season_acquisitions, state.matchup_acquisitions, columns)
 
         started = perf_counter()
@@ -192,14 +215,25 @@ class WeeklyExecution:
         check_stop(stop_requested)
         started = perf_counter()
         result = tuple(
-            self._result(index, cases[index], native, partial, retain_trace)
-            for (index, _), (native, partial) in zip(paths, outputs, strict=True)
+            self._result(index, cases[index], native, partial, mirror, retain_trace)
+            for (index, _), (native, partial, mirror) in zip(paths, outputs, strict=True)
         )
         self.metrics["reconstruction_seconds"] += perf_counter() - started
         return result
 
-    def _result(self, index, case, native, partial, retain_trace):
+    def _result(self, index, case, native, partial, mirror, retain_trace):
         scenario, score_index, state, trace, incomplete = case
+        if mirror is not None:
+            expected = (
+                [self._cell(state, i) for i in range(len(self.players))], state.waiver_priority,
+                state.season_acquisitions, state.matchup_acquisitions,
+                state.cycle_id, len(state.ledger), state.matchup_period_id,
+            )
+            if mirror != expected:
+                raise ValueError("native final state mirror differs from the authoritative state")
+            self.metrics["native_to_python_payload_bytes"] += (
+                24 + 68 * len(self.teams) + sum(_cell_bytes(cell) for cell in mirror[0])
+            )
         final_state = self.execution.reference_state(state)
         provenance = (
             "postseason_transactions:approved_v1_assumption:all_teams_continue_essential_acquisitions_v1",
@@ -209,6 +243,7 @@ class WeeklyExecution:
         if native is None and incomplete is None:
             raise ValueError("native path ended without an authoritative reason")
         totals = partial if native is None else native[2]
+        self.metrics["native_to_python_payload_bytes"] += 8 * sum(map(len, totals))
         if len(trace) != len(totals):
             raise ValueError("native weekly evidence has different coverage")
         standings = self.initial_standings
@@ -271,3 +306,10 @@ class WeeklyExecution:
             standings, ranking, tuple(transitions), final_state, postseason,
             _team_records(self.snapshot, self.initial_standings, standings, ranking, postseason),
         )
+
+
+
+def _cell_bytes(cell):
+    owner, slot, raw_owner, status, held, prohibited, clearance, source = cell
+    return (16 + sum(1 if number is None else 9 for number in (raw_owner, held, prohibited))
+            + sum(len(value.encode("utf-8")) for value in (status, clearance, source) if value is not None))

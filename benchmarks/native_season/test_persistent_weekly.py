@@ -103,3 +103,34 @@ def test_weekly_cancel_during_transaction_handoff_discards_batch(monkeypatch):
     expected = simulate_deterministic_season(snapshot, scenario, ir_policy=config.ir_policy,
                                              transaction_policy=policy)
     assert executor.run([(11, scenario)], retain_trace=True) == (expected,)
+
+
+
+@pytest.mark.parametrize("name", ("ordinary", "high-reuse", "divergent"))
+def test_persistent_service_crossover(name, tmp_path, monkeypatch):
+    pytest.importorskip("_fantasyos_native_season")
+    from benchmarks.native_season.test_service_comparison import compare
+
+    snapshot, policy = workload(name)
+    print(f"persistent fixture {name}", flush=True)
+    compare(tmp_path, monkeypatch, snapshot, policy, "persistent")
+
+
+
+def test_unresolved_seeding_stops_before_any_transaction():
+    module = pytest.importorskip("_fantasyos_native_season")
+    snapshot, policy = workload("high-reuse")
+    snapshot = replace(snapshot, teams=tuple(
+        replace(team, wins=1, losses=1, ties=0, points_for=10.0) for team in snapshot.teams
+    ))
+    config = replace(_config(11, 1), transaction_policy=policy, require_complete=False)
+    scenario = ProvisionalNormalModel(3.0, 0.35).generate_scenario(
+        snapshot, master_seed=config.master_seed, path_index=11,
+    )
+    executor = WeeklyExecution(snapshot, config, module)
+    expected = simulate_deterministic_season(snapshot, scenario, ir_policy=config.ir_policy,
+                                             transaction_policy=policy)
+    assert expected.unresolved_capabilities == ("postseason_seeding_unresolved",)
+    assert executor.run([(11, scenario)], retain_trace=True) == (expected,)
+    assert executor.execution.transition_misses == 0
+    assert executor.execution.transition_hits == 0

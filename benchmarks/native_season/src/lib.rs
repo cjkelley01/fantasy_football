@@ -7,8 +7,9 @@ type Match = (usize, usize);
 type Source = (u8, usize); // seed, winner, loser
 type Node = (Vec<usize>, Vec<Source>, Option<usize>); // weeks, sources, first place
 type Path = (u64, Vec<f64>);
-type RosterCell = (i64, i64, Option<i64>, String, Option<i64>, Option<i64>);
-type StateUpdate = (usize, usize, Vec<(usize, RosterCell)>, Vec<usize>, Vec<Option<u32>>, Vec<Option<u32>>, Vec<Vec<usize>>);
+type RosterCell = (i64, i64, Option<i64>, String, Option<i64>, Option<i64>, Option<String>, Option<String>);
+type StateUpdate = (usize, usize, i64, Vec<(usize, RosterCell)>, Vec<usize>, Vec<Option<u32>>, Vec<Option<u32>>, Vec<Vec<usize>>);
+type StateMirror = (Vec<RosterCell>, Vec<usize>, Vec<Option<u32>>, Vec<Option<u32>>, usize, usize, i64);
 type Outcome = (u64, Vec<Record>, Vec<Vec<f64>>, Vec<usize>, Vec<usize>);
 
 fn err(message: &str) -> PyErr {
@@ -175,7 +176,7 @@ impl PreparedSeason {
     fn run_weekly(
         &self, version: u32, paths: Vec<Path>, initial_roster: Vec<RosterCell>,
         boundary: &Bound<'_, PyAny>,
-    ) -> PyResult<Vec<(Option<Outcome>, Vec<Vec<f64>>)>> {
+    ) -> PyResult<Vec<(Option<Outcome>, Vec<Vec<f64>>, Option<StateMirror>)>> {
         if version != 1 || paths.len() > 32 || paths.windows(2).any(|p| p[0].0 >= p[1].0)
             || paths.iter().any(|(_, scores)| scores.len() != self.score_count
                 || scores.iter().any(|s| !s.is_finite()))
@@ -187,14 +188,15 @@ impl PreparedSeason {
             let mut roster = initial_roster.clone();
             let mut cycle = 0;
             let mut ledger_length = 0;
+            let mut final_window = (Vec::new(), Vec::new(), Vec::new(), 0);
             let mut weeks = Vec::with_capacity(self.starters.len());
             let mut records = self.initial.clone();
             for offset in 0..self.starters.len() {
                 let update: Option<StateUpdate> = boundary.call1((index, offset, ledger_length, seed_order(&records)))?.extract()?;
-                let Some((next_cycle, next_length, changes, priority, season_counts,
+                let Some((next_cycle, next_length, period, changes, priority, season_counts,
                           matchup_counts, starters)) = update else { break };
                 let teams = self.initial.len();
-                let mut sorted_priority = priority;
+                let mut sorted_priority = priority.clone();
                 sorted_priority.sort_unstable();
                 if (offset > 0 && next_cycle != cycle + 1)
                     || next_length < ledger_length
@@ -221,12 +223,15 @@ impl PreparedSeason {
                 update_records(&mut records, &totals, &self.regular[offset])?;
                 cycle = next_cycle;
                 ledger_length = next_length;
+                final_window = (priority, season_counts, matchup_counts, period);
                 weeks.push(totals);
             }
             if weeks.len() == self.starters.len() {
-                results.push((Some(self.place(index, records, weeks)?), Vec::new()));
+                let (priority, season_counts, matchup_counts, period) = final_window;
+                let mirror = (roster, priority, season_counts, matchup_counts, cycle, ledger_length, period);
+                results.push((Some(self.place(index, records, weeks)?), Vec::new(), Some(mirror)));
             } else {
-                results.push((None, weeks));
+                results.push((None, weeks, None));
             }
         }
         Ok(results)

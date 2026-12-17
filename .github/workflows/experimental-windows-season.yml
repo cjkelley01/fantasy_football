@@ -48,7 +48,7 @@ jobs:
           $nativePython = '.native-build/Scripts/python.exe'
           & $nativePython -c 'import _fantasyos_native_season'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $nativePython -m pytest -q benchmarks/native_season/test_adapter.py benchmarks/native_season/test_persistent_weekly.py tests/test_season_simulator.py tests/test_postseason.py
+          & $nativePython -m pytest -q benchmarks/native_season/test_adapter.py benchmarks/native_season/test_persistent_weekly.py -k 'not service_crossover' tests/test_season_simulator.py tests/test_postseason.py
 
       - name: Compare opt-in synthetic service runs
         if: github.ref == 'refs/heads/experiment/rust-season-kernel'
@@ -56,3 +56,10 @@ jobs:
         run: |
           $env:PYTHONPATH = 'src;.'
           & .native-build/Scripts/python.exe -m pytest -q -s benchmarks/native_season/test_service_comparison.py
+
+      - name: Compare persistent native service runs
+        if: github.ref == 'refs/heads/experiment/persistent-native-weekly'
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = 'src;.'
+          & .native-build/Scripts/python.exe -m pytest -q -s benchmarks/native_season/test_persistent_weekly.py -k service_crossover
