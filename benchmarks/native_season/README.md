@@ -85,3 +85,25 @@ propagate. The service comparison uses the coordinator directly. HTTP
 startup and transport, durable checkpoint resume, cancellation within a
 Rust call and active transaction histories remain outside the verified scope.
 The production application continues to use Python.
+
+
+## Persistent weekly callback disposition
+
+[PR #295](https://github.com/tdkelley2001/fantasy_football/pull/295) retains
+the hybrid prototype as experimental correctness and negative performance
+evidence. The [hosted Windows run](https://github.com/cjkelley01/fantasy_football/actions/runs/50084788332)
+passed 88 compiled and reference checks and all three service crossover
+cases. The full-result tests matched ordered ledgers, evolving states,
+scoring histories and placements against the Python reference.
+
+Across the two divergent synthetic 24-path comparisons, engine time rose
+from 370 to 396 ms and from 356 to 376 ms. Submit-to-retained time rose
+from 479 to 501 ms and from 490 to 504 ms. High-reuse engine time also
+increased in both orderings. Worker participation varied. Despite 52
+cache hits and 20 misses per divergent native run, every weekly window
+crossed into Python, and Python reconstructed the result evidence.
+The callback-per-week workstream is closed for performance promotion.
+Durable restart, cancellation inside Rust, general fallback and authentic
+throughput remain unverified. Production continues to use the Python
+executor. The compiled fixed-roster prototype and differential fixtures
+remain available for a future coherent native boundary.
