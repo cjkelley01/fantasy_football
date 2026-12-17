@@ -2,7 +2,7 @@ name: Experimental Windows season kernel
 
 on:
   push:
-    branches: [experiment/rust-season-kernel]
+    branches: [experiment/rust-season-kernel, experiment/persistent-native-weekly]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   compiled-parity:
-    if: github.repository == 'cjkelley01/fantasy_football' && github.ref == 'refs/heads/experiment/rust-season-kernel'
+    if: github.repository == 'cjkelley01/fantasy_football' && (github.ref == 'refs/heads/experiment/rust-season-kernel' || github.ref == 'refs/heads/experiment/persistent-native-weekly')
     runs-on: windows-2022
     timeout-minutes: 12
     steps:
@@ -48,9 +48,10 @@ jobs:
           $nativePython = '.native-build/Scripts/python.exe'
           & $nativePython -c 'import _fantasyos_native_season'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $nativePython -m pytest -q benchmarks/native_season/test_adapter.py tests/test_season_simulator.py tests/test_postseason.py
+          & $nativePython -m pytest -q benchmarks/native_season/test_adapter.py benchmarks/native_season/test_persistent_weekly.py tests/test_season_simulator.py tests/test_postseason.py
 
       - name: Compare opt-in synthetic service runs
+        if: github.ref == 'refs/heads/experiment/rust-season-kernel'
         shell: pwsh
         run: |
           $env:PYTHONPATH = 'src;.'
