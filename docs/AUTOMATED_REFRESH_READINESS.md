@@ -586,7 +586,7 @@ separate supervised maintainer-only operation from unattended delivery.
 | R6E atomic execution admission | Revalidate authorization, source and resources at commit. Prove duplicate prevention and safe interruption using the existing coordinator. |
 | R6F maintenance policy and monitoring | Exercise explicit opt-in, fail-closed polling and stale display. Require separately authorized authentic publication, retained forecast, failure/restart and delivery evidence before unattended acceptance. |
 
-The verified records establish R1?R6A and the proposed remaining slices above.
+The verified records establish R1-R6A and the proposed remaining slices above.
 They do not establish approved definitions for R7 or R8. Confirm their scope
 and exit criteria before assigning these labels. Authentic positive publication,
 target-host validation and unattended activation remain separate approvals.

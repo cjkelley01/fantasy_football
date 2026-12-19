@@ -55,17 +55,17 @@ Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-01
 
 The four dates are product planning targets. Implementation and acceptance
 remain separately authorized. The five-PR integration is complete at
-`322059dc1808e9407dcda30d49c79aeb5b38a427` (#296?#300). It integrates the
-independently reviewed offline R1?R6A scope and the Package 2 evidence
+`322059dc1808e9407dcda30d49c79aeb5b38a427` (#296-#300). It integrates the
+independently reviewed offline R1-R6A scope and the Package 2 evidence
 closeout. It leaves live operational, analytical, statistical and release
 acceptance open.
 
 | Planning target | Minimum deliverable and evidence to proceed |
 |---|---|
-| **February 2027 ? Operational FantasyOS** | **Floor:** supervised maintainer-only mini PC operation for one CGL scope. Verify the pinned host and code, explicit refresh and forecast procedures, exact snapshot/run retention, stale/failure disclosure, restart, backup/restore and rollback. **Target:** authenticated automatic ESPN updates and one coordinated shared forecast, with authentic positive publication, durable intent, deduplication, restart reconciliation, approved resource limits and independently accepted unattended delivery. Remain supervised if those gates are unmet. |
-| **May 2027 ? Intelligent FantasyOS** | Supported pregame weekly win/loss/tie probabilities, legal lineup/roster guidance and bounded waiver/trade decisions. Require verified source and scoring contracts, held-out outcome evidence, honest coverage and uncertainty, and workflow-specific latency. Continue exact simulator improvement where measured. |
-| **July 2027 ? Private Beta** | Complete the supported cross-manager journey, core history and applicable league/postseason intelligence. Verify recovery, privacy and retention. Decide authentication, authorization and role visibility before inviting league users. Preserve public Record Book operation pending separate migration acceptance. |
-| **August 2027 ? Season Ready** | Pin a candidate, rehearse the supported draft/import, preseason and weekly workflows, and independently accept applicable operational and WR-021 release gates. Stabilize the supported journeys before expanding scope. |
+| **February 2027 - Operational FantasyOS** | **Floor:** supervised maintainer-only mini PC operation for one CGL scope. Verify the pinned host and code, explicit refresh and forecast procedures, exact snapshot/run retention, stale/failure disclosure, restart, backup/restore and rollback. **Target:** authenticated automatic ESPN updates and one coordinated shared forecast, with authentic positive publication, durable intent, deduplication, restart reconciliation, approved resource limits and independently accepted unattended delivery. Remain supervised if those gates are unmet. |
+| **May 2027 - Intelligent FantasyOS** | Supported pregame weekly win/loss/tie probabilities, legal lineup/roster guidance and bounded waiver/trade decisions. Require verified source and scoring contracts, held-out outcome evidence, honest coverage and uncertainty, and workflow-specific latency. Continue exact simulator improvement where measured. |
+| **July 2027 - Private Beta** | Complete the supported cross-manager journey, core history and applicable league/postseason intelligence. Verify recovery, privacy and retention. Decide authentication, authorization and role visibility before inviting league users. Preserve public Record Book operation pending separate migration acceptance. |
+| **August 2027 - Season Ready** | Pin a candidate, rehearse the supported draft/import, preseason and weekly workflows, and independently accept applicable operational and WR-021 release gates. Stabilize the supported journeys before expanding scope. |
 
 Independent projections, native engine promotion and ambitious throughput
 targets are optional research or engineering work for the initial release.
