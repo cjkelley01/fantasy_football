@@ -150,3 +150,197 @@ missing and contradictory observations individually. No positive authentic
 Week 15 publication or unattended delivery acceptance is established here.
 Package 1 unattended operation and Package 2C integration remain open.
 Package 3 remains paused.
+
+## R4A verified source-change comparison
+
+[PR #296](https://github.com/tdkelley2001/fantasy_football/pull/296) integrated
+the independently reviewed offline R1?R3 scope. At the accepted head, 72 local
+tests passed, zero failed and three optional private replays were skipped.
+Ruff, offline M0 contract 3 and diff checks passed. GitHub reported no CI
+check runs or commit statuses. Authentic positive publication and unattended
+operational acceptance remain open.
+
+The offline [R4A detector](../src/fantasy_football/source_changes.py) accepts a
+durable settlement observation ID and requires its eligible, committed
+publication receipt. It reopens both immutable snapshots and raw source
+digests through the existing store. A valid pair has the same league, season
+and supported canonical schema, a receipt-linked predecessor that is also
+the immediate previous publication, strictly increasing publication time,
+and non-overlapping retrieval intervals. Only same-week and adjacent-week
+observations are admitted. The complete ESPN period mapping, team identities,
+scoring, acquisition and lineup slot rules used by the detector must agree.
+A receipt reusing its current head yields no changes. Neither an unstaged
+capture nor an arbitrary pair supplied by a caller has publication authority.
+
+Roster and slot evidence comes from the two reconciled league roster reads
+(`mTeam/mRoster/mMatchup/mSettings/mStandings`) and corroborating current
+`kona_player_info` ownership where applicable. Both canonical slot IDs and
+their league rule meanings are preserved. Acquisition and injury observations
+come from the current player pool. Weekly projections come from complete,
+verified future `kona_player_info` pages keyed by player, season and week
+using the adapter's existing source-1/split-1 projection semantics. Missing
+source roles, inconsistent canonical/raw values or missing required
+pagination fail closed. Non-overlapping player IDs are disclosed without
+inferring removals. Loss of a known injury designation is withheld. For a
+verified player-week, missing projection and explicit zero remain distinct.
+A projection becoming missing describes coverage, with no deletion cause
+inferred. Drop out-of-scope weeks from comparison and suppress lineup and
+IR comparisons across a scoring-week boundary, where assignments can reset.
+Stat revisions can publish under existing rules and retain their provenance.
+R4A does not emit fantasy score or stat-correction events.
+
+Events are ordered by player ID, fixed category order and scoring week within
+projections. A versioned publication receipt key binds both exact snapshot
+IDs and canonical digests. Each event ID also binds category, player, week,
+prior/current teams and values. The envelope carries league, season, pair and
+receipt identity. Each event carries normalized values and exact supporting
+source IDs, digests and observation timestamps. Observed time is the latest
+current supporting read. Transaction effective time is unknown. Ownership and
+roster membership are represented together. An acquisition with a drop, a
+transfer with a lineup move, or several projection revisions can legitimately
+produce multiple records. They describe observed state, with transaction
+attribution marked unsupported. The pair key is the consolidation boundary
+and player/week keys allow finer grouping without dropping evidence.
+
+### R4B authentic publication and attribution assessment
+
+R4A is accepted for the demonstrated offline scope. Its 172 reported checks
+established deterministic comparison, source provenance, rollover and
+missing-value behavior on synthetic publication pairs. The authentic Week 14
+observations previously established the refusal boundary for absent
+publication lineage. Unattended Package 1 acceptance remains open.
+
+A read-only inventory opened 1,681 accessible local SQLite files after
+excluding obvious test paths. It found 86 saved stores with the matching
+CGL league and season and 1,232 snapshot rows, including copies. It found
+no matching R2 journal with a committed receipt linking two snapshots.
+One preview database with a nonempty WAL was excluded from the immutable
+scan. Its base schema lacked the journal and a separate stable read of the
+WAL found no journal schema marker. That is corroboration, rather than a
+transaction-consistent review of the preview store. Production and prior
+evidence bytes were left untouched.
+
+The previously accepted Week 13 snapshot passed canonical ID, raw digest,
+roster/ownership and projection rechecks in a read-only store. The R4A
+snapshot-side roster check verified 14 teams and 232 roster rows against
+1,064 players. The existing source checks reconciled 6,384 player-week
+projection records across six weeks. The three authentic Week 14 captures
+also replayed through the refusal gate. Two were unsettled and one established
+reconciled rollover without a committed new-week publication. Integrity and
+usable data on one side do not establish an eligible predecessor/successor
+receipt. No positive authentic event chain or attributed transaction was
+demonstrated. Existing hypothetical trade, search and modeled ledger receipts
+are not ESPN transaction records.
+
+The verified adapter saves league roster/settings/standings/matchup views,
+current and future `kona_player_info` pages and NFL schedule/scoreboard roles.
+It does not capture a transaction-specific role. The installed espn-api
+wrapper exposes the league endpoint's `mTransactions2` view scoped by
+`scoringPeriodId`, and `/communication/` with the
+`kona_league_communication` transaction-topic filter. Its transaction object
+maps raw `id`, `status`, `type`, `relatedTransactionId` and item legs, and
+coalesces `processDate`, `acceptedDate` and `proposedDate` into a display
+date. The trade helper can backfill missing legs from player cards. The
+communication wrapper emits message-derived activity rows. These are
+candidate sources found by offline inspection. Completeness, account
+visibility, raw status meanings and timestamps are **Unverified** in the
+saved CGL evidence. The repository makes no authoritative transaction
+transformation from either view.
+
+| Classification | What verified inputs support today | Authority still required |
+| --- | --- | --- |
+| Free-agent acquisition | Ownership gained and prior free-agent status if present. | A source ID, completed FA operation, matching owner and player and authoritative action time. |
+| Waiver claim | Status changed or ownership gained. A former waiver status does not establish a successful claim. | Verified pending, failed and successful claim states, item coverage and corroborated roster transition. |
+| Waiver processing | Priority/status changes can be clues. R4A emits player status and ownership, with no processing-window event. | Verified processing-cycle authority and scoped completed/failed claims, independent of priority resets. |
+| Roster drop | Verified ownership/roster membership lost. | Source operation identity and disposition to establish the cause, including drops associated with acquisitions. |
+| Pending trade | No transaction classification. Ownership remains as observed. | Verified pending lifecycle state, all applicable legs, timing and status revision. |
+| Processed trade | Ownership transfers and supported slot changes can be observed. | Verified completed transaction ID, item legs corroborated across both teams, effective time and a distinction from acceptance alone. |
+| IR transaction | Verified same-period movement into or out of an IR slot. | Official transaction source, when needed to attribute a discrete operation and effective time. |
+
+Positive attribution for all listed types remains **Unsupported** by the
+repository. With no authorized transaction-specific source evidence, R4B
+adds no attribution adapter or synthetic confirmation path. Tests use
+synthetic unverified pending/processed rows, repeated, missing and conflicting
+IDs and a later correction. They verify that direct changes survive and
+that attribution stays unsupported with unknown effective time. If a
+transaction source is separately verified, bind deduplication to league,
+season, transaction ID and authoritative status/version, preserve all legs
+under that identity, and keep exact raw source provenance. Source
+disagreement should withhold attribution while retaining independently
+corroborated observations. A display or retrieval timestamp is not proof
+of execution. [R4B verification](VALIDATION.md#authentic-publication-and-attribution-assessment-r4b)
+
+### R4C verified NFL game-state detection
+
+R4B is accepted as an evidence assessment. The inventory of 86 matching
+stores, including copies, found no authentic committed predecessor-successor
+receipt. Week 13 source integrity was verified and Week 14 exercised the
+refusal gate. Candidate transaction views remain unauthenticated. The 178
+reported checks and synthetic attribution guards do not establish authentic
+positive replay or authoritative transaction attribution.
+
+R4C adds [game-state source checks](../src/fantasy_football/source_game_states.py)
+to the [verified-pair detector](../src/fantasy_football/source_changes.py).
+R4A still verifies the publication receipt, source chronology, predecessor,
+scope and canonical compatibility before emitting changes. R4C compares
+games in the prior and current observed scoring weeks. It binds game ID,
+scoring week and NFL team pair to exact prior/current source digests and
+canonical statuses. An explicit pro-schedule or week-bound NFL scoreboard
+status can supply authority through existing adapter semantics. If available
+sources disagree, required scope is missing, or the canonical status source
+cannot be corroborated, the game receives an indeterminate issue and other
+verified changes remain visible. Scheduled kickoff, a score and
+`statsOfficial` alone do not establish a transition.
+
+Supported observations include scheduled to started, started to completed,
+direct observation of a completed game after a scheduled observation, and
+supported postponed transitions. A scheduled-to-completed pair does not
+manufacture the intermediate start. A coherent backward status change is
+reported as a source revision, with no inferred cause or effective time.
+Unrecognized delay/cancellation transitions remain unsupported. Identical
+observations emit no duplicate event. Event identity extends the R4
+publication-pair key with typed status change, scoring week, game ID,
+and NFL participants. Game events are sorted by scoring week and game ID
+after the existing R4A player events. No result is admitted for analytical
+execution by this detector. Player locks, source-0 actuals, partial weeks,
+fantasy settlement, stat-correction attribution, advancement and multiweek
+or final-season outcomes retain the separate evidence gates below.
+
+All three authentic Week 14 compressed captures independently verified
+15 scoreboard finals each and retained their original bytes. They contain
+no observed game-state transition and no eligible authentic publication
+pair. Synthetic published pairs exercise positive and negative transitions.
+The five authorized Week 15 captures stay in place. Their late-game and
+overnight windows may capture game progress, completion, fantasy settlement
+and first-round playoff advancement. A missing pre-start observation can
+leave the start unverified. Target-week capture alone grants neither
+new-week candidate authority nor a committed publication receipt.
+[R4C verification](VALIDATION.md#verified-nfl-game-state-detection-r4c)
+
+### Remaining R4C game-day and postseason evidence
+
+Start with normalized NFL game status in a verified pair, keyed by game ID
+and scoring week. Admit only corroborated transitions and distinguish unknown,
+postponed and canceled states. Later source-specific extensions should add
+locks and scores only within their existing evidence contracts.
+
+| Event | Evidence required and interpretation limit |
+| --- | --- |
+| Game start and individual game completion | Existing NFL schedule and scoreboard status keyed by game ID and period. A scheduled kickoff timestamp does not certify actual start. A final NFL game does not certify fantasy settlement. |
+| Player lock | Current player and scoring-roster lock fields, source scope and existing lineup/roster rules. Missing fields or conflicting game and lock evidence withhold the event. |
+| Live score change | Period-specific source-0 actuals, scoring roster, `pointsByScoringPeriod` and matching league/team totals where required. Keep missing and explicit zero distinct. |
+| Completed fantasy matchup and weekly settlement | Reconciled side IDs, winners, period scores and standings with authoritative period mapping. Require completed fantasy evidence rather than inferred finality from the NFL slate. |
+| Stat correction | Consecutive authoritative score revisions with same period and identity. A numeric revision can be observed without calling it a stat correction unless source authority establishes that cause. |
+| Postseason advancement | Completed prior pairing and verified next participant identities joined to imported rules and bracket routing. Withhold unresolved routing rather than predict an opponent. |
+| Multi-week championship continuation | Same participants and matchup period across component weeks, known prior contributions and distinct new-week lock state. Continuation is separate from advancement or finalization. |
+| Final season settlement | Final component weeks and matchup totals, official outcome or placement, final week/season authority and corroborated later results where applicable. No calendar transition alone establishes this. |
+
+Use source-bound replay for each supported subtype. Analytical eligibility is a
+separate decision. Existing partial-week, lock, remainder, reconciliation
+and postseason requirements govern whether any current forecast can consume
+it. The approved Week 15 task remains enabled at its five documented
+triggers. Its outputs may bracket first-round finality, semifinal routing
+and source revisions, subject to the actual observed states. It targets the
+Week 15 player pool and collects evidence without publishing. It cannot by
+itself guarantee an R2 receipt or a complete Week 16 candidate. No task
+changes were made in R4B. [Existing capture authorization](#registered-week-15-to-16-capture) · [Source contracts](DATA.md)
