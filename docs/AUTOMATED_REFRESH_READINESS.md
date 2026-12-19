@@ -143,7 +143,7 @@ publication and recovery. [Validation](VALIDATION.md#settlement-startup-and-moni
 
 ### Registered Week 15 to 16 capture
 
-The five existing December 21?22 Eastern capture windows remain authorized for
+The five existing December 21-22 Eastern capture windows remain authorized for
 private observation only. Their existing task and dedicated capture worktree are
 outside this change. Captures do not publish or authorize analysis. Report
 missing and contradictory observations individually. No positive authentic
@@ -571,3 +571,22 @@ advisory decision as a reservation.
 independently reviewed offline R5 scope. R6A retains its offline advisory
 acceptance. Package 1 unattended acceptance, Package 2C coordination, and
 a separately authorized execution boundary remain open. Package 3 stays paused.
+
+## Remaining automation work and authority
+
+The [2027 delivery targets](MASTER_PLAN.md#delivery-sequence-and-release)
+separate supervised maintainer-only operation from unattended delivery.
+
+| Slice | Dependency and acceptance gate |
+|---|---|
+| R5D shared forecast compatibility | Reuse exact retained identity and verified R4 publication evidence. Verify exact-current, earlier, changed and withheld cases without writing or authorizing cross-snapshot reuse. |
+| R6B durable maintenance intent | After the compatibility contract, define a source/request/authorization-bound intent. Prove idempotent replay, restart, stale-intent handling and manual isolation before dispatch. |
+| R6C event consolidation | Reconcile duplicate and superseded intents against the latest authoritative source. Preserve event identity and preserve explicit manual requests. |
+| R6D foreground/background fairness | Set and verify pending work, priority and bounded resource rules before applying them to execution. |
+| R6E atomic execution admission | Revalidate authorization, source and resources at commit. Prove duplicate prevention and safe interruption using the existing coordinator. |
+| R6F maintenance policy and monitoring | Exercise explicit opt-in, fail-closed polling and stale display. Require separately authorized authentic publication, retained forecast, failure/restart and delivery evidence before unattended acceptance. |
+
+The verified records establish R1-R6A and the proposed remaining slices above.
+They do not establish approved definitions for R7 or R8. Confirm their scope
+and exit criteria before assigning these labels. Authentic positive publication,
+target-host validation and unattended activation remain separate approvals.
