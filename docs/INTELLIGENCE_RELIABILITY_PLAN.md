@@ -185,6 +185,9 @@ saved evidence and did not establish operational or release readiness. Review
 the [exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md) before
 authorizing the next Package 2 phase.
 
+The [Package 2 strategic assessment](PACKAGE_2_STRATEGIC_ASSESSMENT.md) separates
+measured engine results, scaling estimates and proposed deployment gates.
+
 ### Initial diagnostic scope and decision rules
 
 **Start from WR-008.** The saved CGL two-child 10,000-path case spent 297.90 of 301.23 seconds in the engine. The 12-path serial profile attributed 1.61 of 2.68 profiled season seconds to weekly transactions, of which 0.76 seconds was one-time ownership preparation. These numbers support testing recurring roster and lineup costs, with separate cold measurements. The older Week 14 acquisition took 11.49 seconds in engine and 15.64 seconds submit-to-retained for 64 matched paths per arm. Package 1's Week 13 eight-path retention runs are functional evidence. Differences in revision, snapshot and roster scope, budgets, worker mode and telemetry prevent treating these durations as a before/after speedup.
