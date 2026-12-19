@@ -26,6 +26,7 @@ class SharedForecast(ContractModel):
 
 def shared_forecast(
     service: ApplicationService, store: BackgroundRunStore, selector: SnapshotSelector,
+    *, exact_run_id: str | None = None,
 ) -> SharedForecast | None:
     snapshots = service.list_snapshots(SnapshotListQuery(
         league_id=selector.league_id, season=selector.season,
@@ -42,7 +43,11 @@ def shared_forecast(
         if item.league_id == active.league_id and item.season == active.season
         and (item.snapshot_id == active.snapshot_id or item.published_at_utc < active.published_at_utc)
     }
-    rows = [row for row in store.retained_baselines() if row["snapshot_id"] in eligible]
+    rows = [
+        row for row in store.retained_baselines()
+        if row["snapshot_id"] in eligible
+        and (exact_run_id is None or row["run_id"] == exact_run_id)
+    ]
     rows.sort(key=lambda row: (
         row["snapshot_id"] == active.snapshot_id,
         eligible[row["snapshot_id"]].published_at_utc,

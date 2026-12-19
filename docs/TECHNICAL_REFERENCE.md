@@ -1414,3 +1414,17 @@ or least-recently-used eviction. Retained application results store summaries
 for presentation and are not authoritative inputs to this facility. Fixed
 Opportunity Explorer jobs already share one baseline within a job. They do not
 yet import this store across jobs or use it for progressive sampling.
+
+### Shared forecast compatibility R5D
+
+The internal [R5D assessor](../src/fantasy_football/app/shared_forecast_compatibility.py)
+checks one explicit retained shared forecast against the latest saved
+publication in its league and season. It reuses shared-result eligibility,
+verifies exact stored request and engine/model/precision provenance, and
+preserves the original observed coverage and achieved precision. The
+comparison is restricted to supported scoring and fixed championship routing.
+Earlier results require the exact verified R4 publication pair for dependency
+assessment. A pair with no detected material change still gives earlier
+evidence only. Unverified or unsupported inputs are disclosed separately.
+There is no consumer, retained-result substitution, write, scheduling or
+cross-snapshot reuse authorization.
