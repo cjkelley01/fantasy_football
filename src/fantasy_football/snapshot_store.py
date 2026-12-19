@@ -448,31 +448,7 @@ class SnapshotStore:
         try:
             self._verify_database_schema(connection)
             connection.execute("BEGIN IMMEDIATE")
-            metadata = prepared.metadata
-            connection.execute(
-                """INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    metadata.snapshot_id, metadata.league_id, metadata.season,
-                    metadata.canonical_schema_version, _utc_text(metadata.retrieval_started_at_utc),
-                    _utc_text(metadata.retrieval_finished_at_utc), _utc_text(metadata.published_at_utc),
-                    metadata.canonical_sha256, metadata.canonical_byte_length, metadata.source_count,
-                ),
-            )
-            connection.execute(
-                "INSERT INTO canonical_documents(snapshot_id, canonical_json) VALUES (?, ?)",
-                (metadata.snapshot_id, prepared.canonical_bytes),
-            )
-            for item in prepared.sources:
-                source = item.response
-                connection.execute(
-                    """INSERT INTO raw_responses VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (
-                        metadata.snapshot_id, source.source_id, source.request_type, source.endpoint,
-                        source.view, item.parameters_json, _utc_text(source.retrieved_at_utc),
-                        PAYLOAD_ENCODING, len(item.raw_bytes), source.payload_sha256,
-                        COMPRESSION, item.compressed_bytes,
-                    ),
-                )
+            self._insert_prepared(connection, prepared)
             connection.commit()
         except Exception as exc:
             connection.rollback()
@@ -482,6 +458,34 @@ class SnapshotStore:
         finally:
             connection.close()
         return prepared.metadata
+
+    @staticmethod
+    def _insert_prepared(connection: sqlite3.Connection, prepared: _PreparedPublication) -> None:
+        metadata = prepared.metadata
+        connection.execute(
+            """INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                metadata.snapshot_id, metadata.league_id, metadata.season,
+                metadata.canonical_schema_version, _utc_text(metadata.retrieval_started_at_utc),
+                _utc_text(metadata.retrieval_finished_at_utc), _utc_text(metadata.published_at_utc),
+                metadata.canonical_sha256, metadata.canonical_byte_length, metadata.source_count,
+            ),
+        )
+        connection.execute(
+            "INSERT INTO canonical_documents(snapshot_id, canonical_json) VALUES (?, ?)",
+            (metadata.snapshot_id, prepared.canonical_bytes),
+        )
+        for item in prepared.sources:
+            source = item.response
+            connection.execute(
+                """INSERT INTO raw_responses VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    metadata.snapshot_id, source.source_id, source.request_type, source.endpoint,
+                    source.view, item.parameters_json, _utc_text(source.retrieved_at_utc),
+                    PAYLOAD_ENCODING, len(item.raw_bytes), source.payload_sha256,
+                    COMPRESSION, item.compressed_bytes,
+                ),
+            )
 
     def newest_metadata(self, league_id: int, season: int) -> SnapshotMetadata | None:
         connection = self._connect()

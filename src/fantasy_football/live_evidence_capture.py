@@ -91,11 +91,32 @@ def write_capture(evidence: dict, output_root: Path) -> Path:
     return destination
 
 
+def verify_capture(record: dict) -> tuple[datetime, datetime]:
+    """Verify the saved capture's observation interval, required roles and payload integrity."""
+    if record["schema"] != "war_room_live_evidence_v1":
+        raise ValueError("Unsupported capture schema.")
+    required = {"league_initial", "league_reconciliation", "player_pool_evidence", "nfl_schedule", "nfl_scoreboard"}
+    started = datetime.fromisoformat(record["retrieval_started_at_utc"])
+    finished = datetime.fromisoformat(record["retrieval_finished_at_utc"])
+    sources = record["sources"]
+    if (
+        started.tzinfo is None or finished.tzinfo is None or started > finished
+        or not required <= {source["request_type"] for source in sources}
+        or len({source["source_id"] for source in sources}) != len(sources)
+    ):
+        raise ValueError("Capture interval, required source roles or source IDs are invalid.")
+    for source in sources:
+        observed = datetime.fromisoformat(source["retrieved_at_utc"])
+        digest = hashlib.sha256(_raw_json_bytes(source["payload"])).hexdigest()
+        if not started <= observed <= finished or digest != source["payload_sha256"]:
+            raise ValueError("Capture source time or payload digest did not verify.")
+    return started, finished
+
+
 def check_captures(output_root: Path, week: int, expected: list[datetime], now: datetime) -> int:
     """Report each scheduled window and reject unreadable or incomplete files."""
     starts = set()
     invalid = 0
-    required = {"league_initial", "league_reconciliation", "player_pool_evidence", "nfl_schedule", "nfl_scoreboard"}
     for file in output_root.glob("capture-*.partial.json.gz"):
         try:
             with gzip.open(file, "rt", encoding="utf-8") as stream:
@@ -104,20 +125,7 @@ def check_captures(output_root: Path, week: int, expected: list[datetime], now: 
                 raise ValueError
             if record["target_scoring_week"] != week:
                 continue
-            started = datetime.fromisoformat(record["retrieval_started_at_utc"])
-            finished = datetime.fromisoformat(record["retrieval_finished_at_utc"])
-            sources = record["sources"]
-            if (
-                started.tzinfo is None or finished.tzinfo is None or started > finished
-                or not required <= {source["request_type"] for source in sources}
-                or len({source["source_id"] for source in sources}) != len(sources)
-            ):
-                raise ValueError
-            for source in sources:
-                observed = datetime.fromisoformat(source["retrieved_at_utc"])
-                digest = hashlib.sha256(_raw_json_bytes(source["payload"])).hexdigest()
-                if not started <= observed <= finished or digest != source["payload_sha256"]:
-                    raise ValueError
+            started, _ = verify_capture(record)
             starts.add(started)
         except (OSError, EOFError, ValueError, TypeError, KeyError, zlib.error):
             invalid += 1
