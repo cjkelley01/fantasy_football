@@ -747,3 +747,14 @@ states, and rejection of mismatched precision identity. Checks use stored
 synthetic results and no simulation paths. Authentic positive replay, wider
 analytical compatibility, execution integration and production acceptance
 remain separately gated.
+
+### Durable baseline maintenance intent R6B
+
+[Offline disposable-store checks](../tests/test_baseline_maintenance_intent.py)
+cover explicit enablement, concurrent duplicate observations, equivalent
+receipt aliases, exact request preservation, restart, observed manual and
+retained runs, disablement, withdrawal, verified supersession, corrupted
+evidence and SQLite insert/update rollback. Synthetic retained results are
+reopened without executing paths. R6B acceptance is confined to intent
+bookkeeping. Authentic publication replay, unattended operation and execution
+admission remain separately gated.

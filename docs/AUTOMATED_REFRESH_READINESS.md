@@ -580,13 +580,13 @@ separate supervised maintainer-only operation from unattended delivery.
 | Slice | Dependency and acceptance gate |
 |---|---|
 | R5D shared forecast compatibility | Reuse exact retained identity and verified R4 publication evidence. Verify exact-current, earlier, changed and withheld cases without writing or authorizing cross-snapshot reuse. |
-| R6B durable maintenance intent | After the compatibility contract, define a source/request/authorization-bound intent. Prove idempotent replay, restart, stale-intent handling and manual isolation before dispatch. |
+| R6B durable maintenance intent | Offline intent storage and explicit restart reconciliation are implemented for independent review. No dispatcher or automatic recovery is connected. |
 | R6C event consolidation | Reconcile duplicate and superseded intents against the latest authoritative source. Preserve event identity and preserve explicit manual requests. |
 | R6D foreground/background fairness | Set and verify pending work, priority and bounded resource rules before applying them to execution. |
 | R6E atomic execution admission | Revalidate authorization, source and resources at commit. Prove duplicate prevention and safe interruption using the existing coordinator. |
 | R6F maintenance policy and monitoring | Exercise explicit opt-in, fail-closed polling and stale display. Require separately authorized authentic publication, retained forecast, failure/restart and delivery evidence before unattended acceptance. |
 
-The verified records establish R1-R6A and the proposed remaining slices above.
+The verified records establish accepted R1-R6A and the proposed remaining slices above.
 They do not establish approved definitions for R7 or R8. Confirm their scope
 and exit criteria before assigning these labels. Authentic positive publication,
 target-host validation and unattended activation remain separate approvals.
