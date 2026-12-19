@@ -500,6 +500,25 @@ class SnapshotStore:
         finally:
             connection.close()
 
+    def publication_predecessor(self, snapshot_id: str) -> SnapshotMetadata | None:
+        """Find the immediately preceding publication in the same league and season."""
+        connection = self._connect()
+        try:
+            self._verify_database_schema(connection)
+            row = connection.execute(
+                """SELECT prior.* FROM snapshots AS current
+                   JOIN snapshots AS prior
+                     ON prior.league_id=current.league_id AND prior.season=current.season
+                    AND (prior.published_at_utc, prior.snapshot_id)
+                      < (current.published_at_utc, current.snapshot_id)
+                   WHERE current.snapshot_id=?
+                   ORDER BY prior.published_at_utc DESC, prior.snapshot_id DESC LIMIT 1""",
+                (snapshot_id,),
+            ).fetchone()
+            return _metadata(row) if row else None
+        finally:
+            connection.close()
+
     def list_snapshots(
         self,
         *,

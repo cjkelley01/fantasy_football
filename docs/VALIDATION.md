@@ -667,3 +667,36 @@ unfinished observations, candidate withholding, scope isolation, committed
 receipt recovery, repeated startup, clean lease shutdown and no analytical
 or live source requests. Authenticated scheduled capture results, unattended
 refresh and postseason publication remain separate acceptance gates.
+
+### Verified publication change detection R4A
+
+[Offline change detection tests](../tests/test_source_changes.py) use
+disposable verified snapshot stores and synthetic adjacent publication
+receipts. They cover unchanged and repeated comparisons, ownership gains,
+losses and transfers, grouped facts, waiver/availability, IR and lineup
+changes, zero and missing projections, corroborated scoring revisions,
+weekly rollover, unsupported source fields and rejected scope/order.
+Authentic Week 14 observations exercise the refusal boundary for the absent
+verified publication pair. Synthetic results establish code behavior only.
+See the [R4A contract](AUTOMATED_REFRESH_READINESS.md#r4a-verified-source-change-comparison).
+
+### Authentic publication and attribution assessment R4B
+
+There was no eligible authentic publication pair in the inspected evidence.
+The accepted Week 13 source passed raw digest and snapshot-side roster and
+projection checks. Week 14 replay still withheld change detection without a
+committed receipt. [Synthetic attribution guards](../tests/test_source_change_attribution.py)
+verify observed ownership when unverified transaction rows are pending,
+marked processed, repeated, partial, conflicting or later revised. No
+positive transaction attribution is claimed. [Inventory and limits](AUTOMATED_REFRESH_READINESS.md#r4b-authentic-publication-and-attribution-assessment)
+
+### Verified NFL game-state detection R4C
+
+[Game-state tests](../tests/test_source_game_states.py) verify source-bound
+synthetic publications for started, complete, simultaneous, postponed,
+repeated and revised statuses, along with missing or contradictory evidence.
+R4A still owns publication ordering and scope. Authentic Week 14 captures
+contain 15 verified scoreboard finals in each window and no observed NFL
+status transition or eligible authentic publication pair. No player lock,
+actual-score, forecast or operational execution authority follows.
+[Readiness and evidence](AUTOMATED_REFRESH_READINESS.md#r4c-verified-nfl-game-state-detection)
