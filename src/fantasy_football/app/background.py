@@ -484,6 +484,9 @@ class BackgroundRunStore:
                 )
         return cursor.rowcount == 1
 
+    def retained_baseline_request(self, run_id: str) -> BaselineAnalysisRequest:
+        return self._retained_request(run_id, "baseline", BaselineAnalysisRequest)
+
     def retained_action_search_request(self, run_id: str) -> ActionSearchRequest:
         return self._retained_request(run_id, "action_search", ActionSearchRequest)
 

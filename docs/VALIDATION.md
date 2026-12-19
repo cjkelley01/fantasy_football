@@ -737,3 +737,13 @@ synthetic retained precision and coverage, resource deferral and
 interrupted recovery. The tests reject execution at the service boundary.
 A disposition is advisory and reserves no resources or execution authority.
 See [R6A readiness](AUTOMATED_REFRESH_READINESS.md#r6a-advisory-baseline-admission).
+
+### Shared forecast compatibility R5D
+
+[Focused synthetic checks](../tests/test_shared_forecast_compatibility.py)
+exercise exact current identity with unmet precision, earlier provenance,
+material changes, missing and stale lineage, unsupported scoring and postseason
+states, and rejection of mismatched precision identity. Checks use stored
+synthetic results and no simulation paths. Authentic positive replay, wider
+analytical compatibility, execution integration and production acceptance
+remain separately gated.
