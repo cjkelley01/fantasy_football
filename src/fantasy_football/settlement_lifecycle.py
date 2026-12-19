@@ -82,7 +82,7 @@ class SettlementCycleReadback:
     current: SettlementReceipt | None
     last_observed_at: datetime | None
     last_accepted_snapshot_id: str | None
-    last_published_snapshot_id: str | None
+    published_receipts: tuple[SettlementReceipt, ...]
 
 
 def _receipt(row):
@@ -269,13 +269,14 @@ class SettlementLifecycle:
                 (*scope, *_CURSOR),
             ).fetchone()
             published = connection.execute(
-                """SELECT published_snapshot_id FROM settlement_observations_v1
-                    JOIN snapshots ON snapshots.snapshot_id=published_snapshot_id
-                    WHERE settlement_observations_v1.league_id=?
-                    AND settlement_observations_v1.season=? AND scoring_week=?
-                    ORDER BY snapshots.published_at_utc DESC, snapshots.snapshot_id DESC LIMIT 1""",
+                """SELECT observation.* FROM settlement_observations_v1 AS observation
+                    LEFT JOIN snapshots ON snapshots.snapshot_id=observation.published_snapshot_id
+                    WHERE observation.league_id=? AND observation.season=? AND scoring_week=?
+                    AND observation.published_snapshot_id IS NOT NULL
+                    ORDER BY snapshots.published_at_utc DESC, snapshots.snapshot_id DESC,
+                             observation.observation_id DESC""",
                 scope,
-            ).fetchone()
+            ).fetchall()
             return SettlementCycleReadback(
                 latest=_receipt(latest) if latest else None,
                 current=_receipt(current) if current else None,
@@ -283,7 +284,7 @@ class SettlementLifecycle:
                 if current
                 else None,
                 last_accepted_snapshot_id=_head(connection, *scope[:2]),
-                last_published_snapshot_id=published[0] if published else None,
+                published_receipts=tuple(_receipt(row) for row in published),
             )
 
     def _commit_candidate(self, observation_id, result) -> str:

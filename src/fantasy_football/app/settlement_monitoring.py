@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ..settlement import SettlementCycle, SettlementStatus
-from ..settlement_lifecycle import SettlementLifecycle
+from ..settlement_lifecycle import SettlementLifecycle, SettlementReceipt
 from ..snapshot_store import SnapshotStoreError
 
 
@@ -38,6 +38,9 @@ class SettlementStatusView:
     publication_eligible: bool = False
     publication_authorized: bool = False
     outstanding_evidence: str | None = None
+    observation_id: int | None = None
+    observation_publication_snapshot_id: str | None = None
+    last_verified_publication_observation_id: int | None = None
     last_publication_snapshot_id: str | None = None
     last_successful_publication_at: datetime | None = None
     recovery_status: str = "not_configured"
@@ -64,7 +67,6 @@ def settlement_status(
         )
     current = readback.current
     latest = readback.latest
-    snapshot_id = readback.last_published_snapshot_id
     failure = None
     if latest and latest.status in {
         SettlementStatus.INCOMPLETE,
@@ -74,28 +76,64 @@ def settlement_status(
     }:
         failure = latest.reason
 
-    publication = None
-    recovery = "no_publication_to_verify"
-    if snapshot_id:
+    def verify_publication(receipt: SettlementReceipt):
+        if (
+            receipt.status is not SettlementStatus.ELIGIBLE
+            or not receipt.published_snapshot_id
+        ):
+            return None
         try:
-            verified = lifecycle.store.verify(snapshot_id)
-            if (verified.league_id, verified.season) != (cycle.league_id, cycle.season):
-                raise SnapshotStoreError(
-                    "Committed snapshot does not match settlement scope."
-                )
-            publication = verified
+            verified = lifecycle.store.verify(receipt.published_snapshot_id)
         except (SnapshotStoreError, sqlite3.Error, OSError):
-            recovery = "committed_snapshot_unverified"
+            return None
+        if (verified.snapshot_id, verified.league_id, verified.season) == (
+            receipt.published_snapshot_id,
+            cycle.league_id,
+            cycle.season,
+        ):
+            return verified
+        return None
+
+    observation_snapshot_id = latest.published_snapshot_id if latest else None
+    current_publication = (
+        verify_publication(latest) if observation_snapshot_id else None
+    )
+    recovery = "no_publication_to_verify"
+    if observation_snapshot_id:
+        recovery = (
+            "publication_verified"
+            if current_publication
+            else "committed_snapshot_unverified"
+        )
+        if current_publication is None:
             failure = recovery
-        else:
-            recovery = "publication_verified"
+
+    historical = None
+    historical_receipt = None
+    checked = (
+        {observation_snapshot_id: current_publication}
+        if observation_snapshot_id
+        else {}
+    )
+    for receipt in readback.published_receipts:
+        if receipt.status is not SettlementStatus.ELIGIBLE:
+            continue
+        snapshot_id = receipt.published_snapshot_id
+        if snapshot_id not in checked:
+            checked[snapshot_id] = verify_publication(receipt)
+        historical = checked[snapshot_id]
+        if historical is not None:
+            historical_receipt = receipt
+            break
 
     eligible = False
     outstanding = None
-    if current is None:
+    if observation_snapshot_id:
+        state = "published" if current_publication else "publication_unverified"
+    elif failure:
+        state, outstanding = "observation_unverified", "verified_settlement_observation"
+    elif current is None:
         state, outstanding = "awaiting_observation", "verified_settlement_observation"
-    elif current.published_snapshot_id:
-        state = "published" if publication else "publication_unverified"
     elif current.status is SettlementStatus.ELIGIBLE:
         eligible = current.previous_snapshot_id == readback.last_accepted_snapshot_id
         state = "candidate_validated" if eligible else "candidate_needs_revalidation"
@@ -107,8 +145,6 @@ def settlement_status(
         and current.reason == "same_verified_rollover_payloads"
     ):
         state, outstanding = "awaiting_candidate", "validated_next_week_candidate"
-    elif current.status is SettlementStatus.UNCHANGED and publication:
-        state = "published"
     else:
         state, outstanding = "unsettled", "reconciled_rollover_evidence"
 
@@ -125,9 +161,14 @@ def settlement_status(
         last_accepted_snapshot_id=readback.last_accepted_snapshot_id,
         publication_eligible=eligible,
         outstanding_evidence=outstanding,
-        last_publication_snapshot_id=snapshot_id,
-        last_successful_publication_at=publication.published_at_utc
-        if publication
+        observation_id=latest.observation_id if latest else None,
+        observation_publication_snapshot_id=observation_snapshot_id,
+        last_verified_publication_observation_id=historical_receipt.observation_id
+        if historical_receipt
+        else None,
+        last_publication_snapshot_id=historical.snapshot_id if historical else None,
+        last_successful_publication_at=historical.published_at_utc
+        if historical
         else None,
         recovery_status=recovery,
         failure_reason=failure,

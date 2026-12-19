@@ -23,7 +23,7 @@ from fantasy_football.snapshot_store import (
     SnapshotStoreError,
 )
 from tests.test_settlement import _candidate, _record, _settled_bundle
-from tests.test_settlement_lifecycle import CYCLE, _shift
+from tests.test_settlement_lifecycle import CYCLE, _change, _shift
 from tests.test_settlement_replay import _early
 
 STATUS = "/api/v1/refresh/settlement"
@@ -97,7 +97,7 @@ def test_optional_startup_recovers_committed_receipt_without_reminting(
     invalid["sources"].pop()
     lifecycle.observe(invalid, CYCLE)
     incomplete = _read(store, monitoring)
-    assert incomplete["state"] == "awaiting_candidate"
+    assert incomplete["state"] == "observation_unverified"
     assert incomplete["failure_reason"] == "capture_integrity_or_roles_unverified"
     receipt = lifecycle.observe(record, CYCLE, candidate=bundle)
     staged = _read(store, monitoring)
@@ -214,7 +214,8 @@ def test_committed_corrupt_snapshot_stays_unverified_and_is_not_replaced(
     recovered = _read(store, monitoring)
     assert recovered["state"] == "publication_unverified"
     assert recovered["recovery_status"] == "committed_snapshot_unverified"
-    assert recovered["last_publication_snapshot_id"] == committed.snapshot_id
+    assert recovered["observation_publication_snapshot_id"] == committed.snapshot_id
+    assert recovered["last_publication_snapshot_id"] is None
     assert recovered["last_successful_publication_at"] is None
     assert not recovered["publication_authorized"]
     service = SupervisedSettlementReplay(
@@ -232,3 +233,98 @@ def test_committed_corrupt_snapshot_stays_unverified_and_is_not_replaced(
     assert failure.value.snapshot_id == committed.snapshot_id
     assert len(store.list_snapshots()) == 2
     assert lifecycle.get(receipt.observation_id) == unavailable.receipt
+
+
+@pytest.mark.parametrize(
+    "newer", ["staged", "unchanged", "incomplete", "unverified", "verified"]
+)
+def test_monitoring_keeps_observation_and_publication_provenance(
+    snapshot_store, monkeypatch, newer
+):
+    store = snapshot_store
+    lifecycle = SettlementLifecycle(store)
+    lifecycle.initialize()
+    bundle = _settled_bundle()
+    first = lifecycle.observe(_record(bundle, 1), CYCLE, candidate=bundle)
+    publication_a = lifecycle.publish(first.observation_id, bundle)
+    verify = SnapshotStore.verify
+
+    def fail_readback_for(failed_id):
+        def fail_one_readback(current, snapshot_id):
+            if snapshot_id == failed_id:
+                raise SnapshotIntegrityError("injected checksum failure")
+            return verify(current, snapshot_id)
+
+        monkeypatch.setattr(SnapshotStore, "verify", fail_one_readback)
+
+    if newer == "verified":
+        fail_readback_for(publication_a.snapshot_id)
+        first_result = _read(
+            store, SettlementMonitoring(CYCLE, lambda: bundle.retrieval_finished_at_utc)
+        )
+        assert first_result["state"] == "publication_unverified"
+        assert first_result["observation_id"] == first.observation_id
+        assert first_result["last_publication_snapshot_id"] is None
+
+    newer_bundle = _shift(bundle, 5)
+
+    def change_waiver_order(raw):
+        raw["teams"][0]["waiverRank"], raw["teams"][1]["waiverRank"] = 2, 1
+
+    if newer not in {"unchanged", "incomplete"}:
+        newer_bundle = _change(newer_bundle, change_waiver_order)
+    record = _record(newer_bundle, 1)
+    if newer == "incomplete":
+        record["sources"].pop()
+    candidate = newer_bundle if newer not in {"unchanged", "incomplete"} else None
+    second = lifecycle.observe(record, CYCLE, candidate=candidate)
+    assert second.observation_id != first.observation_id
+    if newer == "unchanged":
+        assert second.status.value == "unchanged"
+    publication_b = (
+        lifecycle.publish(second.observation_id, newer_bundle)
+        if newer in {"unverified", "verified"}
+        else None
+    )
+    if publication_b is not None:
+        assert publication_b.snapshot_id != publication_a.snapshot_id
+        if newer == "unverified":
+            fail_readback_for(publication_b.snapshot_id)
+
+    result = _read(
+        store,
+        SettlementMonitoring(CYCLE, lambda: newer_bundle.retrieval_finished_at_utc),
+    )
+    assert result["observation_id"] == second.observation_id
+    assert result["observation_publication_snapshot_id"] == (
+        publication_b.snapshot_id if publication_b else None
+    )
+    if newer == "verified":
+        assert result["state"] == "published"
+        assert result["recovery_status"] == "publication_verified"
+        assert result["failure_reason"] is None
+        assert (
+            result["last_verified_publication_observation_id"] == second.observation_id
+        )
+        assert result["last_publication_snapshot_id"] == publication_b.snapshot_id
+    else:
+        assert (
+            result["state"]
+            == {
+                "staged": "candidate_validated",
+                "unchanged": "awaiting_candidate",
+                "incomplete": "observation_unverified",
+                "unverified": "publication_unverified",
+            }[newer]
+        )
+        assert result["unfinished"]
+        assert result["recovery_status"] == (
+            "committed_snapshot_unverified"
+            if newer == "unverified"
+            else "no_publication_to_verify"
+        )
+        assert (
+            result["last_verified_publication_observation_id"] == first.observation_id
+        )
+        assert result["last_publication_snapshot_id"] == publication_a.snapshot_id
+    assert not result["publication_authorized"]

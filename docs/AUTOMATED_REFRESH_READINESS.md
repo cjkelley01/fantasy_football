@@ -122,12 +122,23 @@ default-off [settlement monitoring configuration](../src/fantasy_football/app/se
 uses the existing FastAPI lifecycle and the snapshot store owned by the
 application service. With an injected service, that store is authoritative for
 journal initialization and readback. Otherwise the factory constructs the service
-from the supplied database path. Disabled monitoring leaves the journal untouched. The GET-only
+from the supplied database path. Disabled monitoring leaves the journal untouched.
+The GET-only
 `/api/v1/refresh/settlement` endpoint reports cycle status, eligibility,
 outstanding evidence, latest valid observation, next advisory window,
 prior/accepted snapshot, publication readback and recovery or failure. It does
-not schedule, authorize publication or enable automatic operation. The
-startup and process-exit acceptance evidence remains synthetic for
+not schedule, authorize publication or enable automatic operation.
+
+The observation ID and observation publication snapshot ID bind the displayed
+state and recovery status to the latest receipt. An unpublished or incomplete
+observation cannot inherit a verified state. The last verified publication
+observation ID, last publication snapshot ID and successful publication time
+form a separate historical record for the same cycle. If the latest committed
+receipt fails verification, monitoring can still report an earlier verified
+publication with its own receipt identity. The last accepted snapshot ID is
+the store head and does not independently certify verification.
+
+The startup and process-exit acceptance evidence remains synthetic for
 publication and recovery. [Validation](VALIDATION.md#settlement-startup-and-monitoring)
 
 ### Registered Week 15 to 16 capture
