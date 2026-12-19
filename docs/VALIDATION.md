@@ -700,3 +700,31 @@ contain 15 verified scoreboard finals in each window and no observed NFL
 status transition or eligible authentic publication pair. No player lock,
 actual-score, forecast or operational execution authority follows.
 [Readiness and evidence](AUTOMATED_REFRESH_READINESS.md#r4c-verified-nfl-game-state-detection)
+
+### Standalone add/drop compatibility R5A
+
+[Disposable store tests](../tests/test_add_drop_compatibility.py) verify the
+standalone move, exact retained identities, indirect manager dependencies,
+precision and coverage, rules and scope limits, earlier result freshness
+and the prohibition on cross-snapshot reuse. Retained envelopes and verified
+publication pairs in the positive fixtures are synthetic. No simulations
+are executed for these checks. The existing Week 13 evidence remains
+source context, with no eligible authentic R5A publication comparison.
+See [R5A scope](AUTOMATED_REFRESH_READINESS.md#r5a-explicit-standalone-adddrop-compatibility).
+
+### Explicit timed-trade compatibility R5B
+
+[Offline tests](../tests/test_timed_trade_compatibility.py) exercise the
+existing timed-trade source and roster validators, participant and leg
+changes, timing, league-wide counterexamples, custody, scoring and deadline
+gates, revisions, empty events, and exact retained identity. Synthetic
+retained manual results verify matched coverage independently of the
+unavailable achieved-precision disposition. No simulation paths run in
+these tests. [R5B scope](AUTOMATED_REFRESH_READINESS.md#r5b-compatibility-for-one-explicitly-timed-trade).
+
+### Retained transaction freshness R5C
+
+[Disposable-store checks](../tests/test_retained_transaction_freshness.py)
+verify exact retained source and identity, earlier evidence and unavailable
+latest evidence without analytical execution. [Timed-trade checks](../tests/test_timed_trade_compatibility.py)
+verify that available coverage does not establish achieved precision.

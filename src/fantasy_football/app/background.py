@@ -35,13 +35,21 @@ from fantasy_football.app.contracts import (
     CandidateQueryPage,
     CandidateSummary,
     CompletedStateDetail,
+    ManualScenarioRequest,
     RetainedActionSearchContext,
     TeamScenarioResult,
 )
-from fantasy_football.app.service import ApplicationService, ApplicationServiceError, _sha256
-from fantasy_football.monte_carlo import MonteCarloCancelled, TransactionValuationIncomplete
-from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
+from fantasy_football.app.service import (
+    ApplicationService,
+    ApplicationServiceError,
+    _sha256,
+)
+from fantasy_football.monte_carlo import (
+    MonteCarloCancelled,
+    TransactionValuationIncomplete,
+)
 from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
+from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
 from fantasy_football.postseason import PostseasonCapabilityError
 
 _ACTIVE = ("queued", "running", "cancel_requested")
@@ -475,6 +483,31 @@ class BackgroundRunStore:
                     "The background result store reached its configured storage limit.",
                 )
         return cursor.rowcount == 1
+
+    def retained_action_search_request(self, run_id: str) -> ActionSearchRequest:
+        return self._retained_request(run_id, "action_search", ActionSearchRequest)
+
+    def retained_manual_scenario_request(self, run_id: str) -> ManualScenarioRequest:
+        return self._retained_request(run_id, "manual_scenario", ManualScenarioRequest)
+
+    def _retained_request(self, run_id, run_type, contract):
+        """Verify and reopen the exact request behind a retained result."""
+        row = self._row(run_id)
+        if (
+            row["run_type"] != run_type or row["status"] != "completed"
+            or row["result_json"] is None or _digest(row["request_json"]) != row["request_sha256"]
+        ):
+            raise ApplicationServiceError(
+                "retained_request_unverified", "invalid_request",
+                "The completed analysis request could not be verified.", run_id=run_id,
+            )
+        request = contract.model_validate_json(row["request_json"])
+        if request.snapshot.snapshot_id != row["snapshot_id"]:
+            raise ApplicationServiceError(
+                "retained_request_unverified", "invalid_request",
+                "The analysis source identity disagrees with its retained request.", run_id=run_id,
+            )
+        return request
 
     def result(self, run_id: str) -> BackgroundResultSummary:
         row = self._row(run_id)

@@ -133,6 +133,24 @@ class SettlementLifecycle:
                    ON settlement_observations_v1(league_id, season, scoring_week, observation_id)"""
             )
 
+    def publication_observation_id(
+        self, previous_snapshot_id: str, published_snapshot_id: str
+    ) -> int | None:
+        """Find recorded publication lineage without initializing or writing the journal."""
+        with closing(self.store._connect()) as connection:
+            self.store._verify_database_schema(connection)
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='settlement_observations_v1'"
+            ).fetchone() is None:
+                return None
+            row = connection.execute(
+                """SELECT observation_id FROM settlement_observations_v1
+                   WHERE previous_snapshot_id=? AND published_snapshot_id=?
+                   AND status='eligible_for_publication' ORDER BY observation_id LIMIT 1""",
+                (previous_snapshot_id, published_snapshot_id),
+            ).fetchone()
+            return row["observation_id"] if row is not None else None
+
     def observe(
         self,
         record: dict,

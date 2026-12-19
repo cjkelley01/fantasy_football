@@ -344,3 +344,196 @@ and source revisions, subject to the actual observed states. It targets the
 Week 15 player pool and collects evidence without publishing. It cannot by
 itself guarantee an R2 receipt or a complete Week 16 candidate. No task
 changes were made in R4B. [Existing capture authorization](#registered-week-15-to-16-capture) · [Source contracts](DATA.md)
+
+### R5 read-only dependency assessment
+
+Existing reuse is narrower than cross-publication equivalence. The
+application loads exact snapshot ID/league/season, retains source digest,
+effective request, simulation/engine identity, model/parameters and seed
+with exact path coverage, and retains execution and presentation identity
+separately. The baseline ensure path deduplicates exact same-snapshot
+requests and reuses compatible completed results only when precision and
+coverage pass its contract. Shared forecast display can reopen a source-bound,
+compatible earlier baseline with its own provenance and unmet precision
+disclosure. Earlier evidence does not become a current baseline. Process-local
+reference baseline paths reuse an exact engine identity and compatible absolute
+indices only. The prepared weekly transition cache compares state, policy,
+eligibility and execution mode; lineup preparation uses exact roster/week
+context. Neither cache establishes equivalence between published snapshots.
+[Application identities](../src/fantasy_football/app/contracts.py) · [Baseline admission](../src/fantasy_football/app/background.py) · [Shared forecast](../src/fantasy_football/app/shared_forecast.py) · [Baseline reuse](../src/fantasy_football/reusable_baseline.py) · [Prepared execution](../src/fantasy_football/prepared_execution.py)
+
+| Workflow and current implementation | Source and analytical dependencies | Compatibility, precision and reuse today |
+| --- | --- | --- |
+| Roster and weekly lineup guidance, implemented deterministic | Exact selected team, observed roster/slots and ownership, pregame week, verified changeable locks/actual scoring boundary, eligibility, reserve and slot rules, and full-game projections for the ordinary roster. Reuse of current roster facts requires source context. | Exact snapshot plus selected team and scoring week. The existing service validates pregame permission and complete legal assignments. No sampling precision applies. No proved cross-publication result reuse. |
+| Free-agent and waiver candidate browsing and evaluation, implemented within eligibility | Current observed pool, roster/ownership, drop and protected-player permissions, holds, acquisition counters, waiver boundary and priority where supported, projections and exact requesting team/candidate universe. Paired full-season evaluation also depends on league-wide state, scoring and postseason inputs. | Deterministic screens have no probability precision. Paired analyses preserve requested coverage, candidate/state identity, matching baseline, precision and uncertainty. Waiver condition is modeled, with no claim success implication. Existing exact retained reopening only. |
+| Explicit acquisition/drop scenarios, implemented | Ordered move and effective boundary, affected roster and ownership, source and permissions including observed overflow where allowed, approved acquisition rules, projections and the complete baseline/alternative execution inputs. | Exact scenario or candidate state, simulation configuration and paired paths. Incomplete results and unmet precision stay explicit. Do not reuse on a new roster merely because the selected player was unchanged. |
+| Explicit trades and trade search, implemented within eligibility | Both team rosters and all committed legs/steps, timing, holdings, player locks, eligibility, legal roster capacity, deadlines and rules. Evaluated impact depends on full-horizon projections, scoring, model and path inputs. Untimed structural drafts and effective-week plans have different permissions. | Deterministic trade screens have no sampling precision. Retained paired outcomes require exact source, request, ordered state and compatible baseline. Search precision and coverage determine comparison claims. |
+| Weekly matchup probabilities, separately gated | Verified matchup/period, both teams, model, locks, actuals/remainder, scoring and appropriate precision. Deterministic compatible pregame projected totals are implemented and have separate dependencies. | No current probabilistic compatibility or reuse contract. Existing lineup or season baseline results cannot fill it. |
+| Playoff qualification and championship forecasts, implemented | Full source scope and eligible simulation mode, exact model/parameters, seed and absolute paths, projections, roster/ownership, manager/acquisition and IR policies, matchup periods, standings/scoring and postseason rules. Observed or partial-week mode also needs verified locks and actual/remainder authority. | Exact source/config and result provenance. Precision configuration and achieved coverage are independent of freshness. Eligible earlier display and exact same-request ensure reuse follow separate established gates. |
+| No. 1 seed, bye, and extended seeding probabilities, separately gated | Exact format, verified seed and bye logic, authorized output definitions and precision. Deterministic seed display and retained placement distributions provide other evidence. | No promotion or reuse as an unsupported probabilistic estimand. Preserve existing output scopes. |
+
+A directly observed ownership, slot, availability or projection change can
+affect the relevant workflow without transaction attribution. A game-state
+event should reassess a supported permission boundary or relevant model
+input. It cannot imply a lock, score, settled matchup or valid live simulation.
+Use existing exact admission when a dependency is unknown. Separate
+user-visible source freshness, earlier-result availability and statistical
+precision from analytical equivalence. A new publication ID is a signal to
+check the dependency contract. Exact, approved equality could permit reuse
+in a future narrow route. A recent result or an empty event list cannot
+establish that equality.
+
+The first R5 increment should accept one verified pair and one existing
+standalone add/drop request or retained result, read the exact published and
+retained identities and report only one disposition. Outcomes are
+`compatible_reusable` under an existing approved exact contract,
+`incompatible_changed_inputs` when a dependency demonstrably changed,
+`potentially_affected` when a relevant effect needs further assessment,
+`insufficient_evidence` for missing authority/coverage, and
+`unsupported_analytical_state` where an existing admission gate disallows
+the mode. Historical result availability is orthogonal to that disposition.
+Initially require the existing exact identity for positive reuse. For
+different snapshots, compare documented action dependencies and withhold
+positive reuse until the complete dependency slice is proved and approved.
+
+Use fixtures for an exact result repeat, an observed ownership change
+without transaction attribution, a changed drop permission, missing versus
+zero projection, changed rules or path/precision configuration, irrelevant
+injury news, and a game start without verified locks or remainder. Include an
+empty event list with changed evidence, duplicate-content publication
+identities, and a remote competitor/standings change that can affect a
+season-wide outcome even if the selected roster is identical. Require
+deterministic reason codes, original result identity and zero jobs, writes,
+cache modifications or policy changes. A later coordinator can consume the
+read-only disposition after independent approval. R5 implementation and
+Package 2C scheduling are outside R4C.
+
+### R5A explicit standalone add/drop compatibility
+
+R4C is accepted for offline game-state detection. Its 184 reported checks,
+the 55-check documentation rerun, Ruff and diff checks support synthetic
+publication transitions and authentic Week 14 already-final observations
+only. The readiness repair is accepted as a substantive comparison, with
+the original byte sequence unavailable. Authentic positive publication
+replay, authoritative transaction attribution, authentic game-state
+transitions, lock/live scoring and postseason advancement or continuation
+remain open. The existing Week 15 task retains its five authorized triggers.
+
+R5A implements the offline [add/drop assessor](../src/fantasy_football/app/add_drop_compatibility.py)
+for an exact `ActionSearchRequest` with one requesting team, one incoming
+player and one explicit drop. An input reference is either the original
+request or the run and candidate IDs of a completed retained search. The
+scope excludes candidate rankings, multi-move plans, trades, partial-week
+execution and add-only proposals. The assessor uses the shared existing
+initial-state preparation, including its overflow authorization, the
+existing immediate acquisition enumerator constrained to the explicit move,
+the standard simulation configuration constructor and existing request and
+engine fingerprints. This work performs legality checks and constructs
+configuration only. It does not execute a simulation.
+
+| Disposition | Representative reasons and authority |
+| --- | --- |
+| `exact_reuse_eligible` | `exact_retained_request_and_source_verified` requires the same request and source, eligible move, exact stored request/result/candidate provenance, compatible build/model/configuration and path identity, and verified coverage and precision. This is an offline finding. No result is reused automatically. |
+| `changed_analytical_inputs` | Specific request differences include `acquisition_player_changed`, `drop_player_changed`, `seed_or_path_identity_changed` and `precision_or_coverage_requirements_changed`. Verified source differences include `other_manager_roster_changed`, `projection_changed`, `waiver_priority_changed` and `automatic_manager_percent_owned_changed`. The finding describes inputs and does not predict a numerical result change. |
+| `potential_analytical_impact` | `cross_snapshot_reuse_unapproved` when an ordered verified publication pair has no established dependency change. An empty event list does not demonstrate exact equivalence. |
+| `insufficient_evidence` | Examples include `verified_publication_lineage_required`, `dependency_coverage_incomplete`, `retained_precision_or_coverage_insufficient` and `snapshot_identity_or_evidence_unverified`. A changed ruleset can cause `league_rules_differ` alongside a rejected comparison because R4A requires comparable rule scope. |
+| `unsupported_analytical_state` | `verified_full_week_boundary_required`, `explicit_standalone_add_drop_required` or an existing unsupported authority. No partial-week permission can be inferred from a game event. |
+| `invalid_transaction_request` | Examples include `acquisition_player_already_owned`, `drop_player_not_owned`, `drop_player_protected` and `add_drop_not_eligible`. This is separate from whether a completed older analysis remains visible. |
+
+The requesting team's membership and slots are only part of the dependency
+surface. Other team rosters and ownership affect modeled waiver, acquisition,
+IR and lineup choices. Current player availability, drop authorization,
+holds, initialized waiver ordering, acquisition counts and ledger evidence
+feed transaction feasibility. The initialized ledger and counts are model
+state, with no claim of a verified official transaction history. Current
+and future player projections, injury/IR evidence, schedule and scoring
+cutoffs, standings, league settings and approved manager behavior all
+bound the analytical request. The automatic policy also consumes verified
+`percentOwned` from source-linked player pages. A change for a player
+outside the explicit move can therefore affect modeling even when the R4
+event list is empty. Seed, absolute paths, draw configuration, sampling,
+precision and coverage remain separate requirements.
+
+Tests use disposable stores, synthetic source-backed publication pairs and
+synthetic retained envelopes. They establish deterministic dispositions,
+including exact provenance, failed reuse after a wrong retained candidate,
+authorized same-source matching, changed requester/competitor state and
+an indirect `percentOwned` dependency. They do not establish authentic
+positive replay or actual numerical output differences. Earlier retained
+results keep their original source, precision and coverage. No cache,
+source, retained result or job is changed by R5A. The five authorized
+Week 15 triggers remain in place. [R5A verification](VALIDATION.md#standalone-adddrop-compatibility-r5a)
+
+### R5B compatibility for one explicitly timed trade
+
+R5A was accepted for read-only standalone add/drop assessment. The reported
+174 focused checks, subsequent 16-test rerun, Ruff and diff checks were
+synthetic for positive publications and retained results. They established
+the exact retained identity and precision gate, changed and potential input
+dispositions, unsupported or insufficient evidence, and invalid transactions.
+A different manager's roster and a non-target player's verified
+`percentOwned` revised modeled dependencies, including a case with an empty
+event list. Changed inputs do not prove changed numerical outcomes.
+Cross-snapshot reuse remains unapproved.
+
+The [R5B assessor](../src/fantasy_football/app/timed_trade_compatibility.py)
+takes one `ManualScenarioRequest` with a selected effective week and one
+atomic two-team transaction, plus either a reference request or the run ID
+of one retained manual scenario. It uses the existing hypothetical transfer
+ownership validator, player and roster lock evidence, league timing and
+deadline rules, simulation configuration builder, and timed roster/lineup
+permission preparation used by the application service. It checks explicit
+legs, affected teams, declared changes and protected pins. Finite remaining
+trade limits without evidence, unsupported scoring, and conflicting or
+incomplete source authority are handled separately from an illegal selected
+week, changed ownership, capacity failure or a disabled trade. The validated
+boundary is hypothetical timing. It does not verify a pending or processed
+ESPN transaction or its execution time.
+
+R5A and R5B share the verified publication-pair comparison and dependency
+checks. They cover participants and other teams' roster membership, ownership,
+availability, waiver priority, initialized counters and ledger, roster and
+IR permissions, standings, schedule/scoring and projections. Existing
+initialized state is not authoritative ESPN transaction history. An outside
+manager or player's projection, injury or ownership observation can affect
+the league-wide model. Request assessment also binds the model and automatic
+manager policy, seed, absolute path range, requested precision, ordered
+trade legs and week. A source or request change can be consequential without
+proving the final forecast differs. Missing lineage, partial scoring
+authority, uncovered fields and incomparable rules remain conservative.
+An empty change list cannot authorize cross-source reuse.
+
+Exact retained assessment verifies the request, source, effective scenario
+hash, affected teams, build, both numerical configurations and engine run
+identities, model, seed, path range and requested precision identity. The
+existing `ManualScenarioResult` reports matched paths, per-team paired
+intervals and a precision configuration digest. It lacks an authoritative
+achieved paired-precision flag for reuse assessment. R5B can mark identity
+and matched coverage verified while returning
+`retained_trade_achieved_precision_unverified`. An exact retained result can
+still be reopened through existing history. R5B does not infer satisfaction
+from requested precision, count alone or an interval reconstruction. Wrong
+retained scenario identity, insufficient coverage and missing evidence
+remain distinct findings. No request, cache or retained result is modified.
+[Offline verification](VALIDATION.md#explicit-timed-trade-compatibility-r5b)
+
+### R5C retained transaction freshness
+
+R5C adds explicit `GET /api/v1/runs/{run_id}/freshness` for an exact saved
+acquisition candidate or timed trade. Saved views can request it without
+replacing the retained result. It reports original and latest verified source
+identity and retrieval time, separate original coverage and achieved precision,
+and the applicable R5 compatibility disposition and reasons. Changed inputs
+flag potential impact without estimating it. Missing lineage or unverifiable
+source evidence prevents a positive cross-snapshot claim. Unsupported shapes
+stay unsupported. Only the saved result's original provenance is displayed as
+its provenance. The read grants neither recomputation nor cross-snapshot reuse.
+
+[PR #297](https://github.com/tdkelley2001/fantasy_football/pull/297) integrated
+the accepted offline R4A?R4C boundary. Its reviewed head included regression
+coverage for conflicting NFL participants even when game status is unchanged.
+R5A, R5B and R5C are accepted for their demonstrated offline scopes. An exact
+same-source result still requires exact retained identity, coverage and
+achieved precision where required. Manual trade achieved precision remains
+unverified under Package 2D. Cross-snapshot reuse and unattended operation
+remain open.

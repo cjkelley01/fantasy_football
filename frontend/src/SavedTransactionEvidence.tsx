@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {api} from "./lib/api";
 import {OpportunityExplorer} from "./OpportunityExplorer";
+import {RetainedTransactionFreshness} from "./RetainedTransactionFreshness";
 import {TradeLab} from "./TradeLab";
 import type {BackgroundRunRecord,SnapshotSummary} from "./types/api";
 
@@ -58,7 +59,11 @@ export function SavedTransactionEvidence({runId,active,back}:{
           <p role="status">{evidence.run.error_message ?? `Analysis ${evidence.run.status}. No saved result is available.`}</p> :
         evidence.run.run_type==="action_search"
         ? <OpportunityExplorer snapshot={evidence.snapshot} runs={runs} preferredRunId={runId} retainedOnly/>
-        : <TradeLab snapshot={evidence.snapshot} preferredRunId={runId} retainedOnly/>}
+        : <>
+          <RetainedTransactionFreshness key={runId} runId={runId} requestSha={evidence.run.request_sha256}
+            snapshotId={evidence.snapshot.snapshot_id} canonicalSha={evidence.snapshot.canonical_sha256}/>
+          <TradeLab snapshot={evidence.snapshot} preferredRunId={runId} retainedOnly/>
+        </>}
     </>}
   </article>;
 }

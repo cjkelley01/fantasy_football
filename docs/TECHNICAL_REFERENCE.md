@@ -582,6 +582,16 @@ Result shape stays unchanged. Configuration provenance appends `partial_week:v1:
 
 ## HTTP API, DTOs and evolution
 
+`GET /api/v1/runs/{run_id}/freshness` is a no-store read for one completed
+retained transaction. Supply `candidate_id` for a saved action-search candidate
+and omit it for a manual scenario. The response preserves the run, request and
+candidate identities, original verified canonical source and latest verified
+source in the same league and season, plus separate original and latest
+compatibility assessments. Missing or expired runs use the existing retained-run
+error boundary. Unsupported shapes, missing precision and insufficient evidence
+are explicit. The route does not submit work, extend retention or substitute a
+result. See [R5C](AUTOMATED_REFRESH_READINESS.md#r5c-retained-transaction-freshness).
+
 [http.py](../src/fantasy_football/app/http.py) implements `/api/v1`; [contracts.py](../src/fantasy_football/app/contracts.py) defines public API schema **1.0**. The source-bound route/DTO map below describes current behavior, not a new API. Runtime `/openapi.json` and `/docs` expose the schema; `/docs/oauth2-redirect` is framework documentation support, not an application authorization API; ReDoc is disabled. When a validated frontend build is configured, GET `/assets/{asset_path:path}` and GET `/{frontend_path:path}` serve confined assets/navigation outside OpenAPI. Unknown API routes are 404, not SPA responses. Static/process/security behavior remains with [application contracts](TECHNICAL_REFERENCE.md#local-request-and-static-file-boundary) and USER_GUIDE.
 
 ### Route and success-schema inventory

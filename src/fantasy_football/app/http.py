@@ -59,6 +59,10 @@ from fantasy_football.app.contracts import (
 )
 from fantasy_football.app.current_results import league_results, recent_league_results
 from fantasy_football.app.refresh import SnapshotRefreshCoordinator
+from fantasy_football.app.retained_transaction_freshness import (
+    RetainedTransactionFreshness,
+    assess_retained_transaction,
+)
 from fantasy_football.app.service import (
     ApplicationDependencies,
     ApplicationService,
@@ -554,6 +558,16 @@ def create_app(
         run_id: str, coordinator: BackgroundRunCoordinator = Depends(runs)
     ) -> BackgroundResultSummary:
         return coordinator.store.result(run_id)
+
+    @app.get("/api/v1/runs/{run_id}/freshness", response_model=RetainedTransactionFreshness)
+    def get_transaction_freshness(
+        run_id: str,
+        response: Response,
+        candidate_id: str | None = Query(default=None, min_length=1),
+        coordinator: BackgroundRunCoordinator = Depends(runs),
+    ) -> RetainedTransactionFreshness:
+        response.headers["Cache-Control"] = "no-store"
+        return assess_retained_transaction(coordinator, run_id, candidate_id)
 
     @app.get("/api/v1/runs/{run_id}/candidates", response_model=CandidateQueryPage)
     def query_candidates(
