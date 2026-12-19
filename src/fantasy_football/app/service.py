@@ -919,6 +919,23 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             interval_upper_probability_points=item.interval.upper,
         )
 
+    @staticmethod
+    def _validated_timed_trade_state(loaded, request, scenario, simulation, trades):
+        if simulation.partial_week is None:
+            raise EffectiveTradeError(
+                "A timed trade requires a verified current-week snapshot."
+            )
+        state = initialize_evolving_state(
+            loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
+            ir_policy=IRPolicy(request.simulation.ir_policy),
+            _allow_observed_bench_overflow=True,
+        )
+        prepare_manual_transaction(
+            loaded.snapshot, state, scenario, trades=trades,
+            observed_evidence=simulation.partial_week.evidence,
+        )
+        return state
+
     def run_manual_scenario(
         self, request: ManualScenarioRequest
     ) -> ManualScenarioResult:
@@ -972,19 +989,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         scenario = _manual_scenario(request.scenario)
         if request.scenario.effective_trades:
             try:
-                if simulation.partial_week is None:
-                    raise EffectiveTradeError(
-                        "A timed trade requires a verified current-week snapshot."
-                    )
-                state = initialize_evolving_state(
-                    loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
-                    ir_policy=IRPolicy(request.simulation.ir_policy),
-                    _allow_observed_bench_overflow=True,
-                )
-                prepare_manual_transaction(
-                    loaded.snapshot, state, scenario, trades=trades,
-                    observed_evidence=simulation.partial_week.evidence,
-                )
+                state = self._validated_timed_trade_state(loaded, request, scenario, simulation, trades)
             except ValueError as exc:
                 raise ApplicationServiceError(
                     "partial_week_trade_timing_unresolved",
@@ -1246,21 +1251,10 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
                 precision_configuration_fingerprint(self._precision(request.precision)),
             )
 
-    def run_action_search(
-        self,
-        request: ActionSearchRequest,
-        *,
-        enforce_synchronous_policy: bool = True,
-        progress_observer=None,
-        stop_requested=None,
-        candidate_observer=None,
-    ) -> ActionSearchResult:
-        if enforce_synchronous_policy:
-            self._validate_synchronous_search_resources(request)
-        loaded = self._load(request.snapshot)
+    def _action_search_state(self, loaded, request: ActionSearchRequest):
+        """Resolve the existing initial state and standalone overflow permission."""
         from fantasy_football.observed_overflow import (
             observed_bench_overflow_teams,
-            overflow_scoring_scope,
         )
 
         overflow_teams = observed_bench_overflow_teams(loaded.snapshot)
@@ -1288,6 +1282,24 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
                 loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
                 ir_policy=IRPolicy(request.simulation.ir_policy),
             )
+        return state, overflow_teams
+
+    def run_action_search(
+        self,
+        request: ActionSearchRequest,
+        *,
+        enforce_synchronous_policy: bool = True,
+        progress_observer=None,
+        stop_requested=None,
+        candidate_observer=None,
+    ) -> ActionSearchResult:
+        if enforce_synchronous_policy:
+            self._validate_synchronous_search_resources(request)
+        loaded = self._load(request.snapshot)
+        from fantasy_football.observed_overflow import overflow_scoring_scope
+
+        state, overflow_teams = self._action_search_state(loaded, request)
+        candidate = request.candidate_search
         candidate_config = UnifiedActionSearchConfiguration(
             requesting_team_id=candidate.requesting_team_id,
             action_families=tuple(ActionFamily(item) for item in candidate.action_families),

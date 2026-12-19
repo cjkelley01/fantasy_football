@@ -958,6 +958,20 @@ def evaluate_completed_manual_scenario(
     )
 
 
+def effective_trade_scenario_digest(snapshot, trades) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            {
+                "contract": "effective-trades-v1",
+                "snapshot": snapshot.snapshot_id,
+                "trades": [asdict(trade) for trade in trades],
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+
+
 def evaluate_effective_trade_plan(
     snapshot,
     baseline_state,
@@ -974,17 +988,7 @@ def evaluate_effective_trade_plan(
         _fail("simulation path_count must equal precision maximum_paths")
     baseline_config = replace(simulation, initial_evolving_state=baseline_state)
     hypothetical = replace(baseline_config, effective_trades=trades)
-    digest = hashlib.sha256(
-        json.dumps(
-            {
-                "contract": "effective-trades-v1",
-                "snapshot": snapshot.snapshot_id,
-                "trades": [asdict(trade) for trade in trades],
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode()
-    ).hexdigest()
+    digest = effective_trade_scenario_digest(snapshot, trades)
     changes = tuple(
         ExplicitRosterChange(move.player_id, move.from_team_id, move.to_team_id)
         for trade in trades

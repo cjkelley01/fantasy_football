@@ -479,3 +479,16 @@ interface ProjectedOpportunitySeason {
   season: ProjectedBaselineResult;
   final_roster: ProjectedScenarioResult["baseline_final_roster"];
 }
+
+type TransactionFreshnessSource = {snapshot_id:string;canonical_sha256:string;retrieved_at_utc:string};
+type Assessment = {
+  disposition:string; reasons:readonly string[]; exact_request_identity:boolean;
+  retained_identity_verified:boolean; retained_precision_reached:boolean|null;
+  retained_coverage_complete:boolean|null;
+};
+export type TransactionFreshness = {
+  run_id:string; request_sha256:string; candidate_id:string|null;
+  original_source:TransactionFreshnessSource; latest_verified_source:TransactionFreshnessSource|null;
+  freshness:"current"|"earlier"|"latest_unverified";
+  original_assessment:Assessment; latest_assessment:Assessment|null;
+};
