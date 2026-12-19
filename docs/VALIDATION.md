@@ -728,3 +728,12 @@ these tests. [R5B scope](AUTOMATED_REFRESH_READINESS.md#r5b-compatibility-for-on
 verify exact retained source and identity, earlier evidence and unavailable
 latest evidence without analytical execution. [Timed-trade checks](../tests/test_timed_trade_compatibility.py)
 verify that available coverage does not establish achieved precision.
+
+### Advisory baseline admission R6A
+
+[Disposable-store checks](../tests/test_baseline_admission_assessment.py)
+verify exact source and request binding, matching active or queued work,
+synthetic retained precision and coverage, resource deferral and
+interrupted recovery. The tests reject execution at the service boundary.
+A disposition is advisory and reserves no resources or execution authority.
+See [R6A readiness](AUTOMATED_REFRESH_READINESS.md#r6a-advisory-baseline-admission).

@@ -368,7 +368,7 @@ class BackgroundRunStore:
     def matching_baselines(self, snapshot_id: str, request_json: str) -> tuple[sqlite3.Row, ...]:
         with self._connection() as connection:
             return tuple(connection.execute(
-                "SELECT run_id, status, created_at, result_json FROM runs "
+                "SELECT run_id, status, created_at, result_json, build_json FROM runs "
                 "WHERE run_type='baseline' AND snapshot_id=? AND request_sha256=? AND request_json=? "
                 "AND (status IN ('queued','running') OR "
                 "(status='completed' AND result_json IS NOT NULL AND expires_at>?)) "
@@ -780,6 +780,7 @@ class BackgroundRunCoordinator:
     def _compatible_completed_baseline(
         self, row, request: BaselineAnalysisRequest, canonical_sha256: str,
         overflow_identity: tuple[str, str, str] | None,
+        *, expected_build: BuildProvenance | None = None,
     ) -> bool:
         try:
             result = BaselineAnalysisResult.model_validate_json(row["result_json"])
@@ -789,7 +790,8 @@ class BackgroundRunCoordinator:
         model = self.service._model(request.outcome_model)
         precision = self.service._precision(request.precision)
         return (
-            result.league_wide_precision_reached
+            (expected_build is None or provenance.application_run.build == expected_build)
+            and result.league_wide_precision_reached
             and result.stopping_reason == "precision_reached"
             and result.incomplete_paths == 0
             and result.precision_config_sha256 == precision_configuration_fingerprint(precision)
