@@ -537,3 +537,37 @@ same-source result still requires exact retained identity, coverage and
 achieved precision where required. Manual trade achieved precision remains
 unverified under Package 2D. Cross-snapshot reuse and unattended operation
 remain open.
+
+## R6A advisory baseline admission
+
+[R6A](../src/fantasy_football/app/baseline_admission_assessment.py) evaluates
+one exact, opt-in shared baseline. It binds the authorized request to the latest
+verified canonical publication for its league and season and to the existing
+automatic baseline policy. Exact active and queued records require a live
+future owned by the current coordinator and the same build. Matching retained
+results must be unexpired, from that build, and pass the existing completeness,
+precision and provenance predicate plus exact simulation, run and precision
+fingerprints. An exact request from a manual submission can satisfy the same
+analytical contract. An attachment does not adopt or change that job's origin,
+cancellation authority or scheduling behavior.
+
+| Decision | Representative reason codes |
+| --- | --- |
+| Attach active or queued | `exact_active_run`, `exact_queued_run` |
+| Reuse retained | `exact_precision_satisfied_result` |
+| Eligible new computation | `no_equivalent_run`, `existing_result_does_not_satisfy_contract` |
+| Defer | `background_queue_full`, `background_result_storage_full`, coordinator resource error code |
+| Withhold for evidence | `verified_source_identity_mismatch`, `source_is_not_latest_publication`, `equivalent_run_ownership_unverified` |
+| Withhold unsupported or disabled | `request_outside_automatic_baseline_policy`, authoritative configuration error code, `automatic_maintenance_disabled` |
+
+R6A is an internal read-only decision. It does not drive the existing offer,
+reserve capacity, submit, retry, claim work or track durable pending intent.
+Before future execution the authoritative coordinator must revalidate
+authorization, latest source and exact request and atomically reconcile existing
+work, check capacity and record admission. A caller must never use a prior
+advisory decision as a reservation.
+
+[PR #298](https://github.com/tdkelley2001/fantasy_football/pull/298) integrated the
+independently reviewed offline R5 scope. R6A retains its offline advisory
+acceptance. Package 1 unattended acceptance, Package 2C coordination, and
+a separately authorized execution boundary remain open. Package 3 stays paused.

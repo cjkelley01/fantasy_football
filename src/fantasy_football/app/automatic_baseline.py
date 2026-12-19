@@ -17,11 +17,12 @@ from fantasy_football.app.contracts import (
     SnapshotSummary,
 )
 from fantasy_football.app.service import ApplicationServiceError
+from fantasy_football.snapshot_store import SnapshotMetadata
 
 LOGGER = logging.getLogger(__name__)
 
 
-def automatic_baseline_request(snapshot: SnapshotSummary) -> BaselineAnalysisRequest:
+def automatic_baseline_request(snapshot: SnapshotSummary | SnapshotMetadata) -> BaselineAnalysisRequest:
     selector = SnapshotSelector(
         snapshot_id=snapshot.snapshot_id, league_id=snapshot.league_id, season=snapshot.season,
     )
