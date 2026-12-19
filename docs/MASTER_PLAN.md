@@ -6,7 +6,7 @@ FantasyOS brings CGL Record Book history, current league analysis and practical 
 
 This plan owns strategy, product scope and delivery sequencing. [BACKLOG](BACKLOG.md) owns actionable work, status and approval gates. [AGENTS](../AGENTS.md#authority-and-precedence) and [CONTRIBUTING](../CONTRIBUTING.md) govern development. Existing analytical, source, interface, security, scientific and release contracts remain binding in their owning references. Roadmap placement grants no implementation or integration authorization.
 
-The December [manager experience specification](CGL_PRODUCT_PLAN.md#manager-experience-specification) and [phased roadmap](MANAGER_EXPERIENCE_ROADMAP.md) refine the product work within this delivery sequence. Transactions, weekly briefing and lineup, and the shared postseason workspace established the reusable functional baseline. The eight-package redesign closed its supported integration scope and is the interface foundation. The proposed [Intelligence & Reliability initiative](INTELLIGENCE_RELIABILITY_PLAN.md) sequences weekly reliability, practical execution and analytical additions. Keep delivery, research and release gates in their existing owners.
+The December [manager experience specification](CGL_PRODUCT_PLAN.md#manager-experience-specification) and [phased roadmap](MANAGER_EXPERIENCE_ROADMAP.md) refine the product work within this delivery sequence. Transactions, weekly briefing and lineup, and the shared postseason workspace established the reusable functional baseline. The eight-package redesign closed its supported integration scope and is the interface foundation. The approved [Intelligence & Reliability initiative](INTELLIGENCE_RELIABILITY_PLAN.md) sequences weekly reliability, practical execution and analytical additions. Keep delivery, research and release gates in their existing owners.
 
 ### Minimum private beta and broader 2027 objectives
 
@@ -53,13 +53,25 @@ Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-01
 
 ## Delivery sequence and release
 
-| Order | Development package | Evidence to proceed |
-|---|---|---|
-| 1 | [Integration and stabilization baseline](BACKLOG.md#cgl-integration-and-stabilization-baseline) | One agreed candidate revision with a disposition for both open PRs and each relevant local change, and a supported-capability and release-gate map. |
-| 2 | Reliable refresh and baseline | Verified publication and supported scoring, a representative saved-snapshot benchmark, truthful stale/failure behavior, and measured performance and reproducibility. Consider a bounded credential-free verification package early under WR-004. |
-| 3 | Complete the weekly manager journey | One end-to-end workflow on current evidence, including manager changes, locks, exact retained results, a targeted recommendation and core history. Claims pass the applicable correctness and statistical gates. |
-| 4 | Maintainer-only private operation | Approved publication and retention behavior, bounded scheduling, host checks, protected backups and a tested restore and rollback. Measured workload and freshness under representative updates. |
-| 5 | Private beta and release decision | Review scope, host and access decisions, cross-manager privacy, browser acceptance, failure recovery and all applicable release findings before granting league access. |
+The four dates are product planning targets. Implementation and acceptance
+remain separately authorized. The five-PR integration is complete at
+`322059dc1808e9407dcda30d49c79aeb5b38a427` (#296?#300). It integrates the
+independently reviewed offline R1?R6A scope and the Package 2 evidence
+closeout. It leaves live operational, analytical, statistical and release
+acceptance open.
+
+| Planning target | Minimum deliverable and evidence to proceed |
+|---|---|
+| **February 2027 ? Operational FantasyOS** | **Floor:** supervised maintainer-only mini PC operation for one CGL scope. Verify the pinned host and code, explicit refresh and forecast procedures, exact snapshot/run retention, stale/failure disclosure, restart, backup/restore and rollback. **Target:** authenticated automatic ESPN updates and one coordinated shared forecast, with authentic positive publication, durable intent, deduplication, restart reconciliation, approved resource limits and independently accepted unattended delivery. Remain supervised if those gates are unmet. |
+| **May 2027 ? Intelligent FantasyOS** | Supported pregame weekly win/loss/tie probabilities, legal lineup/roster guidance and bounded waiver/trade decisions. Require verified source and scoring contracts, held-out outcome evidence, honest coverage and uncertainty, and workflow-specific latency. Continue exact simulator improvement where measured. |
+| **July 2027 ? Private Beta** | Complete the supported cross-manager journey, core history and applicable league/postseason intelligence. Verify recovery, privacy and retention. Decide authentication, authorization and role visibility before inviting league users. Preserve public Record Book operation pending separate migration acceptance. |
+| **August 2027 ? Season Ready** | Pin a candidate, rehearse the supported draft/import, preseason and weekly workflows, and independently accept applicable operational and WR-021 release gates. Stabilize the supported journeys before expanding scope. |
+
+Independent projections, native engine promotion and ambitious throughput
+targets are optional research or engineering work for the initial release.
+Their promotion requirements remain binding if pursued. A planning date is
+not authority to widen resources, reduce precision or publish unsupported
+analytics.
 
 Start hosting with maintainers only. Decide host, remote access, authentication, permissions and visibility of hypothetical analyses before broader access. The manager perspective selector grants no permissions. Keep production separate from development and research. Protect credentials, private data, backups and results, and preserve explicit rollback and recovery procedures. [WR-021](BACKLOG.md#release-acceptance) retains formal release acceptance, including historical P0 recovery/manual-rule follow-ups, applicable P1 findings, output/provenance, clean-machine, security and independently authorized live/process checks.
 
@@ -77,7 +89,7 @@ Retire superseded planning material only after verifying every still-binding req
 
 ## Decisions still open
 
-- Review the proposed Intelligence & Reliability initiative and authorize its first implementation package. Preserve local experiments until their disposition is approved. Scope any additional testing or credentialed evidence separately.
+- Scope the next read-only compatibility work and separately approve any authentic replay, host trial or unattended activation. Preserve local experiments pending their approved disposition.
 - Approve official forecast scoring-mode compatibility, eligibility, precision, freshness, exact reuse and durable publication rules.
 - The historical ESPN game-time assumption is approved under [DATA](DATA.md#research-source-trust). Approve the benchmark population, scoring signature, prediction cutoffs for our models, validation splits and evaluation scope before execution. Scope prospective collection only for a demonstrated separate requirement.
 - Decide host, operator, private access, authorization and analysis privacy before broader deployment.

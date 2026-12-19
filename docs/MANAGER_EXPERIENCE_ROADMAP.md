@@ -51,19 +51,19 @@ The [FantasyOS design system](gridironhq/DESIGN_SYSTEM.md) owns approved visual 
 
 | Order | Package | Dependency and acceptance focus |
 |---|---|---|
-| 0 | Documentation consolidation | Incorporate the detailed designs and visual references, map requirements to current evidence, and obtain product-lead review. |
+| 0 | Documentation consolidation | Accepted and merged in #250. Detailed designs and visual references remain the product authority. |
 | 1 | Brand, shell and shared components | Merged in #251 after independent technical and visual review. The shared shell, navigation, typography and evidence styles are the baseline for page redesign. |
-| 2 | Home and My Team | [Proposed implementation scope](#package-2-home-and-my-team-plan). Reuse the verified weekly journey and exact transaction and forecast links. Product approval precedes development. |
-| 3 | Transactions | Reuse existing search, comparison and retained jobs. Preserve advanced tools and fail-closed admission. |
-| 4 | Playoff Race | Reuse the eligible shared run, probability displays and separate deterministic bracket. |
-| 5 | League Overview and Matchups | Use shared standings and matchup components. Live and settlement additions retain WR-009 and WR-010 gates. |
-| 6 | Season Archive and Record Book | Preserve source provenance, manager mapping, historical coverage and the public Record Book until migration and publication are accepted. |
+| 2 | Home and My Team | Supported weekly briefing, lineup and retained link scope accepted in #253. Richer roster intelligence and deterministic ROS overflow remain gated. |
+| 3 | Transactions | Supported discovery, comparison and retained workflow accepted in #255. Broader eligibility, precision and recommendation quality remain gated. |
+| 4 | Playoff Race | Supported probabilities, placement and bracket presentation accepted in #257. Joint paths, scenarios and replay remain open. |
+| 5 | League Overview and Matchups | Supported observed standings and reconciled matchups accepted in #260. Live sources, matchup probabilities and new schedule analytics remain gated. |
+| 6 | Season Archive and Record Book | Supported completed-season history and records accepted in #262. Public parity and migration remain open. |
 | 7 | Settings and advanced tools | [Settings and Advanced Tools plan](#package-7-settings-and-advanced-tools-implementation-plan) merged in #264. Keep configuration, credentials and operational permissions within the trusted local model. |
 | 8 | Cross-page acceptance | Supported integration scope completed in #267/#268. See the [independent disposition](#package-8-independent-disposition) for accepted scope and open gates. |
 
 Reuse the merged functionality throughout. Review visual consistency and functional evidence separately in each implementation package. Include browser screenshots at 1440 x 900 and 1280 x 720, relevant automated checks and authentic evidence where authorized. Reserve cross-page acceptance for integration and consistency across the completed surfaces.
 
-Defer standings presets and recent-form windows to package 4. Agree freshness,
+Package 5 accepted supported standings and recent form. Agree freshness,
 precision/reuse, scheduling, host and access rules before unattended delivery.
 Preserve [WR-008](BACKLOG.md#simulation-performance-evaluation),
 [WR-025](BACKLOG.md#progressive-inference-coverage), [WR-019 and projection research](PROJECTION_ENGINE_PLAN.md),
@@ -320,4 +320,4 @@ Independent Checkpoint 2 review conditionally accepted [PR #267](https://github.
 - **Retained evidence.** Copied CGL evidence supported the manager journey and completed-season history. The inspected retained forecast and transaction analyses had expired. Sanitized fixtures substantiate exact retained identity, source provenance, coverage and precision disclosures, and unavailable-result behavior. The [authentic retained-result gate](INTERFACE.md#private-beta-acceptance-journey) remains open independently.
 - **Closeout.** The supported integration criteria are accepted subject to final merge authorization and normal repository protections. Once the reviewed implementation and its documentation disposition merge, close only the supported Package 8 integration scope. Formal release acceptance, representative workloads, conditional inference, historical parity and migration, new analytics, scheduling, hosting and authentication retain their existing gates.
 
-The completed redesign supplies the interface foundation for the proposed [Intelligence & Reliability initiative](INTELLIGENCE_RELIABILITY_PLAN.md). The recommended first package is the [reliable refresh and baseline milestone](MASTER_PLAN.md#delivery-sequence-and-release), scoped first to representative authorized CGL evidence and the existing [performance evaluation](BACKLOG.md#simulation-performance-evaluation). Verify published snapshot and retained run identity, availability and freshness, and record runtime, coverage and achieved precision separately. Where eligible authentic results exist, verify exact reopening for both forecast and transaction workflows. This recommendation requires its own scope approval.
+The completed redesign supplies the interface foundation for the approved [Intelligence & Reliability initiative](INTELLIGENCE_RELIABILITY_PLAN.md). The recommended first package is the [reliable refresh and baseline milestone](MASTER_PLAN.md#delivery-sequence-and-release), scoped first to representative authorized CGL evidence and the existing [performance evaluation](BACKLOG.md#simulation-performance-evaluation). Verify published snapshot and retained run identity, availability and freshness, and record runtime, coverage and achieved precision separately. Where eligible authentic results exist, verify exact reopening for both forecast and transaction workflows. This recommendation requires its own scope approval.
