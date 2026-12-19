@@ -172,6 +172,48 @@ def test_missing_or_contradictory_status_never_proves_completion(
     ]
 
 
+@pytest.mark.parametrize(
+    ("prior_status", "current_status"),
+    [(_SCHEDULED, _SCHEDULED), (_FINAL, _FINAL), (_SCHEDULED, _STARTED)],
+)
+def test_participant_conflict_precedes_status_comparison(
+    tmp_path, prior_status, current_status
+):
+    prior = _states(_settled_bundle(), {_GAME: prior_status, _OTHER: _SCHEDULED})
+    lifecycle = _store(tmp_path, prior)
+    current = _states(_shift(prior, 2), {_GAME: current_status, _OTHER: _STARTED})
+    schedule = deepcopy(current.pro_schedule.payload)
+    for team in schedule["settings"]["proTeams"]:
+        for game in team["proGamesByScoringPeriod"].get("2", []):
+            if str(game["id"]) == _GAME:
+                game["homeProTeamId"], game["awayProTeamId"] = (
+                    game["awayProTeamId"],
+                    game["homeProTeamId"],
+                )
+    current = replace(
+        current, pro_schedule=_source_with_payload(current.pro_schedule, schedule)
+    )
+    receipt = _publish(lifecycle, current)
+    result = compare_publication(lifecycle, receipt)
+
+    assert [
+        (issue.scoring_week, issue.game_id, issue.previous_issue, issue.current_issue)
+        for issue in result.game_state_issues
+    ] == [(2, _GAME, None, "game_participants_conflict")]
+    assert [
+        (event.game_id, event.category, event.previous_value, event.current_value)
+        for event in result.events
+    ] == [
+        (
+            _OTHER,
+            ChangeCategory.NFL_GAME_STATE,
+            NFLGameStatus.SCHEDULED,
+            NFLGameStatus.IN_PROGRESS,
+        )
+    ]
+    assert compare_publication(lifecycle, receipt) == result
+
+
 def test_explicit_scoreboard_status_supplies_bound_game_evidence(tmp_path):
     bundle = _settled_bundle()
     lifecycle = _store(tmp_path, bundle)
