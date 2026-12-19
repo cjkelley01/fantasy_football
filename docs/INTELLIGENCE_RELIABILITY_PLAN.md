@@ -71,6 +71,13 @@ Independent review accepted the saved-evidence scope at merged revision 8dc037a9
 
 This closes the approved saved-evidence increment. Live weekly refresh and repeated delivery, broader snapshot eligibility, lifecycle recovery, representative performance, statistical precision, and formal release acceptance remain open. The results are historical acceptance evidence after expiry. TTL remains unchanged, and the jobs do not need to be repeated for this acceptance.
 
+The [automated refresh readiness assessment](AUTOMATED_REFRESH_READINESS.md)
+records accepted offline R1 classification, R2 durable publication and R3
+supervised replay and startup monitoring. Positive publication and interruption
+fixtures are synthetic. Week 14 capture evidence establishes settlement
+observations only. The five registered Week 15 captures remain scoped to
+private observation. Unattended delivery and Package 2C integration remain open.
+
 ### Package 1 scheduled settlement evidence
 
 The three Tuesday, December 15, 2026 CGL captures were accepted as scheduled

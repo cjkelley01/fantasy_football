@@ -619,3 +619,51 @@ Release Acceptance also retains the full all-manager output obligations (champio
 The complete P0/P1 review gate and Release Acceptance disposition remain open; this map does not demand every proposed enhancement before release or silently waive a currently outstanding finding. Live ESPN, private-store, browser, real-process and clean-machine evidence require [separately scoped authorization](../CONTRIBUTING.md#tier-5-explicitly-authorized-integration). Numerical worker fixtures and credential-free tests are distinct from those integration tiers and from independent scientific/release acceptance.
 
 Current-week source reconciliation has a bounded real-league observation: the 20 November 2026 capture contained one completed NFL game and twelve scheduled games. Current-period scoring rosters, player-pool lock flags, exact-decimal starter actual totals and prior standings reconciled. A single application baseline path completed for all fourteen teams after individually correlating protected/unprotected raw flags with the maintainer's ESPN UI observations. This establishes retrieval and scoring execution for the completed and scheduled games in that capture. Active-game execution is verified by synthetic tests. Monte Carlo precision, empirical calibration, actual-browser certification and release readiness require their own evidence. Synthetic adversaries remain in [source translation tests](../tests/test_current_week.py) and [fixed-score Monte Carlo tests](../tests/test_partial_monte_carlo.py).
+
+### Offline settlement classification R1
+
+The focused [settlement tests](../tests/test_settlement.py) cover identical
+input, duplicate and out-of-order observations, missing roles, contradictory
+winners or standings, eligible in-week and rollover candidates, and unchanged
+previous publication state. The optional local `FANTASYOS_R1_REPLAY` input
+points to the private Week 14 captures. It verifies early unresolved states,
+later reconciled rollover without a publication candidate, and byte integrity.
+The positive new-week candidate is synthetic. No live ingestion, scheduling,
+durable recovery, forecast admission or release acceptance follows from R1.
+See [readiness and replay details](AUTOMATED_REFRESH_READINESS.md#r1-offline-implementation-and-evidence).
+
+### Offline settlement lifecycle R2
+
+[Disposable store tests](../tests/test_settlement_lifecycle.py) exercise
+restart around classification, unresolved and reconciled evidence, staged
+eligibility, failure after snapshot inserts before commit, lost acknowledgement
+after commit, exact readback, simultaneous submissions, changed head, wrong
+candidate, duplicate and out-of-order observations, coherent changes and
+score revisions. The optional private Week 14 replay persists all three
+authentic dispositions through restarts. Publication and fault cases use
+synthetic candidates. These checks establish offline transaction behavior,
+with no unattended or postseason release acceptance.
+[Design and limits](AUTOMATED_REFRESH_READINESS.md#r2-durable-offline-publication-and-recovery)
+
+### Supervised settlement service replay R3
+
+[Service replay tests](../tests/test_settlement_replay.py) exercise explicit
+clock eligibility, bounded waiting, scoped receipt lookup, failure status and
+cutoff, plus the authentic Week 14 capture sequence without publication.
+Synthetic tests use fresh Python processes with deliberate exit before
+processing, after atomic publication before acknowledgement and during
+reconciliation. Other fault injections run in process. They validate
+receipt recovery, duplicate suppression, verified snapshot integrity and
+legitimate later updates. This is an offline application service seam.
+Production startup, scheduled tasks, live ingestion and analytics are outside
+the demonstrated scope. [Readiness](AUTOMATED_REFRESH_READINESS.md#r3-supervised-desktop-service-replay)
+
+### Settlement startup and monitoring
+
+[Application integration tests](../tests/test_settlement_monitoring.py) use
+the real FastAPI lifespan, default background and refresh coordinator wiring,
+disposable stores and injected clocks. They cover default-off settings,
+unfinished observations, candidate withholding, scope isolation, committed
+receipt recovery, repeated startup, clean lease shutdown and no analytical
+or live source requests. Authenticated scheduled capture results, unattended
+refresh and postseason publication remain separate acceptance gates.

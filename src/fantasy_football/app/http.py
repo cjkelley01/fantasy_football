@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -40,13 +41,13 @@ from fantasy_football.app.contracts import (
     LeagueRefreshProfile,
     ManualScenarioRequest,
     ManualScenarioResult,
-    RecentLeagueResults,
     ProjectedBaselineRequest,
     ProjectedBaselineResult,
     ProjectedOpportunityRequest,
     ProjectedOpportunityResult,
     ProjectedScenarioRequest,
     ProjectedScenarioResult,
+    RecentLeagueResults,
     SnapshotListQuery,
     SnapshotRefreshRecord,
     SnapshotRefreshRequest,
@@ -58,12 +59,17 @@ from fantasy_football.app.contracts import (
 )
 from fantasy_football.app.current_results import league_results, recent_league_results
 from fantasy_football.app.refresh import SnapshotRefreshCoordinator
-from fantasy_football.app.shared_forecast import SharedForecast, shared_forecast
 from fantasy_football.app.service import (
     ApplicationDependencies,
     ApplicationService,
     ApplicationServiceError,
 )
+from fantasy_football.app.settlement_monitoring import (
+    SettlementMonitoring,
+    SettlementStatusView,
+    settlement_status,
+)
+from fantasy_football.app.shared_forecast import SharedForecast, shared_forecast
 from fantasy_football.cgl_history import CglHistory
 from fantasy_football.cgl_managers import (
     CglManagerError,
@@ -77,6 +83,7 @@ from fantasy_football.monte_carlo import MonteCarloError
 from fantasy_football.monte_carlo_precision import PrecisionError
 from fantasy_football.scenario_evaluator import ScenarioEvaluationError
 from fantasy_football.search_orchestration import SearchOrchestrationError
+from fantasy_football.settlement_lifecycle import SettlementLifecycle
 from fantasy_football.snapshot_store import (
     SnapshotIntegrityError,
     SnapshotStore,
@@ -104,6 +111,7 @@ def create_app(
     launcher_run_id: str | None = None,
     history: CglHistory | None = None,
     manager_crosswalk: ManagerCrosswalk | None = None,
+    settlement_monitoring: SettlementMonitoring | None = None,
 ) -> FastAPI:
     """Construct the credential-free local API with injectable storage/services."""
 
@@ -123,8 +131,10 @@ def create_app(
                 "run scripts/setup-local.ps1 to rebuild it."
             )
 
-    snapshot_store = SnapshotStore(database_path)
-    application_service = service or ApplicationService(ApplicationDependencies(snapshot_store))
+    application_service = service or ApplicationService(
+        ApplicationDependencies(SnapshotStore(database_path))
+    )
+    snapshot_store = application_service.dependencies.store
     owned_refresh_coordinator = None
     automatic_baselines = None
     temporary_run_store = None
@@ -147,8 +157,20 @@ def create_app(
         )
         owned_refresh_coordinator = refresh_coordinator
 
+    settlement_lifecycle = SettlementLifecycle(snapshot_store) if settlement_monitoring else None
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if settlement_lifecycle is not None and settlement_monitoring is not None:
+            try:
+                settlement_lifecycle.initialize()
+            except (SnapshotStoreError, sqlite3.Error):
+                LOGGER.warning("Settlement startup could not initialize the observation journal")
+            startup = settlement_status(settlement_lifecycle, settlement_monitoring)
+            LOGGER.info(
+                "Settlement startup state=%s unfinished=%s recovery=%s",
+                startup.state, startup.unfinished, startup.recovery_status,
+            )
         yield
         LOGGER.info("Application shutdown stage=coordinator_stop_requested")
         if automatic_baselines is not None:
@@ -365,6 +387,13 @@ def create_app(
     ) -> LeagueRefreshProfile:
         response.headers["Cache-Control"] = "no-store"
         return coordinator.profile()
+
+    @app.get("/api/v1/refresh/settlement", response_model=SettlementStatusView)
+    def monitor_settlement(response: Response) -> SettlementStatusView:
+        response.headers["Cache-Control"] = "no-store"
+        if settlement_lifecycle is None or settlement_monitoring is None:
+            return SettlementStatusView()
+        return settlement_status(settlement_lifecycle, settlement_monitoring)
 
     @app.post(
         "/api/v1/refreshes", response_model=SnapshotRefreshSubmission,
