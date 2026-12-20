@@ -2,6 +2,12 @@
 
 Phase 0 compares the Record Book at `e5a63e7` with War Room at `0f27de6`. The proposed destinations follow the [six-group product plan](CGL_PRODUCT_PLAN.md#6-target-information-architecture). The checks below are migration acceptance criteria. Source inspection does not establish live ESPN behavior or historical parity.
 
+
+The [2027 draft companion](MASTER_PLAN.md#draft-and-preseason-companion)
+covers current draft preparation, supervised pick tracking and roster
+handoff. Its launch work does not close historical draft parity,
+migration or existing public share-link obligations.
+
 ## Record Book
 
 | Current view | Proposed destination | Migration check |

@@ -1,6 +1,6 @@
 # Package 2 strategic performance reassessment
 
-**Proposed for independent review.** Package 2 remains the primary development priority. Package 3 remains paused. The existing [performance roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md) preserves experiment receipts, dispositions and rollback requirements. [WR-008](BACKLOG.md#simulation-performance-evaluation) owns performance acceptance. [VALIDATION](VALIDATION.md) and [METHODOLOGY](METHODOLOGY.md) govern correctness, precision and decision validity.
+**Proposed for independent review.** Package 2 targets measured product and operational bottlenecks while Package 3 proceeds through bounded research. The existing [performance roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md) preserves experiment receipts, dispositions and rollback requirements. [WR-008](BACKLOG.md#simulation-performance-evaluation) owns performance acceptance. [VALIDATION](VALIDATION.md) and [METHODOLOGY](METHODOLOGY.md) govern correctness, precision and decision validity.
 
 ## 1. Parallel scalability and current resource envelope
 
@@ -78,7 +78,7 @@ The current precision route evaluates approved checkpoints and can stop on the e
 
 ## Event-driven refresh and computation coordination
 
-FantasyOS should maintain useful analytical results throughout the week. Scheduled checks remain valuable for reconciliation and missed events. Package 1 owns source polling, success and failure reporting, validation, immutable snapshot publication and unattended ingestion-to-delivery acceptance. Package 2 owns how the computation service decides what can reuse an exact result, what needs new work and how to schedule it within approved resources. Package 1 operational acceptance remains open. Package 3 remains paused.
+FantasyOS should maintain useful analytical results throughout the week. Scheduled checks remain valuable for reconciliation and missed events. Package 1 owns source polling, success and failure reporting, validation, immutable snapshot publication and unattended ingestion-to-delivery acceptance. Package 2 owns how the computation service decides what can reuse an exact result, what needs new work and how to schedule it within approved resources. Package 1 operational acceptance remains open. Package 3 has separate scientific and promotion gates.
 
 The merged R1-R6A scope covers offline settlement, supervised publication and
 recovery, verified-pair comparison, read-only transaction freshness, and an

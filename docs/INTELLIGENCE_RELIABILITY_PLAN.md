@@ -1,8 +1,14 @@
 # FantasyOS Intelligence & Reliability initiative plan
 
-Status: proposed for independent and product-owner review. Baseline: [Package 8 closeout at ac11a38](https://github.com/tdkelley2001/fantasy_football/tree/ac11a384b6226062968fb35783618b7ff881370a). The accepted eight-package redesign is the interface foundation. This initiative adds dependable inputs, practical analytical execution and decision support to those workspaces. Its intended outcome is a credible path to CGL's primary fantasy football management and decision platform for 2027.
+Status: approved package roadmap. Applicable evidence and implementation approvals remain separate. Baseline: [Package 8 closeout at ac11a38](https://github.com/tdkelley2001/fantasy_football/tree/ac11a384b6226062968fb35783618b7ff881370a). The accepted eight-package redesign is the interface foundation. This initiative adds dependable inputs, practical analytical execution and decision support to those workspaces. Its intended outcome is a credible path to CGL's primary fantasy football management and decision platform for 2027.
 
-The [Master Plan](MASTER_PLAN.md) owns strategy and [Backlog](BACKLOG.md) owns outstanding work and status. [DATA](DATA.md), [METHODOLOGY](METHODOLOGY.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md), [VALIDATION](VALIDATION.md) and [INTERFACE](INTERFACE.md) continue to own source, analytical, executable, evidence and presentation contracts. This plan proposes sequencing and package acceptance. Individual analytical changes, independent promotion, protected live retrieval, spending and release retain their existing approvals. Record Book completion and migration, hosting, wider league access and final season readiness follow this initiative. Independent enabling work may overlap with explicit scope approval.
+The [Master Plan](MASTER_PLAN.md) owns strategy and [Backlog](BACKLOG.md) owns outstanding work and status. [DATA](DATA.md), [METHODOLOGY](METHODOLOGY.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md), [VALIDATION](VALIDATION.md) and [INTERFACE](INTERFACE.md) continue to own source, analytical, executable, evidence and presentation contracts. This plan proposes sequencing and package acceptance. Individual analytical changes, independent promotion, protected live retrieval, spending and release retain their existing approvals. Public Record Book migration remains separate. Authorized hosting, scoped multi-manager access and final season readiness proceed on the launch schedule under their own gates.
+
+The [July launch roadmap](MASTER_PLAN.md#delivery-sequence-and-release) owns
+dates and exit criteria. Keep Packages 1-7. Draft engineering and access
+design begin in February alongside separately gated science and platform
+work. Package 7 integrates the draft-to-season handoff and authorized
+multi-manager experience with the weekly journey before June stabilization.
 
 ## Delivery sequence
 
@@ -216,11 +222,8 @@ The initial diagnostic budget above was executed under its separate authorizatio
 ## 3. Projection Engine
 
 Run the bounded [saved ESPN benchmark protocol](PROJECTION_ENGINE_PLAN.md#first-saved-espn-benchmark-protocol)
-in parallel with Package 4, with a separate evaluation authorization. Develop
-calibration first, then hybrid and independent projections, then genuine
-future-week, ROS and preseason forecasting and player/game dependence. This
-sequence preserves independent projections as a strategy without blocking
-approved 2027 ESPN-based workflows.
+in parallel with Package 4, with a separate evaluation authorization. Advance the ESPN benchmark and calibration, bounded independent contextual research and preseason evidence in parallel where dependencies permit. Hybrid, future-week, ROS and dependence work retain their own evidence gates. The roadmap targets independent projections for July. ESPN remains the accepted
+fallback and an ESPN-only launch requires an explicit product scope decision.
 
 **Scope and reuse.** Implement [Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) stages in order of evidence maturity. Begin with historical weekly ESPN benchmark, a chronological simple baseline, then independent and hybrid point/distribution candidates. Version inputs, player/game identity, scoring signature, features, training output and prediction metadata. Preserve the accepted game-time assumption for existing ESPN weekly projections. Earlier-week, ROS and preseason forecasts require their own as-of features, horizon definitions and backtests. Preserve signed values and genuine zeros, and exclude missing or policy-imputed forecasts from raw error pairs.
 
@@ -359,7 +362,7 @@ automatic calculation, or new run type are part of this evidence checkpoint.
 
 ## 7. Integrated Intelligence Acceptance
 
-**Scope and deliverables.** Pin one candidate and run an end-to-end weekly journey using authorized representative evidence. Verify refresh and freshness, weekly matchup and lineup, transaction readiness, shared forecasts and scenario rendering, historical continuity, Settings and exact retained run reopening. Include browser performance, accessible mobile/desktop states, legacy routes, cancellation/retention/recovery and reproducible provenance. Reuse Package 8 integration fixtures and all accepted numerical, accessibility and source evidence that applies.
+**Scope and deliverables.** Pin one candidate and run the end-to-end weekly and draft-to-season journeys using authorized representative evidence. Include complete mocks, direct API access controls, private analysis isolation, roster reconciliation and recovery. Verify refresh and freshness, weekly matchup and lineup, transaction readiness, shared forecasts and scenario rendering, historical continuity, Settings and exact retained run reopening. Include browser performance, accessible mobile/desktop states, legacy routes, cancellation/retention/recovery and reproducible provenance. Reuse Package 8 integration fixtures and all accepted numerical, accessibility and source evidence that applies.
 
 **Acceptance and exit.** Supply an accepted/blocked matrix per package across real and synthetic evidence. Attach exact revision, source cutoff, model/configuration, sample counts/coverage/precision, measured end-to-end and operating limits, independent run/source/path parity and failed cases. Use no hidden execution on passive routes and verify inherited privacy/security and existing release obligations. Confirm integrity under restart and no unsupported claims. Record dispositions for unresolved items without renumbering or erasing them. After independent and owner acceptance of supported scope, repeat the project/branch/backlog and strategic closeout review and reassess the remaining roadmap. This review does not close formal release, public Record Book replacement, hosting or broader access.
 

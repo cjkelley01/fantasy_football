@@ -598,6 +598,17 @@ The quantitative criteria above remain acceptance requirements, not measured ope
 
 C13's accepted separation preserves ephemeral execution scratch, independently bounded application history, numerical recovery checkpoints, immutable snapshots and user-owned exports. No unbounded stale archive, abandoned scratch accumulation, silent new-search/cross-refresh reuse or deletion of user exports is authorized. Current history expiry is submission-time plus policy. Expired run lookup reports unavailable without deleting rows, and existing finalization purge handles cleanup, not a continuous sweeper; logical byte limits do not guarantee physical SQLite/WAL reclamation. Release Acceptance requires dedicated terminal-expiry/count-purge regression coverage and numerical-checkpoint cleanup/abandoned expiry evidence. Successful numerical checkpoint cleanup and abandoned-checkpoint expiration are **not implemented** by temporary-write-file cleanup: ownership/root, finalization, expiry and recoverability rules need separate approval. No C13 authority conflict remains. Release Acceptance retains operational evidence and the remaining cleanup obligations.
 
+### July launch candidate evidence
+
+The [May 31 freeze and June milestones](MASTER_PLAN.md#delivery-sequence-and-release)
+add draft/preseason and multi-manager validation to the release checklist.
+Pin a candidate and complete two full draft rehearsals, with multi-manager
+and recovery exercises. Verify pick correction/replay, roster handoff,
+authenticated direct API isolation, private retained links, rollback and
+draft/forecast contention. Record independent, hybrid and ESPN dispositions.
+Beta invitations require accepted access and privacy. The release gates
+below remain binding.
+
 ### Release acceptance remains pending
 
 The following release checklist is authoritative and individually reviewable. [Release Acceptance](BACKLOG.md#release-acceptance) tracks its outstanding disposition. Each obligation needs an inspectable decision/evidence record: exact revision, working-tree state, environment, commands/results, exclusions and reviewer disposition. An unavailable check remains open; a dated pass is not a current pass.

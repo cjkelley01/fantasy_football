@@ -3,7 +3,7 @@
 **Status** Proposed for independent technical and product review. The
 [accepted Package 2 checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
 closes the initial measurement phase. Package 2 remains the primary
-development priority, and Package 3 is paused. This roadmap proposes gated
+performance workstream while Package 3 proceeds under separate research gates. This roadmap proposes gated
 steps toward persistent indexed execution. It grants
 no implementation, authentic execution or 10,000-path benchmark authority.
 [METHODOLOGY](METHODOLOGY.md), [DATA](DATA.md),

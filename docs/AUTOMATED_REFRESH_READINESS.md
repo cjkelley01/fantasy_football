@@ -149,12 +149,24 @@ outside this change. Captures do not publish or authorize analysis. Report
 missing and contradictory observations individually. No positive authentic
 Week 15 publication or unattended delivery acceptance is established here.
 Package 1 unattended operation and Package 2C integration remain open.
-Package 3 remains paused.
+Package 3 proceeds under separate research authorization.
+
+### January operational milestone
+
+The [January supervised exit](MASTER_PLAN.md#delivery-sequence-and-release)
+requires a named mini PC operator and authorized access window, pinned
+runtime and code, protected source/run stores and space for stopped backup
+and isolated restoration. Identify the qualifying paired next-period
+evidence before verified publication and intent. Obtain separate permission
+for one named real forecast with host, resource limits and stop controls.
+Registered observations remain unchanged. Host recovery, authentic
+retained delivery and unattended operation are separate gates. This
+milestone assigns no R7 or R8 definitions.
 
 ## R4A verified source-change comparison
 
 [PR #296](https://github.com/tdkelley2001/fantasy_football/pull/296) integrated
-the independently reviewed offline R1?R3 scope. At the accepted head, 72 local
+the independently reviewed offline R1-R3 scope. At the accepted head, 72 local
 tests passed, zero failed and three optional private replays were skipped.
 Ruff, offline M0 contract 3 and diff checks passed. GitHub reported no CI
 check runs or commit statuses. Authentic positive publication and unattended
