@@ -635,3 +635,36 @@ operation gates remain open. This acceptance assigns no R7 or R8 definitions.
    representative capacity, statistical sufficiency and formal release
    acceptance retain their separate criteria. Unattended activation and live
    retrieval require their own authorization.
+
+#### Saved-evidence handoff for the operator
+
+Keep the three verified December 15 observations at their original
+dispositions: two unsettled observations and one verified rollover awaiting a
+next-period candidate. Use the registered Week 15 task's existing read-only
+`-Check` mode from its dedicated checkout after the scheduled windows.
+The installed task targets Week 15. Its capture includes both league reads,
+paginated Week 15 player evidence, the NFL schedule and the Week 15 scoreboard.
+It does not supply a paired Week 16 analytical bundle. Check the imported
+period and settlement format before proposing any additional collection.
+
+When a separately authorized saved bundle exists, hand the decoded capture
+record and original offline `EspnSourceBundle` to `classify_settlement(record,
+cycle, candidate=bundle)`. Require `candidate_validated_by_adapter` and save
+the candidate digest in the private receipt. Do not splice league reads across
+observations. If the evidence fails, record the failed requirement once and
+stop at this step. No new execution or publication case is needed to
+reproduce an already established missing input.
+
+In a disposable coordinator/store pair, supply
+`read_observation=lambda: (record, bundle)` to
+`SupervisedForecastMaintenance.poll` with the observed scheduled time,
+an explicit session cutoff and the appropriate grant. Use
+`publish=False, execute=False` for staging. With publication approval, repeat
+with `publish=True, execute=False`, reopen by receipt ID with
+`resume(observation_id, execute=False)`, verify the canonical digest and
+durable intent, and use the R6A evaluator to record the exact advisory
+disposition. Before any real run, return the publication and request digests,
+host and code revision, effective worker and resource limits, normal path
+budget, observation cutoff, cancellation control, stop conditions and
+one-attempt budget for explicit authorization. No retiming or new task is
+part of this procedure.

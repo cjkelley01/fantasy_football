@@ -358,6 +358,48 @@ Start recognizes an already healthy matching instance but directs an owned proce
 
 After a verified shutdown, use the normal start command to reopen. Foreground developer servers have separate terminal ownership; [CONTRIBUTING](../CONTRIBUTING.md#backend-and-vite) explains their workflow.
 
+### Supervised backup and restore rehearsal
+
+Pin the approved Git revision, Python and Node versions, locked dependencies,
+and frontend build on the maintainer host. Record the loopback port and
+private database, runtime and log directories without copying credentials into
+the recovery bundle. Use the existing launcher and shutdown procedure for
+that instance. Finish or explicitly cancel owned work and verify shutdown
+before taking the backup. Both databases must belong to the same stopped
+service. A lease or unfinished job blocks backup. Keep the service stopped
+until the copy completes.
+
+From a checkout with the package installed, save both stores and stage a
+restore in a new private directory. For the default paths:
+
+```powershell
+python -m fantasy_football.app.local_recovery backup outputs/fantasy_football.sqlite3 outputs/fantasy_football.runs.sqlite3 outputs/recovery-copy
+python -m fantasy_football.app.local_recovery verify outputs/recovery-copy
+python -m fantasy_football.app.local_recovery stage-restore outputs/recovery-copy outputs/recovery-rehearsal
+```
+
+Use the exact configured paths if customized. Treat the databases and manifest
+as private. Only a directory with a manifest that passes verification is a
+recovery pair. Leave failed or partial copies separate from verified backups.
+The tool operates on the two SQLite stores. Keep private local configuration,
+manual rules, logs and separately exported analysis under their existing
+handling procedures.
+
+For an authorized host rehearsal, start the existing launcher with the staged
+snapshot database, a free loopback port and separate runtime and log
+directories. It finds the adjacent run database. Reopen a known snapshot and
+an unexpired exact retained result using saved evidence. Compare IDs,
+provenance, precision and expiry with the pre-backup record. Verify that the
+app reports stale or unavailable evidence honestly and that passive reads
+leave the queue unchanged. Record health and shutdown results and the resource
+policy in effect. Use the existing explicit
+[refresh](#refresh-and-choose-validated-data) and
+[analysis](#run-a-baseline-and-evaluate-hypothetical-changes) procedures only
+when authorized for that rehearsal. Keep the original stopped store pair and
+prior approved checkout available. To roll back, stop the isolated instance
+and select the previous pinned checkout and original pair. Do not overwrite
+either database in place.
+
 ### Common problems
 
 | Symptom | Useful next step |

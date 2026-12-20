@@ -1491,3 +1491,19 @@ was accepted in [PR #304](https://github.com/tdkelley2001/fantasy_football/pull/
 After normal expiry or purge, the durable attempt still prevents dispatch.
 The supervisor may report result unavailability without exposing the original
 attempt run ID. See the [observability follow-up](BACKLOG.md#maintenance-attempt-observability).
+
+### Stopped-service recovery pairs
+
+The local [recovery command](../src/fantasy_football/app/local_recovery.py)
+uses SQLite backup from read-only connections and keeps both source views open
+during the copy. The operator must stop the instance and keep it stopped
+throughout: the two independent databases have no joint transaction.
+Schema checks, an empty run lease, terminal run states and matching snapshot
+references are required. Output consists of the full snapshot and run stores
+and a versioned SHA-256 manifest written after integrity and foreign key
+checks. An interrupted or failed directory without a verified manifest is
+not a usable recovery pair. Restore staging verifies both inputs, copies to
+a new directory and checks output hashes before recording its manifest. It
+cannot overwrite an existing destination. The manifest detects corruption
+or unintended changes and is not an authenticity proof. Result timestamps,
+expiry, attempt markers and source identities are preserved.
