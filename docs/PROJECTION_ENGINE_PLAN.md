@@ -425,3 +425,38 @@ prior joins through ordered digests, source and runtime identity, and
 coverage. Run one worker, five minutes, 512 MiB peak working set, at most
 40,000 unique labeled player-games and 100 MiB of new private artifacts.
 B1 prospective acquisition and the 2027 pilot retain separate approval.
+
+### Team-volume allocation evaluator
+
+The [frozen protocol v1](TEAM_VOLUME_ALLOCATION_PROTOCOL_V1.md) owns
+the formulas, cohort, scope and continuation thresholds. The
+offline evaluator is `fantasy_football.nfl_team_volume`. The challenger
+changes team volume only. Allocation shares are identical across the
+incumbent/control and challenger, with an explicit unmodeled remainder.
+The incumbent is the equal-weight player mean over the four shared team
+games. The evaluator checks exact equality with baseline team volume times
+the frozen share and checks conservation for both allocations.
+
+Game schedules establish the cutoff independently of final scores. Each
+week's forecasts, team/player joins, shares and remainder are hashed before
+reading its team/player outcome rows. Prior-only player histories include
+position changes. Ambiguous identity or contradictory source joins halt
+the preflight. Missing historical team evidence withholds the selected
+window without replacement. A zero historical team denominator preserves
+the team forecast and withholds player allocation. Player labels and postgame
+participation are only matching and diagnostic evidence, never membership
+inputs. Coverage denominators are computed before filtering target labels:
+scheduled team roles with four eligible prior own-team games, and observed
+same-position player identities with four otherwise eligible rolling games.
+
+Use `python -m fantasy_football.nfl_team_volume freeze <catalog> <private-receipt-dir>`
+to pin inputs and cohorts without calculating performance metrics. Use the
+original frozen protocol bytes and existing catalog digest. Keep all
+receipts private. A separately approved historical comparison requires a
+reviewed freeze and an independently provided authorization receipt naming
+scope `one_protocol_v1_historical_comparison` and the exact `freeze_sha256`.
+The runner verifies the receipt and recomputes the freeze before creating
+one exclusive execution-start marker. The file is an execution precondition,
+not a grant of approval by itself. The evaluator does not fit a model.
+No 2024-2025 or final holdout is admitted. Report failed coverage without
+changing the cohort. Stop and preserve the failure receipt on violations.
