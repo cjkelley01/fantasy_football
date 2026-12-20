@@ -165,3 +165,95 @@ and justified regression or machine learning. Compare independent and
 ESPN hybrid inputs on the same cohort and forecast cutoff. Treat player
 and game dependence, ROS and preseason horizons as distinct research
 questions. This pilot authorizes no model fitting or forecast promotion.
+
+### Track B offensive full-PPR baseline
+
+The 2020–2025 expansion is the accepted private catalog and reproducibility
+milestone. Its 112,319 nflfastR PPR comparisons agreed. CGL label admission
+is separate under [source trust](DATA.md#research-source-trust) and
+[WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion).
+The saved 2026 CGL settings agree on one signature across 19 captures.
+The 2024–2025 aggregate actuals do not carry the corresponding archived
+scoring rules or raw stat components. Comparing weeks 1, 8, 14 and 17 in those
+two seasons yielded 2,642 agreements, 12 differences and 2,023 unmatched
+ESPN player-week keys. These are scoring diagnostics, not admitted labels.
+
+For historical CGL reconciliation where evidence exists, require the league's verified scoring settings
+including stat IDs, signed points and overrides, settled ESPN actual stat
+components and total, a unique ESPN-to-GSIS join, and a unique final NFL
+game in that scoring week. Record asset digests, exact source rows and rule
+applicability by position. A missing component is unavailable even if the
+total would agree under zero substitution. Require exact decimal component
+agreement and allow at most 0.000001 points of serialization difference
+against the independent total. Withhold ambiguous joins, unsupported
+overrides and unresolved discrepancies. The
+[offline primitives](../src/fantasy_football/nfl_offensive_research.py)
+require the caller to establish the signature, effective weights and complete
+applicable-rule list before comparing a joined settled record. They do not
+interpret raw ESPN overrides or confer source authority.
+
+Track B's standalone historical experiment uses the independently audited
+nflfastR full-PPR transform. Historical CGL reconciliation and current
+league-scoring compatibility for deployment are separate gates. Preserve
+direct points as the initial target. Later research may forecast opportunities,
+yards, catches, touchdowns and turnovers, then apply verified league-specific
+scoring. The baseline establishes neither ESPN nor CGL scoring equivalence.
+
+Target QB, RB, WR and TE regular-season player-games. Kicking requires
+made, missed and blocked attempts at the league's scoring distance
+granularity and PAT outcomes. D/ST requires team identity and authoritative
+points-allowed attribution, defensive events and return events specified by
+the league rules. Neither enters the offensive cohort.
+
+For the retrospective protocol, freeze a target-week cutoff at the earliest
+verified scheduled game date. Admit only earlier regular-season weeks and
+prior game dates strictly before cutoff minus seven days. Require a final
+schedule match, complete prior nflfastR full-PPR labels and explicit prior opportunities.
+Reject duplicate player-game identities and do not backfill around incomplete
+games in the selected window. Use one unique player-game per target. Split
+four- and eight-game windows into separate cohorts. For each window, freeze
+one common population across candidates, including a positive total prior
+opportunity count. Exclude future and same-week games, unresolved schedule
+rows, current roster or injury information and other unverified availability
+features. Revised source records support retrospective analysis only. They
+cannot establish genuinely available pregame inputs or authenticated
+historical publication vintages.
+
+For prior games indexed from most to least recent, predeclare these three
+comparators for each window length N:
+
+| Candidate | Frozen calculation |
+|---|---|
+| Rolling mean | Sum prior signed full-PPR scores and divide by N. |
+| Fixed recency mean | Weight scores by N, N-1, ..., 1 and divide by the weight sum. |
+| Opportunity times efficiency | Forecast opportunities as the same fixed recency-weighted mean of past volume. Multiply by the pooled prior signed full-PPR points divided by total prior opportunities. Define opportunities as pass attempts + carries + targets at every included position. |
+
+Do not clip signed predictions. Zero component or opportunity counts are valid
+when explicitly present, but an all-zero volume window is excluded uniformly.
+Report counts and exclusions by season, position and window. Primary metric
+is MAE, with RMSE and signed mean error (forecast minus actual) secondary.
+Report paired absolute error differences on the same rows and show per-week
+variation, including sparse cohorts. Do not infer promotion from a point
+estimate or rank a candidate on a different denominator.
+
+Use 2020–2022 as development history and 2023 as protocol validation once
+label coverage is accepted. Earlier admitted history may seed later weeks
+without granting access to any future outcomes. Use 2024–2025 as previously
+inspected coverage and reconciliation evidence. Reserve a separately
+controlled untouched evaluation cohort before inspecting its labels.
+Use a previously sealed 2026 cohort only if independence is demonstrable
+for this task, otherwise reserve a prospective 2027 cohort.
+
+Proposed first empirical comparison ceiling is one offline execution with
+one local worker, five minutes wall time, 512 MiB working memory, up to
+40,000 labeled player-games and 100 MiB additional private artifacts. Pin
+the catalog, ESPN evidence, rule and cohort manifest, candidate definitions
+and code revision. Abort on identity, coverage or resource violations and
+retain the failure receipt. Exclude any final holdout. The initial full-PPR run is authorized subject to preflight. Further
+empirical runs, production compatibility and final evaluation require their
+applicable separate approvals. Use the offline `nfl_ppr_baseline` module with
+`freeze` and then `evaluate`, passing the pinned catalog path, SHA-256 and an
+existing ignored receipt directory. Freeze performs no forecasting. Evaluate
+requires the same cohort and code digests and writes an exclusive start receipt
+before computing metrics. Resource measurement for this bounded runner uses
+Windows process peak working set.
