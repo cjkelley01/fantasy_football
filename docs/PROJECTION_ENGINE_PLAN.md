@@ -314,3 +314,41 @@ scoring and implementation hashes, policy and Python/SQLite versions.
 One offline evaluation is authorized with one worker, five minutes,
 512 MiB peak working set, 40,000 unique labeled player-games and 100 MiB
 of new private artifacts. Keep raw evidence and receipts out of Git.
+
+### Track B conditional usage comparison
+
+PR #312 did not establish a challenger to rolling full-PPR. This separate
+scoring-independent study compares equal-weight prior usage with fixed
+newest-first weights N through 1, retaining fractional expected counts.
+Evaluate QB pass attempts, RB carries and RB targets separately on common
+four- and eight-game histories. Keep explicit zero counts, including
+all-zero histories. Exclude short, position-mixed, unresolved or incomplete
+selected histories without backfill. Preserve stable player identity
+across teams and seasons. Use recorded regular-season stat rows and
+settled team/game identity. The cutoff is the earliest scheduled date of
+the target week with a strict seven-day embargo and earlier-week requirement.
+
+The [offline runner](../src/fantasy_football/nfl_usage_research.py) reconciles
+full player totals to recorded team opportunities and counts positive
+offensive snaps without a matching player-stat row. An unmatched stat row
+does not supply a zero label. The cohort conditions on explicit observed
+player statistics. Historical source vintages remain unverified. A genuine
+pregame population requires independently retained cutoff-time roster and
+availability evidence and complete postgame participation and opportunity
+labels. Point forecasts do not estimate a probability of zero usage.
+
+Use 2020-2022 development and 2023 reused validation. Exclude 2024-2025 and
+the independently controlled final cohort. Report MAE, RMSE, signed bias,
+paired error change, week-level wins, realized-count and signed-error
+histograms, and separate zero and positive outcomes. Each continuation
+screen requires at least 2 percent relative validation MAE gain and an
+absolute gain of 0.50 attempts (QB), 0.25 carries (RB) or 0.15 targets (RB).
+RMSE may worsen by at most 2 percent and weekly MAE must be strictly lower
+in at least two-thirds of comparable weeks. The screen does not authorize
+promotion or another empirical run.
+
+Use module mode freeze and then evaluate with the pinned catalog path,
+SHA-256 and an ignored receipt directory. Pin exact cohort, source modules,
+formula, environment and execution limits before scoring. One worker,
+five minutes, 512 MiB peak working set, 40,000 unique labeled player-games
+and 100 MiB of new private artifacts bound the authorized comparison.
