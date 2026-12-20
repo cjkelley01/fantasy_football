@@ -822,3 +822,15 @@ validation/final periods, pinned artifact identity, failure on insufficient
 paired rows, and reuse of the approved research candidate helpers. No
 historical artifact was evaluated at this checkpoint. The restricted 2025
 repeat readout is not untouched promotion evidence.
+
+### Private retained weekly result acceptance evidence
+
+Synthetic fixtures exercise absolute-index replay and suffix equivalence,
+home/away/tie accounting, rejection of partial or incompatible path
+records, exact coordinator reopening and restart, expiry, supersession,
+private store isolation, cancellation without a result and time-budget
+rejection. Raw proposal bounds are checked for exact exposure and extreme
+counts. The serial fixed-budget checks do not establish formal statistical
+promotion, supported worker-count invariance beyond serial, representative
+latency, empirical calibration, or operational readiness. No manager-facing
+probability has been published.

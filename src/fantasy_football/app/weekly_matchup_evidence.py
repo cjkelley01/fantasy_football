@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from ..canonical.model import (
+    LeagueSnapshot,
     MatchupPhase,
     ProjectionClass,
     SlotKind,
@@ -225,18 +226,36 @@ def compare_fixed_lineup_scenario(
         matchup_id=matchup_id,
         as_of_utc=as_of_utc,
     )
+    snapshot, fixed = prepare_fixed_week(service, selector, evidence)
+    return score_fixed_week(snapshot, fixed, evidence, scenario)
+
+
+def prepare_fixed_week(
+    service: ApplicationService,
+    selector: SnapshotSelector,
+    evidence: WeeklyMatchupEvidence,
+) -> tuple[LeagueSnapshot, MonteCarloPartialWeekInput]:
     loaded = service._load(selector)
     if loaded.metadata.canonical_sha256 != evidence.canonical_sha256:
         raise WeeklyEngineError(
             "Fixed lineup source changed before scenario evaluation."
         )
     snapshot = loaded.snapshot
-    _validate_scenario(snapshot, scenario)
     partial = build_current_week_input(
         snapshot, tuple(row.response for row in loaded.raw_sources)
     )
     fixed = MonteCarloPartialWeekInput(partial.evidence, partial.lineup)
     _validate_partial_week_sampling(snapshot, fixed)
+    return snapshot, fixed
+
+
+def score_fixed_week(
+    snapshot: LeagueSnapshot,
+    fixed: MonteCarloPartialWeekInput,
+    evidence: WeeklyMatchupEvidence,
+    scenario: DeterministicScoreScenario,
+) -> FixedLineupOutcomeEvidence:
+    _validate_scenario(snapshot, scenario)
     _, input_values = _partial_week_draws(snapshot, fixed, scenario)
     composition = compose_partial_week_scores(
         snapshot, fixed.evidence, fixed.lineup, input_values.values
@@ -261,7 +280,9 @@ def compare_fixed_lineup_scenario(
         scores,
         require_projected_availability=False,
     )
-    (match,) = (row for row in result.matchup_results if row.matchup_id == matchup_id)
+    (match,) = (
+        row for row in result.matchup_results if row.matchup_id == evidence.matchup_id
+    )
     return FixedLineupOutcomeEvidence(
         evidence,
         scenario.scenario_id,

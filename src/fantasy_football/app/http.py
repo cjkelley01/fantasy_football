@@ -139,6 +139,8 @@ def create_app(
         ApplicationDependencies(SnapshotStore(database_path))
     )
     snapshot_store = application_service.dependencies.store
+    if background_coordinator is not None and background_coordinator.store.weekly_evidence_only:
+        raise ValueError("Private weekly evidence cannot be exposed through application HTTP.")
     owned_refresh_coordinator = None
     automatic_baselines = None
     temporary_run_store = None

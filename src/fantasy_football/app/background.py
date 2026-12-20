@@ -10,7 +10,7 @@ import sqlite3
 import time
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -43,6 +43,16 @@ from fantasy_football.app.service import (
     ApplicationService,
     ApplicationServiceError,
     _sha256,
+)
+from fantasy_football.app.weekly_matchup_retained import (
+    MAX_WEEKLY_SECONDS,
+    WEEKLY_RUN_KIND,
+    SealedWeeklyEvidence,
+    WeeklyEvidenceRequest,
+    execute_weekly_evidence,
+    require_weekly_current,
+    verify_weekly_request,
+    verify_weekly_result,
 )
 from fantasy_football.monte_carlo import (
     MonteCarloCancelled,
@@ -108,17 +118,35 @@ class BackgroundRunPolicy:
 class BackgroundRunStore:
     """SQLite metadata/result owner; no analytical decisions live here."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, weekly_evidence_only: bool = False):
         self.path = str(Path(path))
+        self.weekly_evidence_only = weekly_evidence_only is True
         self.instance_id = str(uuid4())
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
         self._acquire_lease()
         try:
+            self._verify_run_store_scope()
             self.mark_stale_interrupted()
         except Exception:
             self.release_lease()
             raise
+
+    def _verify_run_store_scope(self) -> None:
+        with self._connection() as connection:
+            marked = connection.execute(
+                "SELECT 1 FROM sqlite_schema WHERE name='private_weekly_evidence_v1'"
+            ).fetchone() is not None
+            conflicting = connection.execute(
+                "SELECT 1 FROM runs WHERE (run_type = ?) != ? LIMIT 1",
+                (WEEKLY_RUN_KIND, self.weekly_evidence_only),
+            ).fetchone()
+            if conflicting or (marked and not self.weekly_evidence_only):
+                raise ValueError("Retained weekly evidence and ordinary runs require separate stores.")
+            if self.weekly_evidence_only and not marked:
+                connection.execute(
+                    "CREATE TABLE private_weekly_evidence_v1 (version INTEGER PRIMARY KEY)"
+                )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=30)
@@ -256,6 +284,8 @@ class BackgroundRunStore:
                build: BuildProvenance, expires: datetime,
                *, maximum_storage_bytes: int | None = None,
                maintenance_intent_id: str | None = None) -> BackgroundRunSubmission:
+        if (run_type == WEEKLY_RUN_KIND) != self.weekly_evidence_only:
+            raise ValueError("Run type is unavailable in this run store.")
         created = _now()
         progress = BackgroundProgress(run_id=run_id, status="queued", stage="queued")
         with self._connection() as connection:
@@ -509,6 +539,20 @@ class BackgroundRunStore:
                     "The background result store reached its configured storage limit.",
                 )
         return cursor.rowcount == 1
+
+    def exact_weekly_attempt(self, request_json: str) -> str | None:
+        digest = _digest(request_json)
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT run_id,request_sha256,request_json FROM runs "
+                "WHERE run_type=? AND (request_sha256=? OR request_json=?)",
+                (WEEKLY_RUN_KIND, digest, request_json),
+            ).fetchall()
+        if len(rows) > 1 or any(
+            row["request_sha256"] != digest or row["request_json"] != request_json for row in rows
+        ):
+            raise ValueError("Conflicting retained weekly attempts for the exact request.")
+        return rows[0]["run_id"] if rows else None
 
     def retained_baseline_request(self, run_id: str) -> BaselineAnalysisRequest:
         return self._retained_request(run_id, "baseline", BaselineAnalysisRequest)
@@ -806,6 +850,72 @@ class BackgroundRunCoordinator:
         submission, reused = self._submit("baseline", request, reuse_baseline=True, automatic=automatic)
         return BaselineAdmission(**submission.model_dump(), reused=reused)
 
+    def ensure_weekly_evidence(
+        self, request: WeeklyEvidenceRequest, *, authorized: bool = False
+    ) -> BackgroundRunRecord:
+        """Operator-only admission for one bounded, fixed-budget weekly result."""
+        if not self.store.weekly_evidence_only or authorized is not True:
+            raise ApplicationServiceError(
+                "weekly_admission_disabled", "unsupported_configuration",
+                "Weekly evidence requires an authorized private verification store.",
+            )
+        if (
+            request.build != self.service.build
+            or request.build.revision_status != "explicit"
+            or request.path_count > self.policy.maximum_baseline_paths
+            or self.policy.maximum_active_runs > self.policy.maximum_total_engine_workers
+        ):
+            raise ApplicationServiceError(
+                "weekly_admission_outside_policy", "unsupported_configuration",
+                "Weekly evidence must match the build and fit the existing resource policy.",
+            )
+        if Path(self.store.path).resolve() == self.service.dependencies.store.path.resolve():
+            raise ValueError("Weekly source and run stores must be separate.")
+        with self._lock:
+            if self._closing:
+                raise ApplicationServiceError(
+                    "background_coordinator_closing", "resource_exhausted", "The coordinator is closing."
+                )
+            prior = self.store.exact_weekly_attempt(request.model_dump_json())
+            if prior is not None:
+                return self.store.get(prior)
+            if self.store.active_count():
+                raise ApplicationServiceError(
+                    "weekly_admission_deferred", "resource_exhausted", "The private weekly worker is busy."
+                )
+            verify_weekly_request(self.service, request)
+            snapshot_store = self.service.dependencies.store
+            with closing(snapshot_store._connect()) as connection, connection:
+                connection.execute("BEGIN IMMEDIATE")
+                require_weekly_current(self.service, request, _now())
+                submission = self._enqueue_locked(WEEKLY_RUN_KIND, request, automatic=False)
+            return self.store.get(submission.run_id)
+
+    def reopen_weekly_evidence(self, run_id: str, *, authorized: bool = False):
+        """Open the exact artifact without work and report current eligibility separately."""
+        if not self.store.weekly_evidence_only or authorized is not True:
+            raise ApplicationServiceError(
+                "weekly_admission_disabled", "unsupported_configuration",
+                "Weekly evidence requires an authorized private verification store.",
+            )
+        request = self.store._retained_request(run_id, WEEKLY_RUN_KIND, WeeklyEvidenceRequest)
+        retained = self.store.result(run_id)
+        if retained.run.build != request.build:
+            raise ValueError("Retained weekly run build does not match its request.")
+        source = self.service.dependencies.store.verify(request.snapshot.snapshot_id)
+        if source.canonical_sha256 != request.matchup.canonical_sha256:
+            raise ValueError("Retained weekly canonical source does not match its request.")
+        result = verify_weekly_result(
+            self.service, request, SealedWeeklyEvidence.model_validate(retained.result)
+        )
+        try:
+            require_weekly_current(self.service, request, _now())
+        except ApplicationServiceError as exc:
+            freshness = exc.code
+        else:
+            freshness = "current_pregame"
+        return retained.run, request, result, freshness
+
     def _compatible_completed_baseline(
         self, row, request: BaselineAnalysisRequest, canonical_sha256: str,
         overflow_identity: tuple[str, str, str] | None,
@@ -955,6 +1065,11 @@ class BackgroundRunCoordinator:
                     )
                 else:
                     result = self.service.run_baseline(request, **cancellation)
+            elif run_type == WEEKLY_RUN_KIND:
+                result = execute_weekly_evidence(
+                    self.service, request, now=_now, stop_requested=event.is_set,
+                    time_budget=min(MAX_WEEKLY_SECONDS, self.policy.maximum_wall_clock_seconds),
+                )
             else:
                 result = self.service.run_manual_scenario(request)
             if event.is_set() or self.store.get(run_id).status == "cancel_requested":
@@ -988,6 +1103,10 @@ class BackgroundRunCoordinator:
                         "partial_week_action_search_unsupported",
                         "action_search_observed_overflow_unsupported",
                         "baseline_observed_overflow_unverified",
+                        "weekly_pregame_window_unavailable",
+                        "weekly_source_superseded",
+                        "weekly_budget_exhausted",
+                        "weekly_request_unverified",
                     }
                 ):
                     error_code = exc.code
