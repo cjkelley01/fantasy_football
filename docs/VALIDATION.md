@@ -776,3 +776,15 @@ replay, a real admitted forecast and its retained delivery, production
 scheduling and unattended recovery remain separate acceptance gates. Use the
 [supervised rehearsal](AUTOMATED_REFRESH_READINESS.md#authentic-supervised-publication-and-forecast-delivery-rehearsal)
 to gather each required evidence class separately.
+
+### Supervised local recovery verification
+
+Disposable snapshot and run stores with a synthetic publication and stub
+forecast exercise paired backup, fresh-directory restore and exact source,
+result and attempt reopening. Negative cases reject a live lease, unrelated
+store pairing, modified backup and existing restore target. These are
+local storage and application-contract checks. Observe pinned setup,
+owned startup and shutdown, isolated restart, rollback and resource
+behavior on the intended maintainer host before accepting February
+supervised operation. Authentic publication and real forecast delivery
+retain the separate supervised rehearsal gate.

@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from threading import Event
 
 import pytest
@@ -15,6 +16,11 @@ from fantasy_football.app.background import BackgroundRunCoordinator, Background
 from fantasy_football.app.baseline_maintenance_intent import IntentState
 from fantasy_football.app.contracts import BaselineAnalysisResult
 from fantasy_football.app.http import create_app
+from fantasy_football.app.local_recovery import (
+    prepare_backup,
+    stage_restore,
+    verify_backup,
+)
 from fantasy_football.app.service import (
     ApplicationDependencies,
     ApplicationService,
@@ -29,6 +35,7 @@ from fantasy_football.espn_adapter import EspnSourceBundle
 from fantasy_football.monte_carlo import baseline_configuration_fingerprint_scope
 from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
 from fantasy_football.settlement_lifecycle import SettlementLifecycle
+from fantasy_football.snapshot_store import SnapshotStore
 from tests.test_background_runs import _wait
 from tests.test_settlement import _record, _settled_bundle
 from tests.test_settlement_lifecycle import CYCLE, _change, _shift
@@ -498,3 +505,86 @@ def test_executor_rejection_reports_original_failed_attempt_without_retry(
     assert repeated.run == failed.run
     assert store.maintenance_attempt(key) == failed.run.run_id
     assert rejected == [failed.run.run_id] and len(store.list()) == 1
+
+
+def test_recovery_round_trip_preserves_exact_publication_and_retained_run(
+    saved, tmp_path
+):
+    supervisor = saved.supervisor(enabled=True)
+    saved.release.set()
+    pending = saved.poll(supervisor, publish=True)
+    receipt = pending.settlement.receipt.observation_id
+    admitted = supervisor.resume(receipt, execute=True)
+
+    run_store = saved.coordinator.store
+    run_id = admitted.run.run_id
+    assert _wait(run_store, run_id).status == "completed"
+    original = run_store.result(run_id)
+    saved.coordinator.close()
+
+    snapshot = pending.settlement.snapshot
+    original_source = saved.lifecycle.store.path
+    backup = tmp_path / "backup"
+    stage = tmp_path / "staged"
+    prepare_backup(original_source, Path(run_store.path), backup)
+    sealed = verify_backup(backup)
+    stage_restore(backup, stage)
+    assert verify_backup(stage) == sealed
+    assert (
+        SnapshotStore(stage / "fantasy_football.sqlite3").verify(snapshot.snapshot_id)
+        == snapshot
+    )
+    restored = BackgroundRunStore(stage / "fantasy_football.runs.sqlite3")
+    try:
+        assert restored.result(run_id) == original
+        assert restored.maintenance_attempt(pending.intent.identity.intent_id) == run_id
+    finally:
+        restored.release_lease()
+    assert verify_backup(backup) == sealed
+    assert saved.lifecycle.get(receipt).published_snapshot_id == snapshot.snapshot_id
+
+
+def test_backup_refuses_application_lease_before_creating_destination(saved, tmp_path):
+    dest = tmp_path / "backup"
+    with pytest.raises(ValueError, match="lease or unfinished work"):
+        prepare_backup(
+            saved.lifecycle.store.path, Path(saved.coordinator.store.path), dest
+        )
+    assert not dest.exists()
+
+
+def test_restore_refuses_changed_backup_and_existing_destination(saved, tmp_path):
+    saved.coordinator.close()
+    backup = tmp_path / "backup"
+    dest = tmp_path / "restore"
+    prepare_backup(
+        saved.lifecycle.store.path, Path(saved.coordinator.store.path), backup
+    )
+    dest.mkdir()
+    with pytest.raises(FileExistsError):
+        stage_restore(backup, dest)
+    assert list(dest.iterdir()) == []
+
+    with (
+        closing(sqlite3.connect(backup / "fantasy_football.sqlite3")) as connection,
+        connection,
+    ):
+        connection.execute("CREATE TABLE drift (id INTEGER)")
+    with pytest.raises(ValueError, match="does not match the recovery manifest"):
+        stage_restore(backup, tmp_path / "untrusted")
+    assert not (tmp_path / "untrusted").exists()
+
+
+def test_recovery_refuses_unrelated_snapshot_and_run_stores(saved, tmp_path):
+    supervisor = saved.supervisor(enabled=True)
+    pending = saved.poll(supervisor, publish=True)
+    saved.release.set()
+    outcome = supervisor.resume(pending.settlement.receipt.observation_id, execute=True)
+    store = saved.coordinator.store
+    assert _wait(store, outcome.run.run_id).status == "completed"
+    saved.coordinator.close()
+    unrelated = _store(tmp_path / "unrelated", _settled_bundle())
+    dest = tmp_path / "backup"
+    with pytest.raises(ValueError, match="outside the supplied pair"):
+        prepare_backup(unrelated.store.path, Path(store.path), dest)
+    assert not dest.exists()
