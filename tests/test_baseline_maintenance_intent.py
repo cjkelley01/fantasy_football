@@ -328,6 +328,53 @@ def test_equivalent_receipt_alias_does_not_create_a_second_intent(harness):
         )
 
 
+@pytest.mark.parametrize(
+    "conflict",
+    [
+        "previous_snapshot_id=NULL",
+        "payloads_sha256=printf('%064d', 0)",
+        "candidate_key=printf('%064d', 0)",
+        "scoring_week=scoring_week+1",
+        "observed_week=observed_week+1",
+    ],
+)
+def test_conflicting_receipt_alias_cannot_create_or_reopen_intent(harness, conflict):
+    harness.journal.initialize()
+    alias = _publish(harness.lifecycle, _shift(harness.bundle, 2))
+    canonical = harness.lifecycle.get(harness.receipt)
+    duplicate = harness.lifecycle.get(alias)
+    assert canonical.previous_snapshot_id
+    assert duplicate.previous_snapshot_id == canonical.published_snapshot_id
+    assert duplicate.published_snapshot_id == canonical.published_snapshot_id
+    with harness.connect() as connection, connection:
+        connection.execute(
+            f"UPDATE settlement_observations_v1 SET {conflict} WHERE observation_id=?",
+            (alias,),
+        )
+
+    def observe_alias():
+        return harness.journal.observe(alias, harness.request, authorization_id=GRANT)
+
+    with pytest.raises(
+        MaintenanceIntentError, match="publication_receipt_alias_conflict"
+    ):
+        observe_alias()
+    with harness.connect() as connection:
+        assert (
+            connection.execute(
+                "SELECT count(*) FROM baseline_maintenance_intents_v1"
+            ).fetchone()[0]
+            == 0
+        )
+
+    original = harness.observe()
+    with pytest.raises(
+        MaintenanceIntentError, match="publication_receipt_alias_conflict"
+    ):
+        observe_alias()
+    assert harness.journal.get(original.identity.intent_id) == original
+
+
 def test_source_change_during_reconciliation_withholds_stale_disposition(
     harness, monkeypatch
 ):

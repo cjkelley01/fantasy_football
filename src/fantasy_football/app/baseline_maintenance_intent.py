@@ -100,6 +100,11 @@ def _publication(connection: sqlite3.Connection, observation_id: int) -> sqlite3
         """SELECT first.observation_id, first.league_id, first.season, first.scoring_week,
                   first.previous_snapshot_id, first.published_snapshot_id,
                   first.candidate_sha256, first.observation_sha256, first.payloads_sha256,
+                  first.candidate_key, first.observed_week,
+                  supplied.previous_snapshot_id AS supplied_previous_snapshot_id,
+                  supplied.scoring_week AS supplied_scoring_week,
+                  supplied.observed_week AS supplied_observed_week,
+                  supplied.candidate_key AS supplied_candidate_key,
                   supplied.candidate_sha256 AS supplied_candidate_sha256,
                   supplied.observation_sha256 AS supplied_observation_sha256,
                   supplied.payloads_sha256 AS supplied_payloads_sha256
@@ -119,12 +124,26 @@ def _publication(connection: sqlite3.Connection, observation_id: int) -> sqlite3
             "candidate_sha256",
             "observation_sha256",
             "payloads_sha256",
+            "candidate_key",
             "supplied_candidate_sha256",
             "supplied_observation_sha256",
             "supplied_payloads_sha256",
         )
     ):
         raise MaintenanceIntentError("publication_receipt_unverified")
+    # Settlement can reuse an equivalent current head. An alias may have
+    # been staged against the original predecessor or against that head.
+    # The observation and candidate digests include retrieval timestamps;
+    # the candidate key and observed payload digest bind the source contents.
+    if (
+        row["supplied_scoring_week"] != row["scoring_week"]
+        or row["supplied_observed_week"] != row["observed_week"]
+        or row["supplied_previous_snapshot_id"]
+        not in (row["previous_snapshot_id"], row["published_snapshot_id"])
+        or row["supplied_candidate_key"] != row["candidate_key"]
+        or row["supplied_payloads_sha256"] != row["payloads_sha256"]
+    ):
+        raise MaintenanceIntentError("publication_receipt_alias_conflict")
     return row
 
 
