@@ -125,7 +125,8 @@ def inventory_saved_benchmark(dataset: dict, expected_digest: str) -> dict:
         if projection is None or actual is None:
             continue
         if (
-            not row["eligible_unverified_exploratory_pair"]
+            row["policy_imputed_projection"] is not None
+            or not row["eligible_unverified_exploratory_pair"]
             or row["projection_value_kind"]
             not in (
                 ProjectionValueKind.ESPN_VALUE,

@@ -255,6 +255,92 @@ point difference.
 
 **Acceptance and exit.** Verify win/loss/tie mass, minimum and zero-support cases, observed locks, legal lineup and exact period joins against independent hand-worked and representative fixtures. Separate model uncertainty from Monte Carlo sampling. Compare reliability and decision usefulness on held-out supported outcomes with an agreed threshold. No probabilities or positional claims for unverified or partial inputs beyond policy. Exit when one supported and one deliberately blocked weekly journey pass across Home, My Team and Matchups and the reported metrics meet their independently accepted evidence scope. Backlog: WR-011–016, WR-019, WR-027/028.
 
+### Weekly win/loss/tie contract and evidence checkpoint
+
+Start with **one named matchup in a single-week regular-season period** on
+the exact saved pregame snapshot. Bind league, season, canonical digest,
+scoring week, fantasy matchup period, ordered home and away teams and matchup
+ID. Freeze the two **saved** starter assignments. The legal optimized lineup
+remains a deterministic comparison. Treating it as the likely lineup would
+introduce a new manager behavior assumption. The initial question is how the
+two saved lineups would score under the stated model, with no acquisition,
+trade, roster progression or implied manager-action probability.
+
+The internal evidence check reuses the verified weekly lineup service and
+the regular-season tie interpretation. It requires a scheduled pairing,
+two filled and verified saved lineups, supported raw starter projections
+and known scheduled starter kickoffs. Source retrieval must be no later than the
+explicit cutoff, and cutoff must precede the first relevant saved kickoff.
+An exact cutoff at kickoff is ineligible. The evidence and supplied-scenario
+result retain the exact cutoff instant normalized to UTC. Distinct cutoff
+instants identify distinct requests. Require a coherent scheduled period:
+matchup IDs must be unique and no team may appear twice, including in
+games unrelated to the requested pair. A future present-time admission
+must verify the cutoff against its operational clock and current eligible
+source. Historical as-of replay needs a distinct, authorized context. Missing projection, unknown kickoff
+or permissions, empty starters, unverified or non-allow-ties rules, breaks in
+identity, byes and placeholders, partial/completed periods, multiweek periods,
+and postseason are outside this initial envelope. A saved pregame snapshot
+does not establish that the same lineups remain current when viewed later.
+
+**Execution and identity proposal.** Keep the production provisional
+independent Normal generator and absolute path indices. Use the existing
+fixed-lineup composition and weekly transition for full score precision,
+binary64 summation, equality and supported tie handling. Reuse canonical
+league scoring and outcome policy. Do not round for classification or infer
+postseason tiebreaks. Add no second simulator. The internal supplied-scenario adapter already
+runs through the existing partial-week draw projection, fixed lineup
+composition and regular-week scorer. It returns one scenario outcome for
+fixture verification. This path retains the authoritative whole-week
+validation, so unsupported evidence elsewhere in that week may also
+withhold a result. It does not certify that a supplied realization came
+from a particular model, seed or absolute path index.
+
+| Integration option | Disposition |
+|---|---|
+| Retain outcomes from scheduled season jobs | Current summaries lack the needed score and lineup identities. Retaining flexible season outcomes only works if every relevant path used exactly both saved lineups under the same scoring, source, model and cutoff. Treat this as a later optimization, after showing those conditions and approved retention. |
+| Dedicated weekly result using existing execution | Preferred result boundary. Bind a weekly request to the frozen assignments and reuse the existing generator and first-week scorer with the existing coordinator, subject to further admission approval. Avoid full-horizon evaluation where no season decision is required. Reopening should read one exact retained weekly artifact. |
+| Share draws across compatible jobs | Later, consume the same immutable realization once inside an already-authorized job if source, model, seed, absolute indices, scoring period and draw semantics are identical. Apply each consumer's own lineage and lineup checks. Different requests are not substitutes, and paired reuse cannot be counted as independent evidence. Persisting raw draws or increasing workload needs separate justification. |
+
+For the eventual event-driven workflow, a verified pregame publication
+can offer a bounded weekly request only under new approved admission
+policy. Matchup, lineup, projection or game-state changes require
+rechecking compatibility; a passed kickoff prevents new admission for
+the pregame use case. Evaluate job budget and realized sharing benefit on
+a pinned workload before linking it to publication. No scheduled season
+job changes or event-triggered execution are included here.
+
+A future retained weekly result must bind both assignments, source/cutoff, exact request and run IDs,
+model/configuration and build, seed, path indices, ordered outcome counts,
+coverage, precision and expiry. Earlier-source evidence can be labeled as
+such if retained; it cannot be substituted for a selected current result.
+
+**Precision proposal.** For one predeclared complete fixed budget, count
+home win, away win and tie once per requested path and test that the counts
+sum to the declared denominator. Withhold a result with missing, invalid,
+duplicate or incomplete required path evidence; never rescale by completed
+paths alone. Report counts and scope before claiming precision. Propose
+simultaneous fixed-budget intervals for the three-event family with 95%
+family confidence, and separately approve the weekly precision/display
+threshold and any minimum exposure. Do not borrow the season-baseline or
+paired-action achievement flag. Exact endpoint cases, sparse tie events and
+numerical equality need independent tests. Repeated looks, adaptive stopping,
+conditional scenarios and new inference need a separate accepted contract.
+
+**Accuracy and presentation.** A simulation estimate is conditional on the
+snapshot, frozen starters, scoring policy and provisional model, including
+its independence assumption. Empirical calibration requires held-out,
+representative pregame snapshots with actual outcomes, temporal leakage
+controls, a fixed lineup/scoring convention, and analysis of mismatch when
+real managers used different lineups. Evaluate three-class proper scores,
+reliability and coverage (including rare ties), simple baseline comparisons
+and uncertainty by scope. Freeze thresholds and cohorts before scoring.
+Historical player projection calibration alone cannot validate matchup
+probabilities. If accepted, Home and Matchups should reopen the exact same
+result and display the evidence scope, as-of time, precision and model
+limitations with an accessible unavailable state. No odds, risk labels,
+automatic calculation, or new run type are part of this evidence checkpoint.
+
 ## 5. Waiver & Trade Intelligence
 
 **Scope and reuse.** Start with Transactions, deterministic discovery, existing legal candidate generation, exact finite-score ordering, unresolved valuation handling, paired evidence and retained compare. Distinguish free-agent execution, conditional waivers, trade merits and manager decisions. Define objectives, constraints and comparison baselines before altering ranks. Only extend replacement value or position/roster strategies on accepted outcomes and approved contracts. Keep source-verified overflow and strict transaction admission rules.
