@@ -60,6 +60,7 @@ class SupervisedSettlementReplay:
         scheduled_at: datetime,
         candidate: EspnSourceBundle | None = None,
         publish: bool = False,
+        may_publish: Callable[[], bool] | None = None,
     ) -> ReplayResult:
         """Report the next eligible time or process the supplied input exactly once."""
         now = self.clock()
@@ -111,6 +112,12 @@ class SupervisedSettlementReplay:
         if before_publication >= self.cutoff:
             return ReplayResult(
                 ReplayStage.CLOSED, "replay_cutoff_reached", receipt=receipt
+            )
+        if may_publish is not None and not may_publish():
+            return ReplayResult(
+                ReplayStage.VALIDATED,
+                "publication_authorization_withdrawn",
+                receipt=receipt,
             )
         try:
             snapshot = self.lifecycle.publish(receipt.observation_id, candidate)

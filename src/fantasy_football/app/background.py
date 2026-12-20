@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from threading import Event, Lock
+from threading import Event, RLock
 from typing import Literal
 from uuid import uuid4
 
@@ -254,10 +254,22 @@ class BackgroundRunStore:
 
     def create(self, run_id: str, run_type: str, request_json: str, snapshot_id: str,
                build: BuildProvenance, expires: datetime,
-               *, maximum_storage_bytes: int | None = None) -> BackgroundRunSubmission:
+               *, maximum_storage_bytes: int | None = None,
+               maintenance_intent_id: str | None = None) -> BackgroundRunSubmission:
         created = _now()
         progress = BackgroundProgress(run_id=run_id, status="queued", stage="queued")
         with self._connection() as connection:
+            if maintenance_intent_id is not None:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS baseline_maintenance_attempts_v1 (
+                           intent_id TEXT PRIMARY KEY NOT NULL, run_id TEXT UNIQUE NOT NULL
+                       )"""
+                )
+                connection.execute(
+                    "INSERT INTO baseline_maintenance_attempts_v1 VALUES (?, ?)",
+                    (maintenance_intent_id, run_id),
+                )
             connection.execute(
                 "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (run_id, run_type, "queued", request_json, _digest(request_json), snapshot_id,
@@ -276,6 +288,20 @@ class BackgroundRunStore:
         return BackgroundRunSubmission(
             run_id=run_id, run_type=run_type, status="queued", created_at_utc=created
         )
+
+    def maintenance_attempt(self, intent_id: str) -> str | None:
+        """Read the permanent admission marker even after normal run expiration."""
+        with self._connection() as connection:
+            if connection.execute(
+                """SELECT 1 FROM sqlite_master WHERE type='table'
+                   AND name='baseline_maintenance_attempts_v1'"""
+            ).fetchone() is None:
+                return None
+            row = connection.execute(
+                "SELECT run_id FROM baseline_maintenance_attempts_v1 WHERE intent_id=?",
+                (intent_id,),
+            ).fetchone()
+            return row["run_id"] if row is not None else None
 
     def _row(self, run_id: str) -> sqlite3.Row:
         with self._connection() as connection:
@@ -732,7 +758,7 @@ class BackgroundRunCoordinator:
         self._executor = ThreadPoolExecutor(
             max_workers=policy.maximum_active_runs, thread_name_prefix="fantasy-football-run"
         )
-        self._lock = Lock()
+        self._lock = RLock()
         self._events: dict[str, Event] = {}
         self._futures: dict[str, Future] = {}
         self._closing = False
@@ -845,26 +871,34 @@ class BackgroundRunCoordinator:
                         ), True
             if self.store.active_count() >= self.policy.maximum_active_runs + self.policy.maximum_pending_runs:
                 raise ApplicationServiceError("background_queue_full", "resource_exhausted", "The bounded background run queue is full.")
-            run_id, event = str(uuid4()), Event()
-            submission = self.store.create(
-                run_id, run_type, payload, request.snapshot.snapshot_id, self.service.build,
-                _now() + timedelta(seconds=self.policy.retention_seconds),
-                maximum_storage_bytes=self.policy.maximum_result_store_bytes,
-            )
-            self._events[run_id] = event
-            try:
-                future = self._executor.submit(self._execute, run_id, run_type, request, event, automatic)
-            except Exception as exc:
-                self._events.pop(run_id, None)
-                self.store.fail_queued_submission(run_id)
-                raise ApplicationServiceError(
-                    "background_submission_failed", "resource_exhausted",
-                    "The local background executor rejected the analysis before it started.",
-                    run_id=run_id,
-                ) from exc
-            self._futures[run_id] = future
+            return self._enqueue_locked(run_type, request, automatic=automatic), False
+
+    def _enqueue_locked(
+        self, run_type, request, *, automatic: bool,
+        maintenance_intent_id: str | None = None,
+    ) -> BackgroundRunSubmission:
+        """Use the existing worker and retention path under the coordinator lock."""
+        run_id, event = str(uuid4()), Event()
+        submission = self.store.create(
+            run_id, run_type, request.model_dump_json(), request.snapshot.snapshot_id,
+            self.service.build, _now() + timedelta(seconds=self.policy.retention_seconds),
+            maximum_storage_bytes=self.policy.maximum_result_store_bytes,
+            maintenance_intent_id=maintenance_intent_id,
+        )
+        self._events[run_id] = event
+        try:
+            future = self._executor.submit(self._execute, run_id, run_type, request, event, automatic)
+        except Exception as exc:
+            self._events.pop(run_id, None)
+            self.store.fail_queued_submission(run_id)
+            raise ApplicationServiceError(
+                "background_submission_failed", "resource_exhausted",
+                "The local background executor rejected the analysis before it started.",
+                run_id=run_id,
+            ) from exc
+        self._futures[run_id] = future
         future.add_done_callback(lambda completed, identity=run_id: self._release(identity, completed))
-        return submission, False
+        return submission
 
     def _execute(self, run_id: str, run_type: str, request, event: Event, automatic: bool = False) -> None:
         if not self.store.transition_running(run_id):
