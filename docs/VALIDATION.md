@@ -758,3 +758,15 @@ evidence and SQLite insert/update rollback. Synthetic retained results are
 reopened without executing paths. R6B acceptance is confined to intent
 bookkeeping. Authentic publication replay, unattended operation and execution
 admission remain separately gated.
+
+### Supervised refresh-to-forecast integration R6C–R6F
+
+Disposable SQLite fixtures and a stub analytical worker verify observation
+classification, publication, duplicate intent consolidation, supersession,
+deference to manual work, authorization withdrawal, exact retained delivery,
+cancellation, rollback on failed run insertion and interruption after
+durable admission before dispatch. Tests preserve exact snapshot and run
+provenance and retain an unmet precision target. These checks establish the
+supervised integration contract for review. Authentic positive publication
+replay, a real admitted forecast and its retained delivery, production
+scheduling and unattended recovery remain separate acceptance gates.

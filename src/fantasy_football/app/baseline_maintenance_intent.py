@@ -2,7 +2,7 @@
 
 import re
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -293,6 +293,48 @@ class BaselineMaintenanceIntents:
                     (state.value, reason, observed_run_id, intent_id),
                 )
             return updated
+
+    def earlier_intent_ids(self, identity: IntentIdentity) -> tuple[str, ...]:
+        """Find unresolved earlier intents in the exact league/season scope."""
+        selector = identity.request.snapshot
+        with closing(self.store._connect()) as connection:
+            rows = connection.execute(
+                """SELECT intent_id FROM baseline_maintenance_intents_v1 AS intents
+                   JOIN snapshots AS prior
+                     ON prior.snapshot_id = json_extract(intents.identity_json, '$.request.snapshot.snapshot_id')
+                   JOIN snapshots AS current ON current.snapshot_id = ?
+                   WHERE prior.league_id = current.league_id AND prior.season = current.season
+                     AND prior.published_at_utc < current.published_at_utc
+                     AND intents.state != 'superseded'
+                     AND intents.reason != 'maintenance_authorization_withdrawn'
+                   ORDER BY prior.published_at_utc, intents.intent_id""",
+                (selector.snapshot_id,),
+            )
+            return tuple(row["intent_id"] for row in rows)
+
+    @contextmanager
+    def admission_fence(self, intent_id: str, *, authorization_id: str | None):
+        """Hold the publication head stable through the coordinator's durable admission."""
+        self._require_enabled()
+        with closing(self.store._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            intent = _read(connection, intent_id)
+            identity = intent.identity
+            selector = identity.request.snapshot
+            if (
+                intent.state is not IntentState.PENDING
+                or authorization_id != identity.authorization_id
+            ):
+                raise MaintenanceIntentError("intent_not_authorized_for_admission")
+            if (
+                _head(connection, selector.league_id, selector.season)
+                != selector.snapshot_id
+            ):
+                raise MaintenanceIntentError("source_changed_before_admission")
+            receipt = _publication(connection, identity.observation_id)
+            if _publication_digest(receipt) != identity.publication_sha256:
+                raise MaintenanceIntentError("publication_receipt_unverified")
+            yield identity
 
     def _assess(self, identity: IntentIdentity) -> tuple[IntentState, str, str | None]:
         selector = identity.request.snapshot

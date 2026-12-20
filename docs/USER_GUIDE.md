@@ -401,3 +401,21 @@ Actually running `live_scoring_diagnostic --json`, `espn_adapter` or snapshot pu
 For a bounded settlement capture, use `python -m fantasy_football.live_evidence_capture --week <scoring-week> --env-file <private-env-file>` with the repository package available. Results go to ignored `outputs/live-evidence`. Keep the captures on a trusted private machine. On Windows, `scripts/schedule-live-evidence.ps1` takes the week and one to six future observation times with explicit UTC offsets. It registers a finite set of one-time tasks and uses the existing local credentials file. The machine must be running or wakeable, online, and signed in to the configured Windows account. Verify the schedule in Task Scheduler and check for a new complete capture file after each window.
 
 Run `scripts/schedule-live-evidence.ps1 -Week 14 -Check` to inspect the installed task and match each trigger to a complete capture. It reads the task's last exit code and checks the compressed files, required source roles and payload digests. A window with no valid capture after five minutes is marked missing or failed. A late manual capture may still be useful for its actual observation time. This setup cannot capture while the computer is shut down or signed out. Sleep wake-up depends on the machine's wake-timer and power settings, and missed triggers are not replayed automatically.
+
+### Supervised forecast maintenance with saved evidence
+
+The supervised application service is available to maintainers through
+`SupervisedForecastMaintenance`. Use the existing coordinator with separate
+snapshot and run stores, select one settlement cycle and a timezone-aware
+cutoff, and supply an explicit current authorization and a saved-observation
+reader. Use `poll` for a due observation, opt into `publish=True` to commit
+verified source evidence, and use `resume(observation_id, execute=True)` only
+when the session authorizes an automatic baseline. Check the returned reason
+and receipt, intent and run IDs before continuing. If another job is running
+or queued, recheck when it finishes. If a run was interrupted, cancelled or
+expired after admission, the intent retains its original attempt identity.
+The normal shared forecast view can open the compatible retained run when
+available and shows unmet precision where applicable.
+
+Normal application startup leaves this service off. It does not register a
+scheduled task or retrieve ESPN data.

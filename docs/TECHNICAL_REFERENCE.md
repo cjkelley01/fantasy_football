@@ -1456,3 +1456,34 @@ The caller supplies current authorization on every reconciliation. SQLite
 failures roll back intent writes. R6C may consolidate repeat and superseded
 source events against these identities. Automatic reconciliation, fairness,
 and atomic intent-to-run admission have separate contracts and review gates.
+
+### Supervised refresh-to-forecast maintenance R6C–R6F
+
+The application-level `SupervisedForecastMaintenance` service uses the existing
+settlement lifecycle, snapshot store and background coordinator. It defaults
+off. An enabled caller supplies one settlement cycle, a timezone-aware clock
+and cutoff, a current authorization callback, and a saved-observation reader.
+`poll` checks the due time before invoking the reader. Publication and execution
+are separately opt-in. `resume(observation_id)` reopens committed evidence
+without retrieving or republishing it. `reconcile_intent(intent_id)` reports
+saved intent disposition without dispatch. The status includes a reason and
+available receipt, intent, run and exact retained forecast evidence.
+
+The coordinator lock serializes admission with existing user submissions. A
+snapshot-store write fence holds the verified publication head stable through
+admission in a separate run database. The evaluator rechecks source and
+request identity, current authorization, equivalent active or retained work,
+precision requirements and resources. Queued or running work takes precedence,
+and admission never cancels it. With a continuously occupied coordinator,
+maintenance remains deferred. A unique attempt marker and the queued run row
+commit together before dispatch through the existing executor. Uncommitted
+inserts can be tried again. A committed attempt can be reopened after a restart.
+An interrupted, cancelled, failed or expired attempt does not produce another
+submission for that intent. The marker persists beyond analytical result
+retention and does not extend the result TTL.
+
+Shared delivery uses the existing exact-current compatibility and retained
+forecast lookup. Original source, run, precision and coverage remain intact.
+A completed result that falls short of the precision target can be displayed
+with its unmet target; it is not an eligible precision-satisfied result under
+R6A. Hosted startup does not call the service.
