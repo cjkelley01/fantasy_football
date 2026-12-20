@@ -102,7 +102,7 @@ class WeeklyLineupDecision(ContractModel):
     projected_starters: tuple[WeeklyStarter, ...]
     saved_projected_points: float
     optimized_projected_points: float
-    matchup_period_id: int | None = None
+    matchup_period_id: int
     saved_bench: tuple[WeeklyStarter, ...] = ()
     bench_alternatives: tuple[WeeklyBenchAlternative, ...] = ()
     player_context: tuple[WeeklyPlayerContext, ...] = ()

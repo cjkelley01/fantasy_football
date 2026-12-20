@@ -214,7 +214,8 @@ export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested
     {key: string; result: WeeklyLineupDecision} | {key: string; error: string; blocked?:boolean}
   >();
   const {snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc} = snapshot;
-  const periodId = currentMatchupPeriod(snapshot)?.matchup_period_id;
+  const periods = snapshot.matchup_periods.filter(period => period.scoring_weeks.includes(first_simulation_week));
+  const periodId = periods.length === 1 ? periods[0].matchup_period_id : undefined;
   const key = JSON.stringify([snapshot_id, canonical_sha256, teamId, first_simulation_week, periodId, retrieval_finished_at_utc]);
   const current = requested && outcome?.key === key ? outcome : undefined;
   const result = current && "result" in current ? current.result : undefined;
@@ -228,9 +229,9 @@ export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested
       if (controller.signal.aborted) return;
       if (value.snapshot_id !== snapshot_id || value.canonical_sha256 !== canonical_sha256 ||
           value.team_id !== teamId || value.scoring_week !== first_simulation_week ||
-          (value.matchup_period_id != null && value.matchup_period_id !== periodId) ||
+          periodId === undefined || value.matchup_period_id !== periodId ||
           Date.parse(value.retrieval_finished_at_utc) !== Date.parse(retrieval_finished_at_utc)) {
-        setOutcome({key, error: "Lineup guidance did not match the selected snapshot, week and team."});
+        setOutcome({key, error: "Lineup guidance did not match the selected snapshot, week, matchup period and team."});
       } else setOutcome({key, result: value});
     }, reason => {
       if (!controller.signal.aborted) {
@@ -263,8 +264,28 @@ export function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
   }) ?? [];
   const gain = result ? result.optimized_projected_points - result.saved_projected_points : 0;
   const affected = new Set([...(result?.saved_starters ?? []), ...(result?.saved_bench ?? [])].map(row => row.player_id));
-  const kickoffPassed = result?.player_context?.some(row => affected.has(row.player_id) &&
-    row.kickoff_utc !== null && Date.parse(row.kickoff_utc) <= Date.now());
+  const earliestKickoff = (result?.player_context ?? []).reduce((earliest, row) => {
+    const kickoff = row.kickoff_utc === null ? NaN : Date.parse(row.kickoff_utc);
+    return affected.has(row.player_id) && Number.isFinite(kickoff) ? Math.min(earliest, kickoff) : earliest;
+  }, Infinity);
+  const [passedKickoff, setPassedKickoff] = useState<number>();
+  useEffect(() => {
+    if (!Number.isFinite(earliestKickoff)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checkKickoff = () => {
+      clearTimeout(timer);
+      const remaining = earliestKickoff - Date.now();
+      if (remaining <= 0) setPassedKickoff(earliestKickoff);
+      else timer = setTimeout(checkKickoff, Math.min(remaining, 2_147_483_647));
+    };
+    checkKickoff();
+    document.addEventListener("visibilitychange", checkKickoff);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkKickoff);
+    };
+  }, [earliestKickoff]);
+  const kickoffPassed = earliestKickoff === passedKickoff || earliestKickoff <= Date.now();
   const table = (title: string, rows: readonly WeeklyStarter[], points: number) =>
     <div className="table-wrap workspace-table"><table>
       <caption>{title} · {points.toFixed(2)} projected points</caption>

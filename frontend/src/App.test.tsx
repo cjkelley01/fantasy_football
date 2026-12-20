@@ -255,6 +255,7 @@ test.each([true, false])("My Team compares saved and legal projected starters wh
     return response({
       snapshot_id: snapshot.snapshot_id, canonical_sha256: snapshot.canonical_sha256,
       team_id: 1, scoring_week: snapshot.first_simulation_week,
+      matchup_period_id: snapshot.matchup_periods[0].matchup_period_id,
       retrieval_finished_at_utc: snapshot.retrieval_finished_at_utc,
       saved_starters: [{player_id: 101, lineup_slot_id: 2, projected_points: 10}],
       projected_starters: [{player_id: 202, lineup_slot_id: 2, projected_points: 14}],
@@ -400,7 +401,8 @@ test("Matchups separates partial multiweek games, explicit byes and remaining pa
   expect(vi.mocked(fetch).mock.calls.some(([,options])=>options?.method && options.method!=="GET")).toBe(false);
 });
 
-test.each([true,false])("My Matchup requires compatible saved lineup totals (compatible: %s)",async compatible=>{
+test.each(["compatible", "wrong-week", "wrong-period", "omitted-period", "null-period"])(
+  "My Matchup requires compatible saved lineup evidence (%s)", async evidence => {
   window.history.replaceState(null,"","/league/matchups/my-team");
   const week=snapshot.first_simulation_week;
   mockApi({detail:{...snapshot,live_scoring:{current_scoring_period:week,supported_simulation_week:week,
@@ -413,13 +415,20 @@ test.each([true,false])("My Matchup requires compatible saved lineup totals (com
     const match=String(input).match(/teams\/(\d+)\/weekly-lineup$/);
     if(!match)return fallback(input,init);
     const team_id=Number(match[1]);
+    const periodId=snapshot.matchup_periods[0].matchup_period_id;
+    const otherTeam=team_id!==1;
+    const periodEvidence=otherTeam && evidence==="omitted-period" ? {} : {
+      matchup_period_id:otherTeam && evidence==="wrong-period" ? periodId+1 :
+        otherTeam && evidence==="null-period" ? null : periodId,
+    };
     return response({snapshot_id:snapshot.snapshot_id,canonical_sha256:snapshot.canonical_sha256,
-      team_id,scoring_week:compatible || team_id===1?week:week-1,retrieval_finished_at_utc:snapshot.retrieval_finished_at_utc,
+      ...periodEvidence,team_id,scoring_week:otherTeam && evidence==="wrong-week"?week-1:week,
+      retrieval_finished_at_utc:snapshot.retrieval_finished_at_utc,
       saved_projected_points:team_id===1?121.25:109.5,optimized_projected_points:team_id===1?124:110,
       saved_starters:[],projected_starters:[]});
   });
   render(<App/>);
-  if (compatible) {
+  if (evidence==="compatible") {
     const totals=await screen.findByRole("table",{name:"Verified pregame lineup totals by team"});
     expect(within(totals).getByText("124.00")).toBeVisible();
     expect(within(totals).getByText("110.00")).toBeVisible();

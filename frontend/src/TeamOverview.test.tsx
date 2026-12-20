@@ -15,12 +15,16 @@ const lineup: WeeklyLineupDecision = {
   snapshot_id: snapshot.snapshot_id, canonical_sha256: snapshot.canonical_sha256,
   team_id: team.team_id, scoring_week: snapshot.first_simulation_week,
   retrieval_finished_at_utc: snapshot.retrieval_finished_at_utc,
+  matchup_period_id: snapshot.matchup_periods[0].matchup_period_id,
   saved_starters: [{player_id: 101, lineup_slot_id: 2, projected_points: 10}],
   projected_starters: [{player_id: 101, lineup_slot_id: 2, projected_points: 10}],
   saved_projected_points: 10, optimized_projected_points: 10,
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 test.each(["error", "mismatch"])("clears an earlier successful lineup before a follow-up %s", async kind => {
   let finish!: () => void;
@@ -35,7 +39,9 @@ test.each(["error", "mismatch"])("clears an earlier successful lineup before a f
   expect(screen.getByText("Lineup evidence", {selector:"summary"}).closest("details")).not.toHaveAttribute("open");
 
   view.rerender(<TeamOverview
-    snapshot={{...snapshot, first_simulation_week: snapshot.first_simulation_week + 1}}
+    snapshot={{...snapshot, matchup_periods: snapshot.matchup_periods.map(period => ({
+      ...period, matchup_period_id: period.matchup_period_id + 1,
+    }))}}
     managerState={managerState}/>);
   expect(screen.getByText(/Checking saved lineup/)).toBeVisible();
   expect(screen.queryByRole("table", {name: /Legal projected lineup/})).not.toBeInTheDocument();
@@ -82,6 +88,23 @@ test("labels a saved comparison after kickoff without suggesting active start or
   render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
   expect(await screen.findByText(/historical pregame comparison/)).toBeVisible();
   expect(screen.queryByText(/Projected starts:|Projected sits:/)).not.toBeInTheDocument();
+});
+
+test("suppresses lineup prompts when a known kickoff passes on the open page", async () => {
+  vi.useFakeTimers();
+  const now = new Date("2026-12-13T17:59:59Z");
+  vi.setSystemTime(now);
+  const request = vi.spyOn(api,"weeklyLineup").mockResolvedValue({
+    ...lineup,optimized_projected_points:13,
+    projected_starters:[{player_id:102,lineup_slot_id:2,projected_points:13}],
+    player_context:[{player_id:101,nfl_team:null,nfl_opponent:null,kickoff_utc:"2026-12-13T18:00:00Z"}],
+  });
+  await act(async () => { render(<TeamOverview snapshot={snapshot} managerState={managerState}/>); });
+  expect(screen.getByText(/Projected sits: Sanitized Player/)).toBeVisible();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(screen.getByText(/historical pregame comparison/)).toBeVisible();
+  expect(screen.queryByText(/Projected starts:|Projected sits:/)).not.toBeInTheDocument();
+  expect(request).toHaveBeenCalledTimes(1);
 });
 
 test("keeps observed assignments, verified bench projections and a vacant starter in their configured groups",async()=>{
