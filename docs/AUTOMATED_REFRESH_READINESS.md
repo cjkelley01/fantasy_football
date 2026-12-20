@@ -562,15 +562,14 @@ cancellation authority or scheduling behavior.
 
 R6A is an internal read-only decision. It does not drive the existing offer,
 reserve capacity, submit, retry, claim work or track durable pending intent.
-Before future execution the authoritative coordinator must revalidate
-authorization, latest source and exact request and atomically reconcile existing
-work, check capacity and record admission. A caller must never use a prior
-advisory decision as a reservation.
+The supervised execution route revalidates authorization, latest source and exact
+request, reconciles existing work, checks capacity and records admission using
+the coordinator. A prior advisory decision is never a reservation.
 
 [PR #298](https://github.com/tdkelley2001/fantasy_football/pull/298) integrated the
 independently reviewed offline R5 scope. R6A retains its offline advisory
 acceptance. Package 1 unattended acceptance, Package 2C coordination, and
-a separately authorized execution boundary remain open. Package 3 stays paused.
+separately authorized authentic execution acceptance remain open. Package 3 stays paused.
 
 ## Remaining automation work and authority
 
@@ -579,14 +578,60 @@ separate supervised maintainer-only operation from unattended delivery.
 
 | Slice | Dependency and acceptance gate |
 |---|---|
-| R5D shared forecast compatibility | Reuse exact retained identity and verified R4 publication evidence. Verify exact-current, earlier, changed and withheld cases without writing or authorizing cross-snapshot reuse. |
+| R5D shared forecast compatibility | Accepted read-only checks for exact-current, earlier, changed and withheld evidence. Cross-snapshot reuse remains unauthorized. |
 | R6B durable maintenance intent | Offline intent storage and restart reconciliation are merged. |
 | R6C event consolidation | The supervised workflow reopens the same exact intent for duplicate observations and reconciles older intents against the verified current publication. |
 | R6D foreground/background fairness | A supervised maintenance attempt yields while any analysis is queued or running. The operator can recheck the pending intent when the coordinator is idle. |
 | R6E atomic execution admission | Admission revalidates source, authorization, equivalent work and resources. An atomic attempt marker prevents duplicate dispatch after interruption, cancellation or result expiry. |
 | R6F maintenance policy and monitoring | Explicit saved-observation polling and receipt recovery return settlement, intent, run and eligible retained forecast evidence. Hosted scheduling and authentic publication-to-forecast acceptance remain open. |
 
-The verified records establish accepted R1-R6A and the proposed remaining slices above.
-They do not establish approved definitions for R7 or R8. Confirm their scope
-and exit criteria before assigning these labels. Authentic positive publication,
-target-host validation and unattended activation remain separate approvals.
+[PR #304](https://github.com/tdkelley2001/fantasy_football/pull/304) accepted and
+merged the supervised saved-evidence R6C–R6F scope. Its admission cases use
+synthetic source evidence and a stub worker. The real forecast and production
+operation gates remain open. This acceptance assigns no R7 or R8 definitions.
+
+### Authentic supervised publication and forecast delivery rehearsal
+
+1. **Qualify saved evidence.** In isolated stores, inventory one approved prior
+   canonical snapshot and one saved observation with a paired translated
+   next-week candidate. Pin the league, season, scoring period, retrieval
+   interval, raw-role digests, predecessor ID and canonical digest. Check the
+   original copies before and after. The December 15 Week 14 observations prove
+   settlement and rollover; their Week 14 player data cannot establish an
+   eligible Week 15 publication. If no authorized candidate passes the existing
+   classifier, stop at the evidence gate. Request only the specific missing
+   evidence in a separate authorization.
+2. **Stage and verify publication.** Use the existing supervised service in a
+   disposable snapshot store with a separate empty run store. Start with
+   `poll(publish=False, execute=False)`. Once the source pair is eligible and
+   explicitly authorized for the rehearsal, use `poll(publish=True, execute=False)`
+   and verify the receipt and exact canonical readback. Reopen it with
+   `resume(observation_id)` and confirm a single exact intent, without creating
+   a run. Confirm R6A eligibility, an idle coordinator and active resource policy.
+3. **Request a bounded execution grant.** Propose one standard automatic
+   baseline for that exact publication on the pinned host with the current
+   coordinator policy. The existing request uses a 100-path minimum and
+   1,000-path maximum with the existing precision checks and at most two engine
+   workers subject to resource policy. Confirm the session stop time and existing
+   cancellation control before submission. With authorization, call
+   `resume(observation_id, execute=True)` once using the actual application
+   service and coordinator. Stop on invalid provenance, unsupported state,
+   admission failure, resource breach or a failed attempt. Observe or cancel
+   through existing controls. No retry or replacement run is part of this proof.
+4. **Verify retained delivery and recovery.** Correlate the receipt, publication,
+   canonical digest, intent, attempt, exact request digest and run ID. Record
+   completed and incomplete paths, achieved precision, expiry and source
+   provenance. Read the exact run result and the shared forecast through the
+   existing application endpoints. In an isolated application view verify
+   Home and Playoff Race select the same eligible run and disclose source and
+   precision. Reopen the stores and verify the same identity and no second
+   admission after duplicate observation or replay. Use synthetic fault
+   injection for destructive or irreversible failure cases. Preserve the
+   receipt privately without extending result retention.
+5. **Classify the result.** Report elapsed submit-to-retained time, actual
+   worker participation and peak process-tree memory where measured and identify
+   missing telemetry. One real run proves the scoped lifecycle only. Repeated
+   weekly delivery, target-host restart/rollback, interactive performance,
+   representative capacity, statistical sufficiency and formal release
+   acceptance retain their separate criteria. Unattended activation and live
+   retrieval require their own authorization.

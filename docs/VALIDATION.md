@@ -767,6 +767,12 @@ deference to manual work, authorization withdrawal, exact retained delivery,
 cancellation, rollback on failed run insertion and interruption after
 durable admission before dispatch. Tests preserve exact snapshot and run
 provenance and retain an unmet precision target. These checks establish the
-supervised integration contract for review. Authentic positive publication
+supervised integration contract accepted in
+[PR #304](https://github.com/tdkelley2001/fantasy_football/pull/304).
+Application HTTP coverage reads the shared forecast and exact retained result,
+checks that both preserve the stub run and original source, and rejects
+substitution into the predecessor snapshot. Authentic positive publication
 replay, a real admitted forecast and its retained delivery, production
-scheduling and unattended recovery remain separate acceptance gates.
+scheduling and unattended recovery remain separate acceptance gates. Use the
+[supervised rehearsal](AUTOMATED_REFRESH_READINESS.md#authentic-supervised-publication-and-forecast-delivery-rehearsal)
+to gather each required evidence class separately.
