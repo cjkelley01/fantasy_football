@@ -759,7 +759,7 @@ reopened without executing paths. R6B acceptance is confined to intent
 bookkeeping. Authentic publication replay, unattended operation and execution
 admission remain separately gated.
 
-### Supervised refresh-to-forecast integration R6C?R6F
+### Supervised refresh-to-forecast integration R6C–R6F
 
 Disposable SQLite fixtures and a stub analytical worker verify observation
 classification, publication, duplicate intent consolidation, supersession,

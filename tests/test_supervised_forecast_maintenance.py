@@ -1,5 +1,7 @@
 """Integrated settlement-to-forecast checks using saved-shape fixtures and a stub engine."""
 
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import timedelta
@@ -321,3 +323,152 @@ def test_authorization_withdrawn_before_publication(saved, monkeypatch):
     assert status.reason == "publication_authorization_withdrawn"
     assert status.settlement.receipt.published_snapshot_id is None
     assert status.intent is None and not saved.calls
+
+
+def _stage_newer_publication(saved):
+    def move_priority(raw):
+        raw["teams"][0]["waiverRank"], raw["teams"][1]["waiverRank"] = 2, 1
+
+    bundle = _change(_shift(saved.bundle, 2), move_priority)
+    saved.clock[0] = bundle.retrieval_finished_at_utc
+    receipt = saved.lifecycle.observe(
+        _record(bundle, CYCLE.scoring_week), CYCLE, candidate=bundle
+    )
+    return receipt.observation_id, bundle
+
+
+def test_new_publication_before_fence_prevents_stale_admission(saved, monkeypatch):
+    supervisor = saved.supervisor(enabled=True)
+    pending = saved.poll(supervisor, publish=True)
+    old_intent = pending.intent.identity.intent_id
+    new_receipt, bundle = _stage_newer_publication(saved)
+    admit = supervisor._admit
+
+    def publish_after_preassessment(settled, intent, authorization):
+        assert intent.state is IntentState.PENDING
+        saved.lifecycle.publish(new_receipt, bundle)
+        return admit(settled, intent, authorization)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(supervisor, "_admit", publish_after_preassessment)
+        stale = supervisor.resume(
+            pending.settlement.receipt.observation_id, execute=True
+        )
+
+    assert stale.reason == "source_changed_before_admission"
+    assert saved.coordinator.store.maintenance_attempt(old_intent) is None
+    assert not saved.coordinator.store.list() and not saved.calls
+    saved.release.set()
+    current = supervisor.resume(new_receipt, execute=True)
+    assert current.reason == "maintenance_admitted"
+    assert _wait(saved.coordinator.store, current.run.run_id).status == "completed"
+    assert saved.calls == [(current.intent.identity.request, True)]
+    assert supervisor.reconcile_intent(old_intent).state is IntentState.SUPERSEDED
+
+
+def test_concurrent_publication_cannot_overtake_durable_insert(saved, monkeypatch):
+    supervisor = saved.supervisor(enabled=True)
+    pending = saved.poll(supervisor, publish=True)
+    old_intent = pending.intent.identity
+    new_receipt, bundle = _stage_newer_publication(saved)
+    store = saved.coordinator.store
+    enqueue = saved.coordinator._enqueue_locked
+    connect = type(saved.lifecycle.store)._connect
+
+    def connect_without_wait(self, **kwargs):
+        connection = connect(self, **kwargs)
+        connection.execute("PRAGMA busy_timeout = 0")
+        return connection
+
+    with ThreadPoolExecutor(max_workers=1) as publisher:
+
+        def enqueue_while_publisher_contends(*args, **kwargs):
+            assert store.maintenance_attempt(old_intent.intent_id) is None
+            future = publisher.submit(saved.lifecycle.publish, new_receipt, bundle)
+            with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+                future.result(timeout=5)
+            assert saved.lifecycle.get(new_receipt).published_snapshot_id is None
+            assert (
+                saved.lifecycle.store.newest_metadata(
+                    CYCLE.league_id, CYCLE.season
+                ).snapshot_id
+                == old_intent.request.snapshot.snapshot_id
+            )
+            return enqueue(*args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(type(saved.lifecycle.store), "_connect", connect_without_wait)
+            patch.setattr(
+                saved.coordinator, "_enqueue_locked", enqueue_while_publisher_contends
+            )
+            first = supervisor.resume(
+                pending.settlement.receipt.observation_id, execute=True
+            )
+        assert first.reason == "maintenance_admitted"
+        assert store.maintenance_attempt(old_intent.intent_id) == first.run.run_id
+        published = publisher.submit(
+            saved.lifecycle.publish, new_receipt, bundle
+        ).result(timeout=5)
+
+    assert published.snapshot_id != first.run.snapshot_id
+    saved.release.set()
+    assert _wait(store, first.run.run_id).status == "completed"
+    current = supervisor.resume(new_receipt)
+    assert current.intent.state is IntentState.PENDING
+    assert (
+        supervisor.reconcile_intent(old_intent.intent_id).state
+        is IntentState.SUPERSEDED
+    )
+    supervisor.resume(pending.settlement.receipt.observation_id, execute=True)
+    assert len(store.list()) == 1 and saved.calls == [(old_intent.request, True)]
+
+
+@pytest.mark.parametrize("replacement", [None, "replacement-fixture-grant"])
+def test_authorization_changes_at_final_admission_check(
+    saved, monkeypatch, replacement
+):
+    supervisor = saved.supervisor(enabled=True)
+    pending = saved.poll(supervisor, publish=True)
+    store = saved.coordinator.store
+    active_ids = store.active_ids
+
+    def inspect_then_change_authorization():
+        active = active_ids()
+        saved.authorization[0] = replacement
+        return active
+
+    monkeypatch.setattr(store, "active_ids", inspect_then_change_authorization)
+    status = supervisor.resume(pending.settlement.receipt.observation_id, execute=True)
+    assert status.reason == "maintenance_authorization_changed"
+    assert status.run is None and not store.list() and not saved.calls
+    assert store.maintenance_attempt(pending.intent.identity.intent_id) is None
+
+
+def test_executor_rejection_reports_original_failed_attempt_without_retry(
+    saved, monkeypatch
+):
+    supervisor = saved.supervisor(enabled=True)
+    pending = saved.poll(supervisor, publish=True)
+    receipt = pending.settlement.receipt.observation_id
+    store = saved.coordinator.store
+    key = pending.intent.identity.intent_id
+    rejected = []
+
+    def reject(_execute, run_id, *_args):
+        assert store.maintenance_attempt(key) == run_id
+        assert store.get(run_id).status == "queued"
+        rejected.append(run_id)
+        raise RuntimeError("synthetic executor rejection")
+
+    monkeypatch.setattr(saved.coordinator._executor, "submit", reject)
+    failed = supervisor.resume(receipt, execute=True)
+    assert failed.reason == "background_submission_failed"
+    assert failed.run.run_id == rejected[0]
+    assert failed.run.status == "failed"
+    assert failed.run.stop_reason == "executor_submission_failed"
+    assert failed.forecast is None and not saved.calls
+
+    repeated = supervisor.resume(receipt, execute=True)
+    assert repeated.run == failed.run
+    assert store.maintenance_attempt(key) == failed.run.run_id
+    assert rejected == [failed.run.run_id] and len(store.list()) == 1

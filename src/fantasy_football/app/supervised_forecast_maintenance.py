@@ -266,6 +266,17 @@ class SupervisedForecastMaintenance:
         except MaintenanceIntentError as exc:
             return OperationalForecastStatus(exc.code, settled, intent)
         except ApplicationServiceError as exc:
+            failed_run_id = exc.context.get("run_id")
+            if exc.code == "background_submission_failed" and isinstance(
+                failed_run_id, str
+            ):
+                try:
+                    if coordinator.store.maintenance_attempt(key) == failed_run_id:
+                        return self._describe(settled, intent, failed_run_id, exc.code)
+                except sqlite3.Error:
+                    return OperationalForecastStatus(
+                        "maintenance_admission_unverified", settled, intent
+                    )
             return OperationalForecastStatus(exc.code, settled, intent)
         except (SnapshotStoreError, sqlite3.Error):
             return OperationalForecastStatus(

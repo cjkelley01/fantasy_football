@@ -1457,7 +1457,7 @@ failures roll back intent writes. R6C may consolidate repeat and superseded
 source events against these identities. Automatic reconciliation, fairness,
 and atomic intent-to-run admission have separate contracts and review gates.
 
-### Supervised refresh-to-forecast maintenance R6C?R6F
+### Supervised refresh-to-forecast maintenance R6C–R6F
 
 The application-level `SupervisedForecastMaintenance` service uses the existing
 settlement lifecycle, snapshot store and background coordinator. It defaults
