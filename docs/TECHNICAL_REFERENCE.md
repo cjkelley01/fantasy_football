@@ -1486,4 +1486,8 @@ Shared delivery uses the existing exact-current compatibility and retained
 forecast lookup. Original source, run, precision and coverage remain intact.
 A completed result that falls short of the precision target can be displayed
 with its unmet target; it is not an eligible precision-satisfied result under
-R6A. Hosted startup does not call the service.
+R6A. Hosted startup does not call the service. The supervised saved-evidence scope
+was accepted in [PR #304](https://github.com/tdkelley2001/fantasy_football/pull/304).
+After normal expiry or purge, the durable attempt still prevents dispatch.
+The supervisor may report result unavailability without exposing the original
+attempt run ID. See the [observability follow-up](BACKLOG.md#maintenance-attempt-observability).

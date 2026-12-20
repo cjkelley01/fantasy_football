@@ -76,7 +76,12 @@ records accepted offline R1 classification, R2 durable publication and R3
 supervised replay and startup monitoring. Positive publication and interruption
 fixtures are synthetic. Week 14 capture evidence establishes settlement
 observations only. The five registered Week 15 captures remain scoped to
-private observation. Unattended delivery and Package 2C integration remain open.
+private observation. PR #304 accepted supervised saved-evidence R6C–R6F.
+The next operational rehearsal pairs a verified saved-source publication with
+one separately authorized real forecast through the existing coordinator and
+exact retained delivery. See the
+[supervised rehearsal](AUTOMATED_REFRESH_READINESS.md#authentic-supervised-publication-and-forecast-delivery-rehearsal).
+Unattended delivery and Package 2C operational acceptance remain open.
 
 ### Package 1 scheduled settlement evidence
 

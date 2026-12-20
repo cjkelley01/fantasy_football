@@ -8,11 +8,13 @@ from datetime import timedelta
 from threading import Event
 
 import pytest
+from fastapi.testclient import TestClient
 
 from fantasy_football.app.automatic_baseline import automatic_baseline_request
 from fantasy_football.app.background import BackgroundRunCoordinator, BackgroundRunStore
 from fantasy_football.app.baseline_maintenance_intent import IntentState
 from fantasy_football.app.contracts import BaselineAnalysisResult
+from fantasy_football.app.http import create_app
 from fantasy_football.app.service import (
     ApplicationDependencies,
     ApplicationService,
@@ -189,7 +191,31 @@ def test_saved_publication_admission_retention_and_duplicate_delivery(saved):
         == pending.settlement.snapshot.snapshot_id
     )
     assert not retained.forecast.result.league_wide_precision_reached
+    snapshot = pending.settlement.snapshot
+    prior = saved.lifecycle.store.publication_predecessor(snapshot.snapshot_id)
+    app = create_app(
+        saved.coordinator.service, background_coordinator=saved.coordinator
+    )
+    with TestClient(app) as client:
+        query = {"league_id": snapshot.league_id, "season": snapshot.season}
+        shared = client.get(
+            f"/api/v1/snapshots/{snapshot.snapshot_id}/shared-forecast", params=query
+        )
+        assert shared.status_code == 200
+        assert shared.headers["cache-control"] == "no-store"
+        assert shared.json() == retained.forecast.model_dump(mode="json")
+        result = client.get(f"/api/v1/runs/{admitted.run.run_id}/result")
+        assert result.status_code == 200
+        assert result.json()["run"]["run_id"] == admitted.run.run_id
+        assert result.json()["result"] == retained.forecast.result.model_dump(
+            mode="json"
+        )
+        old = client.get(
+            f"/api/v1/snapshots/{prior.snapshot_id}/shared-forecast", params=query
+        )
+        assert old.status_code == 200 and old.json() is None
     assert len(saved.coordinator.store.list()) == 1
+    assert len(saved.calls) == 1
 
 
 def test_foreground_job_is_untouched_and_newer_source_supersedes_old_intent(saved):
