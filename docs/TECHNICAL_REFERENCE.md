@@ -1428,3 +1428,31 @@ assessment. A pair with no detected material change still gives earlier
 evidence only. Unverified or unsupported inputs are disclosed separately.
 There is no consumer, retained-result substitution, write, scheduling or
 cross-snapshot reuse authorization.
+
+### Durable baseline maintenance intent R6B
+
+[BaselineMaintenanceIntents](../src/fantasy_football/app/baseline_maintenance_intent.py)
+adds an explicitly initialized, default-off SQLite journal in the authoritative
+snapshot store. One identity binds the first eligible receipt for a verified
+publication, its canonical digest, the full policy-built baseline request
+including coverage and precision, and a caller-supplied non-secret authorization
+ID. The versioned identity digest is the primary key. Repeat observations and
+valid aliases of the same publication resolve to the same intent.
+
+Explicit reconciliation reopens the validated identity and receipt and checks
+current authorization and the latest verified source. A newer verified source
+supersedes the intent. Missing authorization withholds it. A replacement
+authorization withdraws the old intent; it needs a separately recorded identity.
+R6A determines pending, deferred or withheld eligibility and equivalent
+active/queued evidence. A completed match also requires exact-current R5D
+verification. A reconciled run ID is a point-in-time observation. Its original
+ownership, retention and cancellation authority remain with the existing
+coordinator. A later reconciliation rechecks that relationship after restart
+or expiry. The snapshot head and receipt are checked again before writing a
+positive disposition, and a concurrent intent update is rejected.
+
+R6B never writes run or source records, reserves capacity, or dispatches work.
+The caller supplies current authorization on every reconciliation. SQLite
+failures roll back intent writes. R6C may consolidate repeat and superseded
+source events against these identities. Automatic reconciliation, fairness,
+and atomic intent-to-run admission have separate contracts and review gates.
