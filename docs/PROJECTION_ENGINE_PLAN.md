@@ -2,6 +2,27 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## July 2027 projection dispositions
+
+Independent FantasyOS forecasts are a July development target. Keep
+implementation completeness, scientific acceptance, operational integration
+and default-provider selection distinct. At May 31 freeze, record the
+scientific readiness, supported horizons, CGL scoring compatibility,
+operational reliability and fallback behavior for ESPN, independent and
+hybrid modes. ESPN remains the accepted fallback; an ESPN-only release
+requires an explicit product scope decision. Do not promote a model based on
+retrospective conditional or reused validation evidence. Weekly evidence
+does not establish preseason prediction or authenticated publication timing.
+
+Track A awaits its reviewed private artifact, digest, stage review and
+execution authorization. B1 preserves the six-game pilot and 2027 prospective
+strategy while permitted cutoff-time evidence remains blocked. B2 #314 is
+unaccepted pending exact-head review. Its bounded contextual comparison did
+not meet the continuation screen. Preserve the earlier experiments and
+research incumbents. No automatic empirical reruns or final holdout opening.
+
+See the [launch milestones](MASTER_PLAN.md#delivery-sequence-and-release).
+
 ## Historical-first feasibility
 
 Use the existing historical projection audit, dataset materialization, trust gates, and calibration tooling. The prior bounded ESPN study found 5,000 structural weekly forecast/actual pairs and zero authenticated-pregame pairs. [Retained evidence](VALIDATION.md#what-the-retained-evidence-supports) distinguishes what was retrieved from what can be claimed at a particular cutoff.

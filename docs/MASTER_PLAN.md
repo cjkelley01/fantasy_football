@@ -19,7 +19,7 @@ The initial product acceptance milestone is one complete weekly manager journey:
 
 That journey is the delivery floor. The broader 2027 objective includes weekly and future matchup analysis, roster and rest-of-season outlooks, lineup recommendations, waiver discovery, trade evaluation, playoff qualification, seeding and championship probabilities, League Overview, core records and history, automatic data and forecast updates, and reliable private hosting. Reassess achievable scope against actual part-time progress, measured latency and the release gates. Reuse current destinations and calculations before adding new pages.
 
-Core history means validated completed-season standings, representative matchups and brackets, manager/season identity and scoped records. Follow the [migration inventory](CGL_FEATURE_INVENTORY.md) for broader parity, including head-to-head, draft history, moves, league analytics and cultural features. Keep the history refresh reproducible and the public pipeline recoverable. Year-round draft tools, mocks, expanded player research, editorial tooling, mobile-specific expansion and broader league support are later opportunities. Advanced conditional remainder forecasting is deferred from the initial release. Supported ordinary in-season scoring, locks, completed results, settlement and corrections remain release concerns. The WR-015 research requirements and P1 disposition remain visible in [BACKLOG](BACKLOG.md#conditional-remaining-performance-research).
+Core history means validated completed-season standings, representative matchups and brackets, manager/season identity and scoped records. Follow the [migration inventory](CGL_FEATURE_INVENTORY.md) for broader parity, including head-to-head, draft history, moves, league analytics and cultural features. Keep the history refresh reproducible and the public pipeline recoverable. The CGL draft companion and bounded mocks are launch targets. Broader year-round tooling, expanded player research, editorial and mobile-specific expansion remain later opportunities. Advanced conditional remainder forecasting is deferred from the initial release. Supported ordinary in-season scoring, locks, completed results, settlement and corrections remain release concerns. The WR-015 research requirements and P1 disposition remain visible in [BACKLOG](BACKLOG.md#conditional-remaining-performance-research).
 
 ### Fantasy football decision philosophy
 
@@ -48,32 +48,112 @@ gates open. Package 2 now targets measured manager-facing and operational
 bottlenecks. The [exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md)
 retains the engineering goals and evidence requirements. Package 4 is the
 primary implementation package. Package 3 proceeds in parallel through bounded
-offline benchmark development. February operational acceptance remains a
-separate workstream.
+offline benchmark development. January supervised host acceptance and unattended delivery retain distinct gates.
 
-Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Independent projections are a strategic objective. An approved ESPN-based method can serve the 2027 release while hybrid and independent models earn separate promotion. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
+Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Independent forecasts are a July development target. ESPN remains the accepted fallback and independent and hybrid models earn separate promotion. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
 
 ## Delivery sequence and release
 
-The four dates are product planning targets. Implementation and acceptance
-remain separately authorized. The five-PR integration is complete at
-`322059dc1808e9407dcda30d49c79aeb5b38a427` (#296-#300). It integrates the
-independently reviewed offline R1-R6A scope and the Package 2 evidence
-closeout. It leaves live operational, analytical, statistical and release
-acceptance open.
+**July 1, 2027 is the target for a feature-complete, tested, draft-ready and season-ready FantasyOS.** Freeze features May 31. Report missed gates explicitly. Planning dates do not waive security, reliability, scientific or release criteria.
 
-| Planning target | Minimum deliverable and evidence to proceed |
+| Target | Measurable exit |
 |---|---|
-| **February 2027 - Operational FantasyOS** | **Floor:** supervised maintainer-only mini PC operation for one CGL scope. Verify the pinned host and code, explicit refresh and forecast procedures, exact snapshot/run retention, stale/failure disclosure, restart, backup/restore and rollback. **Target:** authenticated automatic ESPN updates and one coordinated shared forecast, with authentic positive publication, durable intent, deduplication, restart reconciliation, approved resource limits and independently accepted unattended delivery. Remain supervised if those gates are unmet. |
-| **May 2027 - Intelligent FantasyOS** | Supported pregame weekly win/loss/tie probabilities, legal lineup/roster guidance and bounded waiver/trade decisions. Require verified source and scoring contracts, held-out outcome evidence, honest coverage and uncertainty, and workflow-specific latency. Continue exact simulator improvement where measured. |
-| **July 2027 - Private Beta** | Complete the supported cross-manager journey, core history and applicable league/postseason intelligence. Verify recovery, privacy and retention. Decide authentication, authorization and role visibility before inviting league users. Preserve public Record Book operation pending separate migration acceptance. |
-| **August 2027 - Season Ready** | Pin a candidate, rehearse the supported draft/import, preseason and weekly workflows, and independently accept applicable operational and WR-021 release gates. Stabilize the supported journeys before expanding scope. |
+| **December 31, 2026 - Reliability and intelligence foundations** | Reconcile accepted scope and open evidence. Preserve [#309](https://github.com/tdkelley2001/fantasy_football/pull/309) and [#314](https://github.com/tdkelley2001/fantasy_football/pull/314) as independently reviewable drafts. Identify the January operator, host access window, authentic evidence or exact blocker, and the 2027 draft rules owner. Preserve registered captures. |
+| **January 31, 2027 - Operational FantasyOS** | Verify pinned maintainer-only mini PC startup/shutdown, explicit refresh and forecast procedures, exact retained reopening, stale/failure disclosure, stopped-service backup, isolated restore, restart and rollback. With qualifying evidence and separate authorization, verify authentic publication, durable intent, admitted run, exact Home/Playoff Race delivery, duplicate prevention and recovery. Unattended acceptance is separate. |
+| **February 28, 2027 - Weekly matchup and roster intelligence, initial draft workflow** | Verify Home, My Team and Matchups against the same week, source and manager, including legal alternatives, locks and unsupported states. Probability display requires statistical, empirical and delivery acceptance. Begin draft engineering with verified 2027 rules and a fixture board, pick order and roster transition. Begin access/privacy architecture. |
+| **March 31, 2027 - Advanced manager decisions and offline mock draft** | Rehearse a legal acquisition and compatible trade with candidate coverage, inconclusive states, exact retained identity and measured workflow latency. Preserve open precision gates. Complete and recover a full offline mock draft. Decide private analysis visibility and beta roles. |
+| **April 30, 2027 - Advanced projection and simulation development** | Deliver a versioned independent projection candidate and reproducible contextual preseason/weekly workflow for review. Assess outcome distributions, scoring compatibility, dependence against an independence comparator, and deterministic simulation integration. Rehearse the draft-to-season import. |
+| **May 31, 2027 - Integrated feature complete and feature freeze** | Pin the candidate and disposition the launch scope. Demonstrate draft preparation, full mock, correction/restart, exact pick ledger, preseason outlook, roster handoff and supported weekly and multi-manager journeys. Record projection-mode readiness and fallback. |
+| **June 30, 2027 - Private beta, release rehearsals and integrated acceptance** | Run at least two complete draft rehearsals, including multi-manager and recovery exercises. Verify security/privacy, representative performance and contention, operational recovery/rollback, integrated acceptance and WR-021. No league-user invitations before access acceptance. June is for beta, rehearsals, bug fixes and stabilization. New features require an explicit freeze exception. |
+| **July 1, 2027 - Draft-ready and season-ready release** | Independently accept the pinned candidate under applicable release gates. Confirm draft operator procedures, ESPN contingency, final roster reconciliation, preseason and first weekly workflows, accepted access and rollback. Any reduced-scope release requires an explicit product decision. |
 
-Independent projections, native engine promotion and ambitious throughput
-targets are optional research or engineering work for the initial release.
-Their promotion requirements remain binding if pursued. A planning date is
-not authority to widen resources, reduce precision or publish unsupported
-analytics.
+### Accepted foundations and open evidence
+
+The eight-package redesign remains the interface foundation. #307 merged
+verified deterministic pregame lineup comparisons and #308 merged fixed-lineup
+evidence qualification. #309 awaits independent review of its private retained
+weekly implementation. Weekly probability display still requires accepted
+precision, eligible evidence, held-out outcome evaluation and delivery.
+
+The reviewed R1-R6A integration (#296-#300, base for subsequent reliability
+work at 322059dc1808e9407dcda30d49c79aeb5b38a427) and supervised saved-evidence
+R6B-R6F work (#303-#306) establish offline and controlled service contracts.
+Authentic delivery and target-host recovery remain open. Retain WR-008
+performance evidence and open benchmarks, WR-025 manual trade and progressive
+precision, and WR-021 release acceptance. The Track B catalog and bounded
+comparisons (#310-#313) are retrospective. The contextual #314 draft
+does not establish a superior challenger or authentic pregame coverage.
+
+### Three coordinated tracks and immediate increments
+
+| Track | Scope and next substantial increment |
+|---|---|
+| Product engineering | Package 4 weekly matchup and roster intelligence, Package 5 waiver/trade, Package 6 league/playoff and Package 7 integrated acceptance. Continue #309 review and weekly probability evidence. Reserve February capacity for draft engineering and access/privacy design, with implementation as capacity permits. Reuse the existing manager shell. |
+| Scientific modeling | Package 3 Track A ESPN benchmark and calibration, Track B1 prospective source feasibility, and B2 contextual research/#314 review. Advance the private Track A artifact/stage disposition and exact-head B2 review. Sequence availability, team volume, player opportunity allocation, efficiency, discrete events, probabilistic and dependent outcomes, and league-specific scoring. Support weekly, ROS and preseason horizons and separately review hybrid models. |
+| Platform engineering | Package 1 authentic delivery and supervised mini PC acceptance, Package 2 targeted performance/resource coordination, and Package 7 authentication, security, privacy, recovery and release. The next increment is the intended-host recovery drill and separately authorized authentic forecast rehearsal. |
+
+Keep one primary increment per track where staffing allows. Assign host
+operators and independent reviewers early. Parallelize offline research,
+draft fixtures and host preparation when they do not share unavailable
+evidence. Do not assume shared contributors or reviewers are available
+concurrently.
+
+### Critical dependencies and contingencies
+
+- **January host and evidence.** Confirm the operator, authorized access window,
+  pinned code/runtime, source and store access, backup space, and shutdown and
+  rollback controls. An authentic rehearsal needs a qualifying paired
+  next-period candidate, classifier acceptance, verified publication and
+  durable intent, then separate authorization for a named forecast request,
+  host, resource limits and cancellation. Keep operation supervised while
+  unattended acceptance is open.
+- **Draft and access.** Obtain authoritative rules, permitted pick evidence and
+  approved membership/privacy early. If live import cannot be accepted, use a
+  reviewed supervised board and approved manual-entry workflow. Restrict
+  operation to maintainers while access gates remain open.
+- **Science and performance.** Independently accept scoring, numerical,
+  empirical and deployment evidence before promoting a model or probability
+  claim. Preserve WR-008/025 and the 120-second, 60-second and 5-10-second
+  objectives. Use approved retained reuse, deduplication and measured
+  workflow/resource limits. Native promotion remains separately gated.
+- **Release.** WR-021 and applicable P0/P1 dispositions remain binding.
+  Preserve the public Record Book website, share links and publishing pipeline.
+  Public migration, hosting expansion and broader access retain their gates.
+
+### Draft and preseason companion
+
+ESPN remains authoritative for the actual CGL draft. Begin engineering in
+February after verifying 2027 league rules and roster constraints, including
+the meaning and support of keepers, traded picks and pick order. Launch scope
+includes source-labeled preseason projections and rankings, a draft board
+and player availability, value and positional scarcity, roster construction
+recommendations, manager-specific strategy, bounded mock simulations, and
+an ordered pick ledger with correction, recovery and replay. Sophisticated
+recommendations and opponent behavior require reviewed objectives, evidence
+and uncertainty. Accept full-board reconciliation, exact roster handoff,
+duplicate/conflict rejection, restart/replay, operator rollback and approved
+import or supervised manual entry. Verify draft-day responsiveness and
+forecast contention. [Backlog](BACKLOG.md#draft-and-preseason-readiness)
+
+### Multi-manager access and privacy
+
+Begin architecture by February. Define session/access model, league and
+manager/co-manager boundaries, operator permissions, revocation and private
+analysis visibility. A manager perspective selector is presentation state.
+Verify browser and direct API authorization, exact retained link access,
+cross-manager denial and recovery. Require independent acceptance before
+inviting league users. [Backlog](BACKLOG.md#multi-manager-access-and-privacy)
+
+### Projection mode decisions
+
+Independent FantasyOS projections are a July development target. Distinguish
+implementation completeness, scientific acceptance, operational integration
+and default-provider selection for ESPN, independent and hybrid modes. By
+May 31 record scientific readiness, supported horizons, scoring compatibility,
+operational reliability and fallback for each. ESPN remains the accepted
+fallback. An ESPN-only release requires an explicit product scope decision.
+Retrospective conditional evidence does not establish genuine pregame or
+preseason availability. Keep independent and hybrid promotion evidence-gated.
 
 Start hosting with maintainers only. Decide host, remote access, authentication, permissions and visibility of hypothetical analyses before broader access. The manager perspective selector grants no permissions. Keep production separate from development and research. Protect credentials, private data, backups and results, and preserve explicit rollback and recovery procedures. [WR-021](BACKLOG.md#release-acceptance) retains formal release acceptance, including historical P0 recovery/manual-rule follow-ups, applicable P1 findings, output/provenance, clean-machine, security and independently authorized live/process checks.
 
