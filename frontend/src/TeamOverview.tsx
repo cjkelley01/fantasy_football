@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ManagerSelectionStatus, type useManagerPerspective } from "./ManagerPerspective";
 import { InjuryBadge, injuryTone, PlayerIdentity } from "./PlayerIdentity";
 import { MatchupScoreChart } from "./MatchupScoreChart";
@@ -214,7 +214,9 @@ export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested
     {key: string; result: WeeklyLineupDecision} | {key: string; error: string; blocked?:boolean}
   >();
   const {snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc} = snapshot;
-  const key = JSON.stringify([snapshot_id, canonical_sha256, teamId, first_simulation_week, retrieval_finished_at_utc]);
+  const periods = snapshot.matchup_periods.filter(period => period.scoring_weeks.includes(first_simulation_week));
+  const periodId = periods.length === 1 ? periods[0].matchup_period_id : undefined;
+  const key = JSON.stringify([snapshot_id, canonical_sha256, teamId, first_simulation_week, periodId, retrieval_finished_at_utc]);
   const current = requested && outcome?.key === key ? outcome : undefined;
   const result = current && "result" in current ? current.result : undefined;
   const error = current && "error" in current ? current.error : undefined;
@@ -227,8 +229,9 @@ export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested
       if (controller.signal.aborted) return;
       if (value.snapshot_id !== snapshot_id || value.canonical_sha256 !== canonical_sha256 ||
           value.team_id !== teamId || value.scoring_week !== first_simulation_week ||
+          periodId === undefined || value.matchup_period_id !== periodId ||
           Date.parse(value.retrieval_finished_at_utc) !== Date.parse(retrieval_finished_at_utc)) {
-        setOutcome({key, error: "Lineup guidance did not match the selected snapshot, week and team."});
+        setOutcome({key, error: "Lineup guidance did not match the selected snapshot, week, matchup period and team."});
       } else setOutcome({key, result: value});
     }, reason => {
       if (!controller.signal.aborted) {
@@ -237,15 +240,16 @@ export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested
       }
     });
     return () => controller.abort();
-  }, [attempt, requested, snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc, teamId, key]);
+  }, [attempt, requested, snapshot_id, canonical_sha256, first_simulation_week, retrieval_finished_at_utc, teamId, periodId, key]);
 
   return {requested,result,error,blocked:current && "blocked" in current && current.blocked, retry:()=>{setOutcome(undefined);setAttempt(value=>value+1);}};
 }
 
-function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
+export function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
   snapshot:SnapshotSummary; lineup:ReturnType<typeof useWeeklyLineup>; compact?:boolean;openTeam?:()=>void;
 }) {
   const {requested,retry,result,error,blocked}=lineup;
+  const headingId = useId();
   const date = new Date(snapshot.retrieval_finished_at_utc);
   const name = (id: number) => snapshot.players.find(player => player.player_id === id)?.display_name ?? `Player ${id}`;
   const labels = new Map(snapshot.league_structure?.lineup_slot_capacities.map(([id, , label]) => [id, label]));
@@ -259,6 +263,29 @@ function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
     return from !== undefined && from !== row.lineup_slot_id ? [{row, from}] : [];
   }) ?? [];
   const gain = result ? result.optimized_projected_points - result.saved_projected_points : 0;
+  const affected = new Set([...(result?.saved_starters ?? []), ...(result?.saved_bench ?? [])].map(row => row.player_id));
+  const earliestKickoff = (result?.player_context ?? []).reduce((earliest, row) => {
+    const kickoff = row.kickoff_utc === null ? NaN : Date.parse(row.kickoff_utc);
+    return affected.has(row.player_id) && Number.isFinite(kickoff) ? Math.min(earliest, kickoff) : earliest;
+  }, Infinity);
+  const [passedKickoff, setPassedKickoff] = useState<number>();
+  useEffect(() => {
+    if (!Number.isFinite(earliestKickoff)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checkKickoff = () => {
+      clearTimeout(timer);
+      const remaining = earliestKickoff - Date.now();
+      if (remaining <= 0) setPassedKickoff(earliestKickoff);
+      else timer = setTimeout(checkKickoff, Math.min(remaining, 2_147_483_647));
+    };
+    checkKickoff();
+    document.addEventListener("visibilitychange", checkKickoff);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkKickoff);
+    };
+  }, [earliestKickoff]);
+  const kickoffPassed = earliestKickoff === passedKickoff || earliestKickoff <= Date.now();
   const table = (title: string, rows: readonly WeeklyStarter[], points: number) =>
     <div className="table-wrap workspace-table"><table>
       <caption>{title} · {points.toFixed(2)} projected points</caption>
@@ -269,8 +296,8 @@ function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
       </tr>)}</tbody>
     </table></div>;
 
-  return <section className="card" aria-labelledby="weekly-lineup-heading">
-    <h2 id="weekly-lineup-heading" className={compact?"home-action-label":undefined}>
+  return <section className="card" aria-labelledby={headingId}>
+    <h2 id={headingId} className={compact?"home-action-label":undefined}>
       {compact && (result?<CircleCheck aria-hidden="true"/>:error?<TriangleAlert aria-hidden="true"/>:<CircleHelp aria-hidden="true"/>)}
       Weekly lineup decision
     </h2>
@@ -279,22 +306,41 @@ function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
     {requested && !result && !error && <p role="status">Checking saved lineup and permissions…</p>}
     {error && <p role="status">{blocked?"Lineup guidance blocked.":"Lineup guidance unavailable."} {error} {!blocked && <button type="button" onClick={retry}>Retry lineup check</button>}</p>}
     {result && <>
-      <p><strong>{gain >= 0.005 ? `Projected gain: ${gain.toFixed(2)} points.`
+      <p><strong>{gain <= -0.005 ? `Full legal lineup projects ${(-gain).toFixed(2)} fewer points than the saved assignments.` : gain >= 0.005 ? `Projected gain: ${gain.toFixed(2)} points.`
         : compact?"No projected gain from a lineup change.":"The projection shows no points gain from changing the saved lineup."}</strong></p>
-      {gain >= 0.005 && starts.length > 0 && <p>Projected starts: {starts.map(row => name(row.player_id)).join(", ")}.</p>}
-      {gain >= 0.005 && sits.length > 0 && <p>Projected sits: {sits.map(row => name(row.player_id)).join(", ")}.</p>}
+      {!kickoffPassed && gain >= 0.005 && starts.length > 0 && <p>Projected starts: {starts.map(row => name(row.player_id)).join(", ")}.</p>}
+      {!kickoffPassed && gain >= 0.005 && sits.length > 0 && <p>Projected sits: {sits.map(row => name(row.player_id)).join(", ")}.</p>}
       {!compact && reassignments.length > 0 && starts.length === 0 && sits.length === 0 && <p>The projected lineup uses the same starters.</p>}
-      {reassignments.length > 0 && <>
+      {!kickoffPassed && reassignments.length > 0 && <>
         <h3>Starter slot reassignments</h3>
         <ul>{reassignments.map(({row, from}) => <li key={row.player_id}>
           {name(row.player_id)} moves from {slotName(from)} to {slotName(row.lineup_slot_id)}.
         </li>)}</ul>
       </>}
-      {compact && <p>Week {result.scoring_week} pregame. Check ESPN locks before acting.</p>}
+      {kickoffPassed && <p>A saved kickoff has passed. This is a historical pregame comparison. Check current ESPN permissions before making changes.</p>}
+      {compact && <p>Week {result.scoring_week} ? Saved {result.saved_projected_points.toFixed(2)} pts ? Legal optimal {result.optimized_projected_points.toFixed(2)} pts. Check current ESPN locks before acting.</p>}
       {!compact && <details><summary>{gain>=0.005?"Legal lineup comparison and evidence":"Lineup evidence"}</summary>
         <p>Week {result.scoring_week} pregame. Check current locks in ESPN before acting.</p>
         {Number.isFinite(date.getTime()) && <p>Snapshot retrieved <time dateTime={date.toISOString()}>{snapshotTime.format(date)}</time></p>}
-        {gain>=0.005 && table("Legal projected lineup", result.projected_starters, result.optimized_projected_points)}
+        {table("Saved starters", result.saved_starters, result.saved_projected_points)}
+        {table("Legal projected lineup", result.projected_starters, result.optimized_projected_points)}
+        {result.bench_alternatives && <section>
+          <h3>Direct bench alternatives</h3>
+          <p>Each comparison exchanges one saved starter and bench player. Other slots stay the same.</p>
+          {result.bench_alternatives.length ? <div className="table-wrap workspace-table"><table>
+            <caption>Projected points after one legal exchange</caption>
+            <thead><tr><th scope="col">Starts</th><th scope="col">Sits</th><th scope="col">Slot</th>
+              <th scope="col">Team points</th><th scope="col">Change</th></tr></thead>
+            <tbody>{result.bench_alternatives.map(row => {
+              const delta = row.projected_points - result.saved_projected_points;
+              return <tr key={`${row.bench_player_id}:${row.starter_player_id}`}>
+                <th scope="row">{name(row.bench_player_id)}</th><td>{name(row.starter_player_id)}</td>
+                <td>{slotName(row.starter_slot_id)}</td><td>{row.projected_points.toFixed(2)}</td>
+                <td>{delta >= 0.005 ? "+" : ""}{(Math.abs(delta) < 0.005 ? 0 : delta).toFixed(2)}</td>
+              </tr>;
+            })}</tbody>
+          </table></div> : <p>No direct exchange is supported by the saved lineup and permissions.</p>}
+        </section>}
       </details>}
     </>}
     {openTeam && <button id={compact?"home-roster":undefined} type="button" className="workspace-action" onClick={openTeam}>View team roster</button>}

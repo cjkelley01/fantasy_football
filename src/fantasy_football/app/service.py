@@ -54,6 +54,7 @@ from fantasy_football.app.contracts import (
     TeamScenarioResult,
     TeamSummary,
     WeeklyLineupResult,
+    WeeklyBenchAlternative,
     WeeklyLineupDecision,
     WeeklyPlayerContext,
     SavedChampionshipStructure,
@@ -411,6 +412,37 @@ class ApplicationService:
 
         saved = lineup_rows(partial.lineup)
         optimized = lineup_rows(proposed)
+        saved_bench = lineup_rows(partial.lineup, SlotKind.BENCH)
+        alternatives = []
+        # A direct exchange preserves ownership and slot occupancy. Validate the
+        # saved assignment once and require verified permission for both legs.
+        if len(saved) == len(starters) and saved_bench:
+            try:
+                validate_proposed_lineup(snapshot, evidence, partial.lineup)
+            except PartialWeekError as exc:
+                raise unavailable(str(exc)) from exc
+            for bench_row in saved_bench:
+                for starter in saved:
+                    if (
+                        starter.lineup_slot_id
+                        not in ordinary[bench_row.player_id].eligible_lineup_slot_ids
+                        or bench_row.lineup_slot_id
+                        not in ordinary[starter.player_id].eligible_lineup_slot_ids
+                    ):
+                        continue
+                    alternatives.append(WeeklyBenchAlternative(
+                        bench_player_id=bench_row.player_id,
+                        starter_player_id=starter.player_id,
+                        starter_slot_id=starter.lineup_slot_id,
+                        projected_points=math.fsum(
+                            bench_row.projected_points if row.player_id == starter.player_id
+                            else row.projected_points for row in saved
+                        ),
+                    ))
+            alternatives.sort(key=lambda row: (
+                -row.projected_points, row.starter_slot_id, row.bench_player_id,
+                row.starter_player_id,
+            ))
         nfl_teams = {team.nfl_team_id: team.abbreviation for team in snapshot.nfl_teams}
         week_games = tuple(game for game in snapshot.nfl_games if game.scoring_week == week)
         player_context = []
@@ -442,7 +474,9 @@ class ApplicationService:
             snapshot_id=loaded.metadata.snapshot_id, canonical_sha256=loaded.metadata.canonical_sha256,
             team_id=team_id, scoring_week=week, retrieval_finished_at_utc=snapshot.retrieval_finished_at_utc,
             saved_starters=saved, projected_starters=optimized,
-            saved_bench=lineup_rows(partial.lineup, SlotKind.BENCH), player_context=tuple(player_context),
+            matchup_period_id=evidence.matchup_period_id,
+            saved_bench=saved_bench, bench_alternatives=tuple(alternatives),
+            player_context=tuple(player_context),
             saved_projected_points=math.fsum(row.projected_points for row in saved),
             optimized_projected_points=math.fsum(row.projected_points for row in optimized),
         )

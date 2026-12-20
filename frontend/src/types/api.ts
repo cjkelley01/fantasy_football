@@ -193,7 +193,14 @@ export interface WeeklyLineupDecision {
   readonly retrieval_finished_at_utc: string;
   readonly saved_starters: readonly WeeklyStarter[];
   readonly projected_starters: readonly WeeklyStarter[];
+  readonly matchup_period_id: number;
   readonly saved_bench?: readonly WeeklyStarter[];
+  readonly bench_alternatives?: readonly {
+    readonly bench_player_id: number;
+    readonly starter_player_id: number;
+    readonly starter_slot_id: number;
+    readonly projected_points: number;
+  }[];
   readonly player_context?: readonly WeeklyPlayerContext[];
   readonly saved_projected_points: number;
   readonly optimized_projected_points: number;

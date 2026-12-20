@@ -1507,3 +1507,20 @@ a new directory and checks output hashes before recording its manifest. It
 cannot overwrite an existing destination. The manifest detects corruption
 or unintended changes and is not an authenticity proof. Result timestamps,
 expiry, attempt markers and source identities are preserved.
+
+### Verified pregame lineup comparisons
+
+The existing weekly lineup GET binds saved and optimized assignments to the
+canonical snapshot digest, team, scoring week and verified matchup period.
+The exact lineup solver fills a complete legal starting assignment without
+changing the roster or any reserve assignment. The response can also
+enumerate direct starter and bench exchanges from a filled saved lineup.
+Each exchange preserves ownership, capacity and the remaining assignments,
+and requires both saved permissions and eligibility in both destination
+slots. Projection totals use the existing accurate summation rule and
+ranking uses the descending team total, slot then player identities. These
+are single exchanges, not constrained reoptimizations. Missing or
+unsupported evidence remains a blocked state under the existing guards.
+All three workspaces share the same calculation. A known passed kickoff
+marks the comparison as historical rather than a current start/sit prompt.
+No analysis is enqueued and no lineup is written by this read.

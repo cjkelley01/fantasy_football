@@ -44,12 +44,14 @@ Aim to show a saved forecast in under two seconds. The engineering objective is 
 The [accepted Package 2 checkpoint](VALIDATION.md#package-2-consolidated-checkpoint)
 covers two bounded Week 13 workloads. It leaves the separate 120-second first
 milestone, the 60-second engineering objective and the operational and precision
-gates open. Package 2 remains the current development priority. The
-[exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md) defines the
-remaining phases and requires separate implementation and measurement
-authorization. Intelligence & Reliability Package 3 implementation is paused.
+gates open. Package 2 now targets measured manager-facing and operational
+bottlenecks. The [exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md)
+retains the engineering goals and evidence requirements. Package 4 is the
+primary implementation package. Package 3 proceeds in parallel through bounded
+offline benchmark development. February operational acceptance remains a
+separate workstream.
 
-Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Independent or hybrid projections are opportunities, and an approved ESPN-based method can serve the 2027 release. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
+Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Independent projections are a strategic objective. An approved ESPN-based method can serve the 2027 release while hybrid and independent models earn separate promotion. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
 
 ## Delivery sequence and release
 
