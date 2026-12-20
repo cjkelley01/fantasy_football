@@ -76,6 +76,12 @@ diagnostics and frozen candidate before invoking the separate final stage
 against the same pinned dataset digest. If no candidate passes or reviewers
 withhold approval, there is no candidate final evaluation. The enclosing
 operator session must enforce the approved time, worker and no-retry budget.
+The restricted-final function is an operator-controlled primitive. It
+checks the dataset digest and candidate ID, but does not establish that the
+caller-supplied review came from validation or that anyone approved it.
+Before stage two, the operator must independently verify the saved
+validation receipt and record approval of the exact frozen candidate.
+The ten-minute, one-worker, no-retry limit remains externally enforced.
 No evaluator is wired into an application route, scheduler or retrieval
 workflow.
 

@@ -271,7 +271,13 @@ the regular-season tie interpretation. It requires a scheduled pairing,
 two filled and verified saved lineups, supported raw starter projections
 and known scheduled starter kickoffs. Source retrieval must be no later than the
 explicit cutoff, and cutoff must precede the first relevant saved kickoff.
-An exact cutoff at kickoff is ineligible. Missing projection, unknown kickoff
+An exact cutoff at kickoff is ineligible. The evidence and supplied-scenario
+result retain the exact cutoff instant normalized to UTC. Distinct cutoff
+instants identify distinct requests. Require a coherent scheduled period:
+matchup IDs must be unique and no team may appear twice, including in
+games unrelated to the requested pair. A future present-time admission
+must verify the cutoff against its operational clock and current eligible
+source. Historical as-of replay needs a distinct, authorized context. Missing projection, unknown kickoff
 or permissions, empty starters, unverified or non-allow-ties rules, breaks in
 identity, byes and placeholders, partial/completed periods, multiweek periods,
 and postseason are outside this initial envelope. A saved pregame snapshot

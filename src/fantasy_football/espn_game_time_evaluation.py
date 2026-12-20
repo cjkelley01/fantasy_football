@@ -248,7 +248,12 @@ def evaluate_validation(dataset: dict, expected_digest: str) -> ValidationReview
 
 
 def evaluate_restricted_final(dataset: dict, review: ValidationReview) -> dict:
-    """Run only the frozen validation selection after review; this is a repeat benchmark."""
+    """Read a caller-selected repeat benchmark partition under operator control.
+
+    The caller must independently verify the validation receipt and approval.
+    This primitive does not authenticate the supplied review or enforce
+    authorization, sealed access, or the external execution budget.
+    """
     if review.selected_candidate not in _CANDIDATES:
         raise ValueError(
             "No validation candidate was frozen for the restricted final readout."

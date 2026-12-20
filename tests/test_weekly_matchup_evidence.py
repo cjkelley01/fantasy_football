@@ -1,6 +1,6 @@
 from copy import deepcopy
 from dataclasses import replace
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 import pytest
 
@@ -35,6 +35,8 @@ from tests.test_weekly_lineup import _pregame_bundle
         ("unsupported-tie", "weekly_matchup_tie_rule_unsupported"),
         ("kickoff-cutoff", "weekly_matchup_pregame_cutoff_passed"),
         ("ambiguous-lineup", "weekly_matchup_lineup_identity_unverified"),
+        ("duplicate-id", "weekly_matchup_pairing_unverified"),
+        ("conflicting-team", "weekly_matchup_pairing_unverified"),
     ],
 )
 def test_proposed_probability_evidence_is_read_only(
@@ -63,6 +65,25 @@ def test_proposed_probability_evidence_is_read_only(
             return original(*args).model_copy(update={"matchup_period_id": 99})
 
         monkeypatch.setattr(service, "weekly_lineup", conflicting_lineup)
+    if case in {"duplicate-id", "conflicting-team"}:
+        loaded = service._load(SnapshotSelector(snapshot_id=snapshot.snapshot_id))
+        other_pairing = next(
+            row
+            for row in snapshot.fantasy_matchups
+            if row.matchup_period_id == 2 and row != pairing
+        )
+        extra = (
+            replace(other_pairing, home_team_id=pairing.home_team_id)
+            if case == "conflicting-team"
+            else other_pairing
+        )
+        # Inject malformed canonical input without weakening the store validator.
+        malformed = replace(
+            snapshot, fantasy_matchups=(*snapshot.fantasy_matchups, extra)
+        )
+        monkeypatch.setattr(
+            service, "_load", lambda _selector: replace(loaded, snapshot=malformed)
+        )
     originals = store.list_snapshots()
     cutoff = (
         snapshot.retrieval_finished_at_utc + timedelta(days=100)
@@ -93,6 +114,38 @@ def test_proposed_probability_evidence_is_read_only(
             evidence.away_starters[0].player_id,
         } == {3, 4}
         assert evidence.first_starter_kickoff_utc > cutoff
+        assert evidence.as_of_utc == cutoff
+        assert (
+            assess_weekly_matchup(
+                service,
+                selector,
+                **{
+                    **args,
+                    "as_of_utc": cutoff.astimezone(timezone(timedelta(hours=-5))),
+                },
+            )
+            == evidence
+        )
+        later = assess_weekly_matchup(
+            service,
+            selector,
+            **{
+                **args,
+                "as_of_utc": cutoff + timedelta(seconds=1),
+            },
+        )
+        assert later != evidence
+        assert later == replace(evidence, as_of_utc=cutoff + timedelta(seconds=1))
+        with pytest.raises(ApplicationServiceError) as exc:
+            assess_weekly_matchup(
+                service,
+                selector,
+                **{
+                    **args,
+                    "as_of_utc": evidence.first_starter_kickoff_utc,
+                },
+            )
+        assert exc.value.code == "weekly_matchup_pregame_cutoff_passed"
     assert store.list_snapshots() == originals
 
 
@@ -135,6 +188,7 @@ def test_fixed_lineup_scenario_uses_authoritative_score_and_tie(
     result = compare_fixed_lineup_scenario(
         service, selector, scenario=scenario, **context
     )
+    assert result.matchup.as_of_utc == snapshot.retrieval_finished_at_utc
     assert (result.home_points, result.away_points, result.outcome) == (
         home,
         away,

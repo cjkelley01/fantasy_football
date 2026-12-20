@@ -1,10 +1,9 @@
 """Read-only evidence boundary for the proposed fixed-lineup weekly matchup forecast."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from ..canonical.model import (
-    MatchupEntryStatus,
     MatchupPhase,
     ProjectionClass,
     SlotKind,
@@ -26,6 +25,7 @@ from ..weekly_engine import (
     MatchupOutcome,
     WeeklyEngineError,
     _allow_tied_matchup,
+    _regular_matchups,
     initialize_standings,
     resolve_regular_season_week,
 )
@@ -47,6 +47,7 @@ class WeeklyMatchupEvidence:
     home_starters: tuple[WeeklyStarter, ...]
     away_starters: tuple[WeeklyStarter, ...]
     retrieved_at_utc: datetime
+    as_of_utc: datetime
     first_starter_kickoff_utc: datetime
 
 
@@ -95,28 +96,30 @@ def assess_weekly_matchup(
             "weekly_matchup_period_unsupported",
             "Only the saved single-week regular-season matchup period is supported.",
         )
-    matches = tuple(
-        row
-        for row in snapshot.fantasy_matchups
-        if row.matchup_id == matchup_id and row.matchup_period_id == matchup_period_id
+    try:
+        period_matchups = _regular_matchups(snapshot, week)
+    except WeeklyEngineError as exc:
+        raise unavailable("weekly_matchup_pairing_unverified", str(exc)) from exc
+    participants = tuple(
+        team_id
+        for row in period_matchups
+        for team_id in (row.home_team_id, row.away_team_id)
     )
-    if len(matches) != 1:
-        raise unavailable(
-            "weekly_matchup_pairing_unverified",
-            "The saved period does not identify one matching pairing.",
-        )
-    matchup = matches[0]
-    home, away = matchup.home_team_id, matchup.away_team_id
-    if (
-        matchup.entry_status is not MatchupEntryStatus.SCHEDULED
-        or home is None
-        or away is None
-        or home == away
+    matches_by_id = {row.matchup_id: row for row in period_matchups}
+    if len(matches_by_id) != len(period_matchups) or len(set(participants)) != len(
+        participants
     ):
         raise unavailable(
             "weekly_matchup_pairing_unverified",
-            "The pairing must be scheduled with two distinct participants.",
+            "The saved period repeats a matchup ID or assigns a team more than once.",
         )
+    matchup = matches_by_id.get(matchup_id)
+    if matchup is None or matchup.home_team_id is None or matchup.away_team_id is None:
+        raise unavailable(
+            "weekly_matchup_pairing_unverified",
+            "The saved period does not identify one scheduled pairing with two participants.",
+        )
+    home, away = matchup.home_team_id, matchup.away_team_id
     try:
         _allow_tied_matchup(snapshot)
     except WeeklyEngineError as exc:
@@ -187,6 +190,7 @@ def assess_weekly_matchup(
         home_lineup.saved_starters,
         away_lineup.saved_starters,
         snapshot.retrieval_finished_at_utc,
+        as_of_utc.astimezone(UTC),
         first_kickoff,
     )
 
