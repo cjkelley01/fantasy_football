@@ -66,10 +66,18 @@ projection-band empirical residuals and position-by-projection empirical
 partial pooling from the existing research library. Fix bin edges 5 and 15,
 a group floor of 100, shrinkage strength 100, density bandwidth floor 0.25,
 and 101 quadrature points where applicable. Distinguish the existing fitted
-Normal residual candidate from the production comparator. The existing
-two-part exploratory evaluator alone cannot execute this protocol faithfully.
-Any offline evaluation adapter must preserve the public research modes and
-prevent the restricted-final partition from entering fitting.
+Normal residual candidate from the production comparator. The offline [game-time evaluator](../src/fantasy_football/espn_game_time_evaluation.py)
+reuses the existing research candidate and score helpers. Both stages fit
+only 2024. The fixed production Normal comparator uses its exact analytic
+distribution for CRPS, log score, PIT and quantiles; it does not fit a
+Normal residual model or use quadrature. The existing public exploratory
+modes are unchanged. Review the validation result, subgroup and tail
+diagnostics and frozen candidate before invoking the separate final stage
+against the same pinned dataset digest. If no candidate passes or reviewers
+withhold approval, there is no candidate final evaluation. The enclosing
+operator session must enforce the approved time, worker and no-retry budget.
+No evaluator is wired into an application route, scheduler or retrieval
+workflow.
 
 **Decision and budget for approval.** No execution has been authorized.
 Request one serial offline local session capped at ten minutes, one CPU

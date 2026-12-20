@@ -788,3 +788,26 @@ owned startup and shutdown, isolated restart, rollback and resource
 behavior on the intended maintainer host before accepting February
 supervised operation. Authentic publication and real forecast delivery
 retain the separate supervised rehearsal gate.
+
+### Weekly matchup probability evidence checkpoint
+
+The proposed fixed-lineup pregame intake is verified against saved-shape
+publication fixtures. It admits a supported regular-season pair and
+withholds wrong period or pairing, unsupported tie handling, partial
+scoring, a passed cutoff and conflicting lineup identity. It generates
+no paths and emits no probabilities. Hand-checked supplied-score
+fixtures exercise signed outcomes, wins in both directions, exact ties,
+deterministic reopening, and missing and duplicate realized score
+rejection through the established weekly engine. A supplied scenario
+does not certify draw provenance, path indexing or a complete batch.
+Still require exact ordered generated-path replay, exact-source result
+retention, accepted joint event precision and held-out empirical matchup
+evidence.
+The current fixture checks do not support any empirical accuracy claim.
+
+The game-time ESPN evaluator has synthetic checks for exact Normal metrics
+on signed and explicit-zero projections, separation of training and
+validation/final periods, pinned artifact identity, failure on insufficient
+paired rows, and reuse of the approved research candidate helpers. No
+historical artifact was evaluated at this checkpoint. The restricted 2025
+repeat readout is not untouched promotion evidence.
