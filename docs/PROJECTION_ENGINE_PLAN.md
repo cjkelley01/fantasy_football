@@ -373,3 +373,55 @@ SHA-256 and an ignored receipt directory. Pin exact cohort, source modules,
 formula, environment and execution limits before scoring. One worker,
 five minutes, 512 MiB peak working set, 40,000 unique labeled player-games
 and 100 MiB of new private artifacts bound the authorized comparison.
+
+### Track B2 contextual usage comparison
+
+The [offline contextual runner](../src/fantasy_football/nfl_context_usage.py)
+reuses the observed-stat population and opportunity definitions from the
+conditional usage experiment. Compare equal-weight rolling counts, fixed
+linear recency, and one ridge challenger on the same admitted player-games
+and histories for QB attempts, RB carries and RB targets. Eight-game windows
+are primary. Four-game windows are sensitivity analyses, with a four-only
+history subgroup. The broader rolling population remains visible through
+the base cohort and coverage counts.
+
+Use nine frozen features: mean prior offensive snap share, pooled player
+share of corresponding original team-game opportunities, most recent two
+snap shares minus the remaining historical mean, changed team since the
+most recent eligible game, current team's mean target-specific volume,
+current team's pooled attempts divided by attempts plus carries, opponent's
+mean target-specific volume faced, home indicator, and elapsed days between
+the target-week first game date and the current team's latest eligible
+game. The last feature measures information age under the embargo. Team
+and opponent windows take the latest four regular-season games across
+season boundaries. Apply the earlier-week and seven-day embargo to all
+histories. Retain explicit zero usage. Reject incomplete chosen histories
+and undefined denominators without imputation or backfill. No target-game
+realized values become predictors. This remains retrospective.
+
+Fit realized usage minus the rolling mean. Center and scale by the
+population standard deviation of training features, dropping constant
+columns, with an unpenalized intercept and a 0.10 penalty on the sum of
+squared standardized coefficients in the mean squared training loss.
+Use binary64 Cholesky on the standardized ridge normal equations. Floor
+the combined forecast at zero and retain fractions of an opportunity.
+Fit the final estimator on 2020-2022. Report those rows as in-sample and
+score 2021 and 2022 separately with fits and preprocessing using only
+earlier seasons. Treat 2023 as reused validation. Withhold 2024-2025
+and the final cohort.
+
+Use the same continuation screens as the conditional usage protocol,
+applied only to eight-game results. Report paired contextual-minus-rolling
+MAE uncertainty as descriptive 95 percent percentile intervals from 2,000
+paired whole-week bootstrap draws, seed 53173, resampling the observed
+2023 weeks with replacement. Recompute row-weighted MAE changes per draw.
+Report weekly results, zero/positive usage, team changes, sparse history,
+pre-floor counts, standardized coefficients and feature correlations.
+Coefficients are descriptive and are not evidence for causal effects.
+
+Use freeze and then evaluate with the pinned catalog SHA-256 and ignored
+receipt directory. The freeze records exact admitted rows, features and
+prior joins through ordered digests, source and runtime identity, and
+coverage. Run one worker, five minutes, 512 MiB peak working set, at most
+40,000 unique labeled player-games and 100 MiB of new private artifacts.
+B1 prospective acquisition and the 2027 pilot retain separate approval.
