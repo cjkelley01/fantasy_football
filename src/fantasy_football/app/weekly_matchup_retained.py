@@ -75,6 +75,21 @@ class WeeklyEvidenceResult(ContractModel):
     )
 
 
+class PrivateWeeklyDelivery(ContractModel):
+    """Exact-request metadata for a private consumer, without odds."""
+
+    request_sha256: Digest
+    state: Literal[
+        "current", "stale", "superseded", "expired", "unsupported",
+        "unavailable", "pending", "unverified",
+    ]
+    reason: str
+    run_id: str | None = None
+    expires_at_utc: datetime | None = None
+    completed_paths: NonnegativeInt | None = None
+    precision_status: Literal["pending_independent_review"] | None = None
+
+
 class SealedWeeklyEvidence(ContractModel):
     content_sha256: Digest
     result: WeeklyEvidenceResult
