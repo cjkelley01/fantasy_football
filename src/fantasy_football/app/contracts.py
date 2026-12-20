@@ -768,7 +768,7 @@ class SnapshotRefreshResult(ContractModel):
     unresolved_capabilities: tuple[str, ...]
 
 
-RunType = Literal["baseline", "manual_scenario", "action_search"]
+RunType = Literal["baseline", "manual_scenario", "action_search", "weekly_matchup_evidence"]
 RunStatus = Literal[
     "queued", "running", "cancel_requested", "completed", "cancelled", "failed",
     "interrupted",

@@ -341,6 +341,57 @@ result and display the evidence scope, as-of time, precision and model
 limitations with an accessible unavailable state. No odds, risk labels,
 automatic calculation, or new run type are part of this evidence checkpoint.
 
+### Private retained weekly result increment
+
+The private run mode binds the fixed lineup evidence, canonical source and
+UTC cutoff to a versioned request containing the scoring/rules digest,
+approved Normal configuration, build, seed and absolute path range.
+The existing coordinator serializes admission and checks the latest source
+under the snapshot write fence. Execution revalidates before drawing and
+after scoring. Each path uses the existing Normal generator and
+authoritative fixed-lineup regular-week composition; it does not simulate
+season progression. The generator still produces its canonical full-horizon
+score tuple to preserve existing scenario identity.
+
+A dedicated private run store accepts only this run kind and cannot be
+attached to application HTTP. One explicitly authorized attempt at a time
+uses at most one worker, 128 paths and the smaller of 30 seconds or the
+existing coordinator budget. Time and cancellation are cooperative at path
+boundaries. The usual result store limits, expiry and terminal transitions
+apply. Exact matching requests attach to a recorded attempt during its
+retention lifetime. No consumer reopening, expired lookup or restart
+automatically submits a replacement. Existing retention can purge an
+attempt and its data. Corrupt, incomplete or wrong-identity payloads are
+withheld. Before kickoff the retained result is labeled against the latest
+saved source; after kickoff or a newer publication its exact identity may
+still be reopened as historical while eligible for retention.
+
+**Statistical proposal, pending independent approval.** For a predeclared
+fixed budget of complete modeled paths, use Bonferroni simultaneous
+Hoeffding intervals for the three Bernoulli event indicators. For event
+count (k), denominator (n), and family error (0.05), clip
+`k/n ± sqrt(log(120) / (2n))` to `[0, 1]`. This
+controls family error under independent paths without requiring the
+within-path indicators to be independent. It is conservative for rare
+events: an observed zero or all-success count does not imply certainty.
+Propose 1,000 fully accounted paths and maximum interval half-width of
+0.05 as a starting evidence screen, subject to decision and calibration
+review. The unapproved display would state modeled probabilities with
+intervals and the frozen lineup assumptions. The 128-path private cap is
+insufficient for that proposed screen. The retained artifact reports
+precision pending independent review and does not store or display these
+proposed intervals. No sequential looks, early precision stop, or
+inheritance of season/paired precision are enabled.
+
+Before widening this envelope, require a separately authorized pinned
+host/workload comparison with startup, submit-to-retained, contention,
+memory and deadline/cancellation observations. Then review authorized
+delivery, worker-count equivalence if expanding beyond serial, and
+held-out matchup calibration with stable absolute path replay. Current
+saved-source eligibility is not verification of live ESPN locks.
+There is no production route, scheduler, event-driven admission or UI
+publication in this increment.
+
 ## 5. Waiver & Trade Intelligence
 
 **Scope and reuse.** Start with Transactions, deterministic discovery, existing legal candidate generation, exact finite-score ordering, unresolved valuation handling, paired evidence and retained compare. Distinguish free-agent execution, conditional waivers, trade merits and manager decisions. Define objectives, constraints and comparison baselines before altering ranks. Only extend replacement value or position/roster strategies on accepted outcomes and approved contracts. Keep source-verified overflow and strict transaction admission rules.
