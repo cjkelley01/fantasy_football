@@ -215,6 +215,13 @@ The initial diagnostic budget above was executed under its separate authorizatio
 
 ## 3. Projection Engine
 
+Run the bounded [saved ESPN benchmark protocol](PROJECTION_ENGINE_PLAN.md#first-saved-espn-benchmark-protocol)
+in parallel with Package 4, with a separate evaluation authorization. Develop
+calibration first, then hybrid and independent projections, then genuine
+future-week, ROS and preseason forecasting and player/game dependence. This
+sequence preserves independent projections as a strategy without blocking
+approved 2027 ESPN-based workflows.
+
 **Scope and reuse.** Implement [Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) stages in order of evidence maturity. Begin with historical weekly ESPN benchmark, a chronological simple baseline, then independent and hybrid point/distribution candidates. Version inputs, player/game identity, scoring signature, features, training output and prediction metadata. Preserve the accepted game-time assumption for existing ESPN weekly projections. Earlier-week, ROS and preseason forecasts require their own as-of features, horizon definitions and backtests. Preserve signed values and genuine zeros, and exclude missing or policy-imputed forecasts from raw error pairs.
 
 **Deliverables.** Frozen cohort and manifest; ESPN benchmark; simple independent and hybrid candidates; repeatable chronological training, tuning and sealed test; per-horizon coverage and calibration reports; provider-neutral seam only if an approved consumer needs it. Compare common cohorts and missingness. For later horizons, deliver separate historical walk-forward evaluation and honest unavailable states before product integration.
@@ -222,6 +229,25 @@ The initial diagnostic budget above was executed under its separate authorizatio
 **Acceptance and exit.** Zero retrospective feature, target, ownership or join leakage in audited runs. Training < validation < sealed test by dated game/season partitions, with thresholds and candidate selection fixed before the test. Evaluate weekly point error, bias, distribution scores and coverage by position, scoring signature and horizon, plus decision impact, cost and reproducibility. Require an agreed non-inferiority/improvement envelope versus incumbent and ESPN on a common supported cohort before promotion. Label exact timing claims correctly. Package 3 can complete with an independently reviewed no-go if no independent or hybrid candidate meets the accepted promotion criteria. Record the rationale and evidence for each evaluated horizon and retain the incumbent wherever the decision is no-go. Independently accept artifact version, rollout/fallback and scientific evidence before using new predictions for manager decisions. Backlog: WR-019, WR-015 for separate live remainder research, WR-021.
 
 ## 4. Weekly Matchup & Roster Intelligence
+
+**Primary increment.** Reuse the verified pregame lineup endpoint across Home,
+My Team and My Matchup. Present saved and exact legal optimal assignments,
+verified direct bench exchanges, projected point differences, source age,
+and blocked or incompatible states. A passed known kickoff makes the saved
+comparison historical. The browser does not authorize lineup edits.
+Deterministic delivery is independent of the weekly probability research.
+
+**Analytical gates.** A weekly win/loss/tie result needs one exact snapshot,
+matchup and scoring boundary, clearly defined saved or optimized lineups,
+stable outcome identity and the league's weekly tie treatment. Require a
+mass-conserving result with unavailable states for unsupported locks, dates or
+coverage, exact simple-league reference cases, held-out matchup calibration,
+and separate sampling uncertainty. Keep marginal player goodness-of-fit apart
+from team-level and matchup validity. Risk labels require evidence for joint
+score distributions and decision impact. Positional and replacement comparisons
+require approved slot, legal available-player population, timing, baseline and
+missingness definitions. None of these claims follows from a deterministic
+point difference.
 
 **Scope and reuse.** Extend My Matchup, My Team and Home with verified-schedule pregame matchup odds and useful lineup and roster explanations. Reuse deterministic legal lineup optimization, source verified locks, observed weekly scores, actual/projection separation, and conditional limitations. Establish approved week/period, tie, dependency and scoring conventions. Define positional strength and roster weaknesses using approved comparison populations, slot eligibility and replacement semantics. Avoid displaying in-progress conditional probabilities until a separate live methodology is accepted.
 

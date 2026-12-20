@@ -16,8 +16,92 @@ Start the weekly benchmark with the [approved ESPN game-time assumption](DATA.md
 | P1 Historical foundation | Reproducible permitted data, league-agnostic player/game identities, audited cross-provider joins, dated context, source versions, scoring reconciliation and as-of inputs. Select storage after workload evidence. |
 | P2 ESPN benchmark | Evaluate eligible player-games using the approved ESPN game-time assumption. Report coverage, missingness, timing limitations and our models' feature cutoffs. Freeze the comparator, cohorts and held-out scoring protocol before evaluation. |
 | P3 Outcome calibration | Compare the existing provisional Normal with residual, distributional and pooled candidates. Evaluate proper scores, coverage, sharpness, tails, decision sensitivity and runtime. Preserve policy-imputed-zero identity and exclude imputation from raw projection pairs. |
-| P4–P5 Independent and hybrid models | Begin with simple chronological baselines; add learned residuals, specialization or ensembles only with measured incremental value and reliability. |
+| P4-P5 Hybrid and independent models | Begin with a bounded hybrid against a simple chronological baseline, then evaluate independent inputs and models with proven feature cutoffs. Add specialization or ensembles only with measured incremental value and reliability. |
 | P6–P8 Components, horizons and dependence | Validate position-specific components, weekly/future-week/ROS/preseason horizons and any within-game or cross-week dependence independently. Keep conditional live remainder research under WR-015. |
 | P9 Promotion | Require approved versioned artifacts, reproducibility, protected holdout, leakage controls, calibration, decision and operational acceptance, monitoring and rollback. Keep training, forecast generation and promotion separate. |
 
 Use free, permitted data first. Verify each source’s access, retention, training and sharing terms before adoption. Avoid name-only joins and holdout reuse. Report negative results and sampling, model and data limitations. CGL replay and simulated outcomes do not establish observed championship calibration. Keep fair comparisons on common populations and cutoffs while making missing coverage visible. No source must replace ESPN for 2027.
+
+## First saved ESPN benchmark protocol
+
+**Input and scope.** Use the retained schema-2 materialization from the
+2024 and 2025 study and its reviewed receipt. Require the pinned dataset
+digest, selected weeks 1, 8, 14 and 17 in each season, one scoring signature,
+and consistent weekly source-1/split-1 projections and source-0/split-1 actuals.
+Inventory coverage, missing pairs, genuine zeros, policy-imputed values and
+positions. Keep signed forecasts and scores. Reconcile the scoring signature
+to the archived settings and inspect component agreement where saved evidence
+supports it. Do not mix scoring formats or treat the returned historical
+configuration as independent proof of game-date rules.
+
+Historical ESPN weekly projections are treated as game-time projections for modeling and evaluation, although their exact pregame publication timestamps cannot be independently verified.
+
+Run the offline, read-only coverage preflight against the approved private
+artifact. Use the digest from the reviewed receipt, not a value copied from an
+unverified file. The preflight parses at most 64 MiB, checks dataset identity,
+ordered nonoverlapping windows and source scope, and emits aggregate counts.
+It neither scores candidates nor authorizes evaluation.
+
+```powershell
+python -m fantasy_football.espn_benchmark_preflight <saved-dataset.json> --dataset-sha256 <reviewed-dataset-digest>
+```
+
+**Temporal protocol.** Train on the four selected 2024 weeks. Use 2025 weeks
+1 and 8 for validation. Freeze configurations and any selected candidate
+before opening the 2025 weeks 14 and 17 final readout. Those weeks already
+contributed to the prior study's aggregate evaluation. Keep this readout
+restricted during this run and label it a repeat benchmark, with no claim
+to a scientifically untouched holdout. Promotion requires a new, genuinely
+unseen chronological holdout approved before opening it. No features other
+than the eligible game-time projection and verified group identifiers enter
+this first comparison. Actuals are labels only. Check that no validation or
+restricted-final rows enter fitting or pooling.
+
+**Predeclared methods.** Point comparator: raw ESPN weekly projection.
+Distribution comparator: current provisional Normal, mean equal to the
+supported raw projection and scale equal to 4.0 plus 0.2 times its absolute
+value, on this raw-pair cohort. Report the actual production numerical
+contract and any deterministic quadrature approximation. Candidates:
+projection-band empirical residuals and position-by-projection empirical
+partial pooling from the existing research library. Fix bin edges 5 and 15,
+a group floor of 100, shrinkage strength 100, density bandwidth floor 0.25,
+and 101 quadrature points where applicable. Distinguish the existing fitted
+Normal residual candidate from the production comparator. The existing
+two-part exploratory evaluator alone cannot execute this protocol faithfully.
+Any offline evaluation adapter must preserve the public research modes and
+prevent the restricted-final partition from entering fitting.
+
+**Decision and budget for approval.** No execution has been authorized.
+Request one serial offline local session capped at ten minutes, one CPU
+worker, one validation pass over the two candidates and one restricted-final
+pass for the selected candidate and comparator, no retries or season paths.
+Stop on a missing pinned artifact, ambiguous scoring or source identity,
+overlapping time partitions, fewer than 500 eligible pairs per partition,
+or exceeded time or resource budget. These counts are adequacy screens,
+not scientific power claims. Report paired MAE, RMSE, bias and CRPS, interval
+coverage and width (50/80/90%), PIT, zero-outcome and tail diagnostics,
+position and projection-band support and runtime. Show decision sensitivity
+only as an offline diagnostic on groups with verified comparable inputs:
+record whether candidate means reverse same-week within-position pair
+ordering and compare those disagreements with realized order, counting ties
+separately. This is not evidence about legal lineup or season decision value.
+
+Advance a candidate to genuinely held-out research only if validation shows
+an improvement in mean CRPS on the paired cohort, with no more than a
+proposed 5-percentage-point increase in absolute 80% or 90% coverage error
+and no material unexplained sign, zero, tail or position deterioration.
+Confirm the direction on the restricted final readout. Display week-level
+variation and sparse strata; a weak, contradictory or underpowered result
+is inconclusive or a no-go. These thresholds require approval before
+evaluation and cannot promote a model. Independent scientific promotion also
+requires untouched evidence, decision impact and runtime assessment, an
+approved model identity, and a tested rollback.
+
+**Later data foundation.** Inventory eligible NFL source terms, versioned
+player and game IDs, schedules, components, scoring reproduction and dated
+roster/usage/injury context before requesting any acquisition. Confirm
+cross-provider joins and as-of provenance before using features. First
+calibrate outcomes, then evaluate hybrid and independent predictions.
+Future-week, ROS and preseason forecasts need true horizon vintages;
+dependence needs joint player/game data and separate validation. No ingestion
+or paid service is part of this protocol.

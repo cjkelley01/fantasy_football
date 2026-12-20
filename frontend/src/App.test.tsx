@@ -400,7 +400,7 @@ test("Matchups separates partial multiweek games, explicit byes and remaining pa
   expect(vi.mocked(fetch).mock.calls.some(([,options])=>options?.method && options.method!=="GET")).toBe(false);
 });
 
-test("My Matchup compares only compatible saved lineup totals",async()=>{
+test.each([true,false])("My Matchup requires compatible saved lineup totals (compatible: %s)",async compatible=>{
   window.history.replaceState(null,"","/league/matchups/my-team");
   const week=snapshot.first_simulation_week;
   mockApi({detail:{...snapshot,live_scoring:{current_scoring_period:week,supported_simulation_week:week,
@@ -414,12 +414,20 @@ test("My Matchup compares only compatible saved lineup totals",async()=>{
     if(!match)return fallback(input,init);
     const team_id=Number(match[1]);
     return response({snapshot_id:snapshot.snapshot_id,canonical_sha256:snapshot.canonical_sha256,
-      team_id,scoring_week:team_id===1?week:week-1,retrieval_finished_at_utc:snapshot.retrieval_finished_at_utc,
-      saved_projected_points:team_id===1?121.25:109.5,saved_starters:[]});
+      team_id,scoring_week:compatible || team_id===1?week:week-1,retrieval_finished_at_utc:snapshot.retrieval_finished_at_utc,
+      saved_projected_points:team_id===1?121.25:109.5,optimized_projected_points:team_id===1?124:110,
+      saved_starters:[],projected_starters:[]});
   });
   render(<App/>);
-  expect(await screen.findByText("A compatible projection for both teams is unavailable.")).toBeVisible();
-  expect(screen.queryByText("Saved lineup projection")).not.toBeInTheDocument();
+  if (compatible) {
+    const totals=await screen.findByRole("table",{name:"Verified pregame lineup totals by team"});
+    expect(within(totals).getByText("124.00")).toBeVisible();
+    expect(within(totals).getByText("110.00")).toBeVisible();
+  } else {
+    expect(await screen.findByText("A compatible projection for both teams is unavailable.")).toBeVisible();
+    expect(screen.queryByRole("table",{name:"Verified pregame lineup totals by team"})).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved lineup projection")).not.toBeInTheDocument();
+  }
 });
 
 test("My Schedule reports a multiweek tie with points for and against from the manager's seat",async()=>{

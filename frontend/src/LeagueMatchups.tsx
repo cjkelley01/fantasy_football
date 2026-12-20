@@ -2,8 +2,8 @@ import {useState} from "react";
 import {joinMatchupResults,isRemainingPeriod} from "./leagueMatchupEvidence";
 import {ManagerSelectionStatus,type useManagerPerspective} from "./ManagerPerspective";
 import {MatchupScoreChart} from "./MatchupScoreChart";
-import {ObservedTeam,useWeeklyLineup} from "./TeamOverview";
-import type {MatchupSummary,RecentLeagueResults,SnapshotSummary,WeeklyLineupDecision} from "./types/api";
+import {LineupFinding,ObservedTeam,useWeeklyLineup} from "./TeamOverview";
+import type {MatchupSummary,RecentLeagueResults,SnapshotSummary} from "./types/api";
 
 type Score=RecentLeagueResults["results"][number];
 type Pairing={id:number; away:number|null; home:number|null; status:string; score?:Score};
@@ -60,14 +60,12 @@ function MatchupCard({pair,teams,featured=false,projections}:{
   </article>;
 }
 
-function SavedMatchupRoster({snapshot,team,pregame,result,error}:{
-  snapshot:SnapshotSummary;team:Team;pregame:boolean;result?:WeeklyLineupDecision;error?:string;
+function SavedMatchupRoster({snapshot,team,lineup}:{
+  snapshot:SnapshotSummary;team:Team;lineup:ReturnType<typeof useWeeklyLineup>;
 }){
   return <div className="matchup-roster">
-    <p className="workspace-panel-note">{!pregame?"Verified weekly projections and lineup changes are unavailable for this period.":
-      error?"Weekly projections or lineup permissions could not be verified.":!result?"Checking saved weekly evidence…":
-      "Pregame player projections and permissions from the selected snapshot."}</p>
-    <ObservedTeam snapshot={snapshot} team={team} lineup={result}/>
+    <ObservedTeam snapshot={snapshot} team={team} lineup={lineup.result}/>
+    <LineupFinding snapshot={snapshot} lineup={lineup}/>
   </div>;
 }
 
@@ -131,7 +129,9 @@ export function LeagueMatchups({snapshot,managerState,view,show,openTransactions
   const awayResult=awayLineup.result;
   const homeResult=homeLineup.result;
   const projections=awayResult && homeResult && Number.isFinite(awayResult.saved_projected_points) &&
-    Number.isFinite(homeResult.saved_projected_points) ? new Map([
+    Number.isFinite(homeResult.saved_projected_points) &&
+    Number.isFinite(awayResult.optimized_projected_points) &&
+    Number.isFinite(homeResult.optimized_projected_points) ? new Map([
       [awayResult.team_id,awayResult.saved_projected_points],[homeResult.team_id,homeResult.saved_projected_points],
     ]) : undefined;
   const rooting=<section className="card matchup-context">
@@ -194,13 +194,22 @@ export function LeagueMatchups({snapshot,managerState,view,show,openTransactions
           <button className="workspace-action" id="matchups-open-transactions" onClick={openTransactions}>Explore roster moves</button></div>
         </div><section className="card"><h2>Matchup evidence</h2><p>Final totals require reconciled scores. Live totals and weekly win probabilities are unavailable here.</p>
           <p>Roster assignments describe the saved snapshot. Player projections and permissions require verified pregame evidence.</p>
+          {projections && awayResult && homeResult && <div className="table-wrap workspace-table"><table>
+            <caption>Verified pregame lineup totals by team</caption>
+            <thead><tr><th scope="col">Team</th><th scope="col">Saved</th><th scope="col">Legal optimal</th></tr></thead>
+            <tbody>{[awayResult, homeResult].map(result => <tr key={result.team_id}>
+              <th scope="row">{teams.get(result.team_id)?.display_name}</th>
+              <td>{result.saved_projected_points.toFixed(2)}</td>
+              <td>{result.optimized_projected_points.toFixed(2)}</td>
+            </tr>)}</tbody>
+          </table></div>}
           {pregame && <p role="status">{projections?"Both totals use the saved starters for this scoring week.":
             awayLineup.error || homeLineup.error || (awayResult && homeResult)?"A compatible projection for both teams is unavailable.":"Checking both saved lineup projections…"}</p>}</section></div>
         {currentRoster && featured?<div className="matchup-rosters">{[featured.away,featured.home].map(id=>{
           const participant=id===null?undefined:teams.get(id);
           const evidence=id===featured.away?awayLineup:homeLineup;
           return participant && <SavedMatchupRoster key={id} team={participant} snapshot={snapshot}
-            pregame={pregame} result={evidence.result} error={evidence.error}/>;
+            lineup={evidence}/>;
         })}</div>:<p className="workspace-panel-note">Current roster and lock evidence cannot describe a different or unresolved matchup period.</p>}
       </section>:view==="schedule"?<>
         <section className="card"><div className="card-head"><h2>My Schedule</h2></div>

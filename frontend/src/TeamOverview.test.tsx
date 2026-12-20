@@ -32,7 +32,7 @@ test.each(["error", "mismatch"])("clears an earlier successful lineup before a f
   vi.spyOn(api, "weeklyLineup").mockResolvedValueOnce(lineup).mockReturnValueOnce(pending);
   const view = render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
   expect(await screen.findByText(/no points gain/)).toBeVisible();
-  expect(screen.queryByRole("table", {name: /Legal projected lineup/})).not.toBeInTheDocument();
+  expect(screen.getByText("Lineup evidence", {selector:"summary"}).closest("details")).not.toHaveAttribute("open");
 
   view.rerender(<TeamOverview
     snapshot={{...snapshot, first_simulation_week: snapshot.first_simulation_week + 1}}
@@ -61,13 +61,27 @@ test("describes a slot reassignment without suggesting a new starter or sit", as
 test("shows the verified improvement, one recommended lineup and the saved roster",async()=>{
   vi.spyOn(api,"weeklyLineup").mockResolvedValue({
     ...lineup,optimized_projected_points:13,projected_starters:[{player_id:102,lineup_slot_id:2,projected_points:13}],
+    bench_alternatives:[{bench_player_id:102,starter_player_id:101,starter_slot_id:2,projected_points:13}],
   });
   render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
   expect(await screen.findByText("Projected gain: 3.00 points.")).toBeVisible();
   expect(screen.getByText("Projected sits: Sanitized Player.")).toBeVisible();
   await userEvent.click(screen.getByText("Legal lineup comparison and evidence"));
   expect(screen.getByRole("table",{name:/Legal projected lineup/})).toBeVisible();
-  expect(screen.queryByRole("table",{name:/Saved starters/})).not.toBeInTheDocument();
+  expect(screen.getByRole("table",{name:/Saved starters/})).toBeVisible();
+  const alternatives=screen.getByRole("table",{name:"Projected points after one legal exchange"});
+  expect(within(alternatives).getByText("+3.00")).toBeVisible();
+});
+
+test("labels a saved comparison after kickoff without suggesting active start or sit changes", async () => {
+  vi.spyOn(api,"weeklyLineup").mockResolvedValue({
+    ...lineup,optimized_projected_points:13,
+    projected_starters:[{player_id:102,lineup_slot_id:2,projected_points:13}],
+    player_context:[{player_id:101,nfl_team:null,nfl_opponent:null,kickoff_utc:"2025-01-01T00:00:00Z"}],
+  });
+  render(<TeamOverview snapshot={snapshot} managerState={managerState}/>);
+  expect(await screen.findByText(/historical pregame comparison/)).toBeVisible();
+  expect(screen.queryByText(/Projected starts:|Projected sits:/)).not.toBeInTheDocument();
 });
 
 test("keeps observed assignments, verified bench projections and a vacant starter in their configured groups",async()=>{
