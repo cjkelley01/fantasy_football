@@ -47,6 +47,7 @@ from fantasy_football.app.service import (
 from fantasy_football.app.weekly_matchup_retained import (
     MAX_WEEKLY_SECONDS,
     WEEKLY_RUN_KIND,
+    PrivateWeeklyDelivery,
     SealedWeeklyEvidence,
     WeeklyEvidenceRequest,
     execute_weekly_evidence,
@@ -61,6 +62,7 @@ from fantasy_football.monte_carlo import (
 from fantasy_football.monte_carlo_parallel import ParallelExecutionConfiguration
 from fantasy_football.monte_carlo_precision import precision_configuration_fingerprint
 from fantasy_football.postseason import PostseasonCapabilityError
+from fantasy_football.snapshot_store import SnapshotStoreError
 
 _ACTIVE = ("queued", "running", "cancel_requested")
 _TERMINAL = ("completed", "cancelled", "failed", "interrupted")
@@ -915,6 +917,62 @@ class BackgroundRunCoordinator:
         else:
             freshness = "current_pregame"
         return retained.run, request, result, freshness
+
+    def query_private_weekly_delivery(
+        self, request: WeeklyEvidenceRequest, *, authorized: bool = False,
+    ) -> PrivateWeeklyDelivery:
+        """Read metadata for exactly one frozen request without scheduling work."""
+        if not self.store.weekly_evidence_only or authorized is not True:
+            raise ApplicationServiceError(
+                "weekly_admission_disabled", "unsupported_configuration",
+                "Weekly evidence requires an authorized private verification store.",
+            )
+        request_json = request.model_dump_json()
+        identity = {"request_sha256": _digest(request_json)}
+        try:
+            run_id = self.store.exact_weekly_attempt(request_json)
+            if run_id is None:
+                try:
+                    verify_weekly_request(self.service, request)
+                except ApplicationServiceError as exc:
+                    return PrivateWeeklyDelivery(
+                        **identity, state="unsupported", reason=exc.code,
+                    )
+                return PrivateWeeklyDelivery(**identity, state="unavailable", reason="no_exact_run")
+            identity["run_id"] = run_id
+            record = self.store.get(run_id)
+            if record.status != "completed":
+                state = "pending" if record.status in _ACTIVE else "unavailable"
+                return PrivateWeeklyDelivery(
+                    **identity, state=state, reason=record.status,
+                    expires_at_utc=record.expires_at_utc,
+                )
+            run, retained_request, result, freshness = self.reopen_weekly_evidence(
+                run_id, authorized=True,
+            )
+            if retained_request != request or run.request_sha256 != identity["request_sha256"]:
+                raise ValueError("Retained weekly result changed during lookup.")
+        except ApplicationServiceError as exc:
+            state = {"run_expired": "expired", "run_not_found": "unavailable"}.get(
+                exc.code, "unverified",
+            )
+            return PrivateWeeklyDelivery(**identity, state=state, reason=exc.code)
+        except (ValueError, SnapshotStoreError):
+            return PrivateWeeklyDelivery(
+                **identity, state="unverified", reason="weekly_result_unverified",
+            )
+        if freshness == "weekly_source_superseded":
+            state = "superseded"
+        elif freshness == "current_pregame" and request.build == self.service.build:
+            state = "current"
+        else:
+            state = "stale"
+            if freshness == "current_pregame":
+                freshness = "weekly_build_incompatible"
+        return PrivateWeeklyDelivery(
+            **identity, state=state, reason=freshness, expires_at_utc=run.expires_at_utc,
+            completed_paths=result.denominator, precision_status=result.precision_status,
+        )
 
     def _compatible_completed_baseline(
         self, row, request: BaselineAnalysisRequest, canonical_sha256: str,

@@ -1,6 +1,7 @@
 """Disposable fixture coverage for the private retained weekly lifecycle."""
 
 from dataclasses import replace
+from datetime import timedelta
 from threading import Event
 
 import pytest
@@ -116,6 +117,48 @@ def test_weekly_retained_exact_reopen_restart_expiry_and_http_isolation(weekly_f
         reopened.close()
 
 
+def test_private_delivery_requires_exact_request_and_never_submits(
+    weekly_fixture, monkeypatch
+):
+    service, request, now, path = weekly_fixture
+    coordinator = _coordinator(service, path)
+    try:
+        query = coordinator.query_private_weekly_delivery
+        with pytest.raises(ApplicationServiceError, match="authorized private"):
+            query(request)
+        assert query(request, authorized=True).reason == "no_exact_run"
+        assert not coordinator.store.list()
+        run = coordinator.ensure_weekly_evidence(request, authorized=True)
+        assert _wait(coordinator.store, run.run_id).status == "completed"
+
+        def unexpected(*args, **kwargs):
+            pytest.fail("A delivery lookup attempted execution or submission.")
+
+        monkeypatch.setattr(coordinator, "_enqueue_locked", unexpected)
+        monkeypatch.setattr(ProvisionalNormalModel, "generate_scenario", unexpected)
+        before = path.read_bytes()
+        summary = query(request, authorized=True)
+        assert summary.state == "current"
+        assert summary.request_sha256 == run.request_sha256
+        assert summary.run_id == run.run_id
+        assert summary.completed_paths == 4
+        assert summary.precision_status == "pending_independent_review"
+        assert "counts" not in summary.model_dump() and "odds" not in summary.model_dump()
+        other = request.model_copy(update={"first_path_index": 12})
+        assert query(other, authorized=True).reason == "no_exact_run"
+        unsupported = request.model_copy(update={"rules_sha256": "0" * 64})
+        assert query(unsupported, authorized=True).state == "unsupported"
+        now[0] = request.matchup.as_of_utc - timedelta(seconds=1)
+        assert query(request, authorized=True).state == "stale"
+        now[0] = run.expires_at_utc
+        expired = query(request, authorized=True)
+        assert expired.state == "expired"
+        assert expired.completed_paths is None
+        assert path.read_bytes() == before
+    finally:
+        coordinator.close()
+
+
 def test_absolute_indices_replay_and_invalid_complete_accounting(weekly_fixture):
     service, request, now, _ = weekly_fixture
     options = {
@@ -177,6 +220,9 @@ def test_supersession_preserves_exact_retained_result_and_blocks_new_attempt(
         stale = coordinator.reopen_weekly_evidence(run.run_id, authorized=True)
         assert stale[:3] == prior[:3]
         assert stale[3] == "weekly_source_superseded"
+        delivery = coordinator.query_private_weekly_delivery(request, authorized=True)
+        assert delivery.state == "superseded"
+        assert delivery.run_id == run.run_id
         with pytest.raises(ApplicationServiceError) as exc:
             coordinator.ensure_weekly_evidence(
                 request.model_copy(update={"first_path_index": 20}), authorized=True
@@ -205,11 +251,17 @@ def test_running_cancellation_retains_no_partial_weekly_payload(
     try:
         run = coordinator.ensure_weekly_evidence(request, authorized=True)
         assert entered.wait(timeout=5)
+        assert coordinator.query_private_weekly_delivery(
+            request, authorized=True,
+        ).state == "pending"
         coordinator.cancel(run.run_id)
         proceed.set()
         finished = _wait(coordinator.store, run.run_id)
         assert finished.status == "cancelled"
         assert not finished.result_available
+        cancelled = coordinator.query_private_weekly_delivery(request, authorized=True)
+        assert cancelled.state == "unavailable"
+        assert cancelled.completed_paths is None
         assert (
             coordinator.ensure_weekly_evidence(request, authorized=True).run_id
             == run.run_id
@@ -230,6 +282,9 @@ def test_retained_weekly_tamper_is_withheld(weekly_fixture):
                 "UPDATE runs SET result_json=json_set(result_json, '$.result.denominator', 2) WHERE run_id=?",
                 (run.run_id,),
             )
+        delivery = coordinator.query_private_weekly_delivery(request, authorized=True)
+        assert delivery.state == "unverified"
+        assert delivery.completed_paths is None
         with pytest.raises(ApplicationServiceError, match="exact weekly result"):
             coordinator.reopen_weekly_evidence(run.run_id, authorized=True)
         assert (
@@ -245,3 +300,12 @@ def test_retained_weekly_tamper_is_withheld(weekly_fixture):
         assert len(coordinator.store.list()) == 1
     finally:
         coordinator.close()
+
+
+@pytest.mark.parametrize(("paths", "expected"), [(128, 0.13675), (1000, 0.04893)])
+def test_review_interval_distinguishes_radius_full_width_and_unobserved_ties(paths, expected):
+    counts = WeeklyCounts(home_win=paths // 2, away_win=paths // 2, tie=0)
+    home, _, tie = proposed_event_intervals(counts, paths)
+    assert home[1] - 0.5 == pytest.approx(expected, abs=1e-5)
+    assert home[1] - home[0] == pytest.approx(2 * expected, abs=2e-5)
+    assert tie == pytest.approx((0., expected), abs=1e-5)

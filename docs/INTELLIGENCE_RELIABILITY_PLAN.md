@@ -395,6 +395,53 @@ saved-source eligibility is not verification of live ESPN locks.
 There is no production route, scheduler, event-driven admission or UI
 publication in this increment.
 
+### Private delivery and fixed-budget review
+
+The private coordinator's exact-request delivery query verifies retained
+evidence through the existing reopen path. The request binds the league,
+season, week, matchup, source digest, cutoff, scoring, saved lineups, model,
+build, seed and absolute path range. The query returns a run reference,
+completed-path count and pending precision review only after verification.
+It exposes no win counts, probabilities or intervals. Current means the
+saved source/build and pregame window qualify for this private lookup;
+precision and empirical acceptance remain separate. Stale, superseded,
+expired, unsupported, unavailable, pending and unverified reads carry
+explicit reasons. No lookup creates a job, substitutes another run,
+renews expiry, or changes public HTTP or browser routing.
+
+For a fixed complete exposure n and independent Bernoulli indicators across
+paths for each event, the Hoeffding tail bound plus a union bound over the
+three events gives the review-only simultaneous 95% radius
+sqrt(log(120)/(2*n)). Dependence among the three outcomes inside one path
+is expected and does not invalidate that union bound. Home, away and tie
+must partition exactly the same complete paths. At n=1,000 the radius is
+0.04893, with interior full width about 0.09785 before clipping. A radius of
+0.05 requires at least 958 paths; an interior width of 0.05 requires at
+least 3,830. At the existing private ceiling of 128 paths the radius is
+about 0.137. Zero observed ties retain a positive upper bound. An
+authoritative structural impossibility, if established, needs its own
+rule and must not be inferred from finite zero counts.
+
+The built-in Normal generator uses a distinct absolute path coordinate
+with fixed player/week coordinates and common seeds where reuse is
+intentional. Replay, worker partitioning and scenario sharing preserve
+identities. The fixed-budget bound still relies on a pseudorandom
+independent-path modeling assumption. Source inspection and parity alone
+cannot establish stochastic independence or empirical calibration. Never
+combine repeated seeds/indices or count paired arms as extra exposure.
+This review applies to a single fixed look, with no change to season or
+paired/progressive inference.
+
+Propose +/-0.05 radius as an initial coarse review threshold, contingent
+on independent numerical approval, eligible delivery and representative
+latency/resource review. Use complete requested exposure only. Keep rare
+events labeled as unobserved at that exposure, distinguish a clipped bound
+from model calibration, and withhold decision-grade claims for unresolved
+differences. Manager-facing publication additionally requires held-out
+matchup outcomes with predeclared scoring identity, calibration metrics,
+tie coverage and source/lineup vintage. The private 128-path ceiling and
+its current execution policy remain in force.
+
 ## 5. Waiver & Trade Intelligence
 
 **Scope and reuse.** Start with Transactions, deterministic discovery, existing legal candidate generation, exact finite-score ordering, unresolved valuation handling, paired evidence and retained compare. Distinguish free-agent execution, conditional waivers, trade merits and manager decisions. Define objectives, constraints and comparison baselines before altering ranks. Only extend replacement value or position/roster strategies on accepted outcomes and approved contracts. Keep source-verified overflow and strict transaction admission rules.
