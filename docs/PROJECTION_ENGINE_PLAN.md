@@ -119,3 +119,49 @@ calibrate outcomes, then evaluate hybrid and independent predictions.
 Future-week, ROS and preseason forecasts need true horizon vintages;
 dependence needs joint player/game data and separate validation. No ingestion
 or paid service is part of this protocol.
+
+## Track B private NFL catalog pilot
+
+Track B starts independently of the approved saved ESPN outcome research.
+The audited 2024-2025 pilot uses only weekly player and team statistics,
+weekly roster rows, PFR snap counts, schedules and one nflverse player
+identity asset. The release-specific source inventory is kept with the
+private copies. Attribute nflverse and the upstream provider. The pilot
+assets use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+recheck each asset before a new intake. Keep raw payloads, manifests,
+catalogs and receipts under ignored private output paths.
+
+The [offline catalog builder](../src/fantasy_football/nfl_research_catalog.py)
+verifies the pinned length and SHA-256 of each compressed asset before
+creating a fresh SQLite database. Use `python -m
+fantasy_football.nfl_research_catalog <private-source-dir> <new-private-db>`.
+It writes strict typed player-game, team-game, schedule, roster-week,
+snap-count and identity tables with exact source file and row references.
+It never downloads, modifies raw assets or opens the fantasy snapshot store.
+Each rebuild binds the source revision, schema and versioned scoring transform.
+Changed source bytes need a new manifest and output database. Missing values
+stay null. Audit missing keys and joins before using a table. GSIS joins to
+ESPN or PFR only when both sides of the mapping are unique. Preserve
+unmapped identities and flag disagreements without name-only fallback.
+Scoring reconciliation checks exact decimal component weights against
+published nflfastR PPR. It does not establish CGL custom, defense or kicker
+scoring equivalence.
+
+The catalog stores the source game date and listed time, HTTP asset revision
+metadata where pinned and local observation time separately. For the pilot
+temporal audit, an earlier game date is eligible only as a retrospective
+candidate. The separately reported byte-observation check compares recorded
+availability against a UTC cutoff. The currently returned historical files
+do not establish pregame availability. Production features will require
+actual point-in-time evidence or an independently accepted retrospective
+availability policy. No date conversion invents a historical publish time.
+
+For a separately approved expansion, start with 2020 onward and check
+coverage and schema continuity before broadening. Keep older seasons only
+where they improve validation or support sparse populations. Establish
+simple rolling and recency baselines, then opportunity and efficiency,
+team/opponent context, time-bound role/availability, position distributions,
+and justified regression or machine learning. Compare independent and
+ESPN hybrid inputs on the same cohort and forecast cutoff. Treat player
+and game dependence, ROS and preseason horizons as distinct research
+questions. This pilot authorizes no model fitting or forecast promotion.
