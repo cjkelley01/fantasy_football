@@ -407,7 +407,11 @@ saved source/build and pregame window qualify for this private lookup;
 precision and empirical acceptance remain separate. Stale, superseded,
 expired, unsupported, unavailable, pending and unverified reads carry
 explicit reasons. No lookup creates a job, substitutes another run,
-renews expiry, or changes public HTTP or browser routing.
+renews expiry, or changes public HTTP or browser routing. With no exact
+attempt, reject an unsupported frozen identity first, then check the
+pregame window, then the latest saved source. Only an eligible request
+without an exact attempt reports no exact run. These statuses do not
+assign a run ID or completed exposure.
 
 For a fixed complete exposure n and independent Bernoulli indicators across
 paths for each event, the Hoeffding tail bound plus a union bound over the

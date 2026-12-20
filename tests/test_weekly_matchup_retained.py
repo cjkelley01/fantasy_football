@@ -159,6 +159,51 @@ def test_private_delivery_requires_exact_request_and_never_submits(
         coordinator.close()
 
 
+@pytest.mark.parametrize(
+    ("closed", "newer", "invalid", "state", "reason"),
+    [
+        (False, False, False, "unavailable", "no_exact_run"),
+        (True, False, False, "stale", "weekly_pregame_window_unavailable"),
+        (False, True, False, "superseded", "weekly_source_superseded"),
+        (True, True, False, "stale", "weekly_pregame_window_unavailable"),
+        (False, False, True, "unsupported", "weekly_request_unverified"),
+        (True, True, True, "unsupported", "weekly_request_unverified"),
+    ],
+)
+def test_weekly_absent_attempt_checks_frozen_identity_then_window_then_source(
+    weekly_fixture, monkeypatch, closed, newer, invalid, state, reason,
+):
+    service, request, now, path = weekly_fixture
+    if closed:
+        now[0] = request.matchup.first_starter_kickoff_utc
+    if newer:
+        store = service.dependencies.store
+        initial = store.verify(request.snapshot.snapshot_id)
+        monkeypatch.setattr(
+            store, "newest_metadata",
+            lambda *_args: replace(initial, snapshot_id="newer-source"),
+        )
+    if invalid:
+        request = request.model_copy(update={"rules_sha256": "0" * 64})
+    coordinator = _coordinator(service, path)
+    try:
+        def unexpected(*args, **kwargs):
+            pytest.fail("An absent attempt lookup initiated work.")
+
+        monkeypatch.setattr(coordinator, "_enqueue_locked", unexpected)
+        monkeypatch.setattr(ProvisionalNormalModel, "generate_scenario", unexpected)
+        before = path.read_bytes()
+        delivery = coordinator.query_private_weekly_delivery(request, authorized=True)
+        assert (delivery.state, delivery.reason) == (state, reason)
+        assert delivery.run_id is None
+        assert delivery.expires_at_utc is None
+        assert delivery.completed_paths is None
+        assert not coordinator.store.list()
+        assert path.read_bytes() == before
+    finally:
+        coordinator.close()
+
+
 def test_absolute_indices_replay_and_invalid_complete_accounting(weekly_fixture):
     service, request, now, _ = weekly_fixture
     options = {

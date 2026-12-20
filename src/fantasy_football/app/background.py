@@ -938,6 +938,13 @@ class BackgroundRunCoordinator:
                     return PrivateWeeklyDelivery(
                         **identity, state="unsupported", reason=exc.code,
                     )
+                # Verify the frozen request first. The current check gives the
+                # pregame window precedence over source supersession.
+                try:
+                    require_weekly_current(self.service, request, _now())
+                except ApplicationServiceError as exc:
+                    state = "superseded" if exc.code == "weekly_source_superseded" else "stale"
+                    return PrivateWeeklyDelivery(**identity, state=state, reason=exc.code)
                 return PrivateWeeklyDelivery(**identity, state="unavailable", reason="no_exact_run")
             identity["run_id"] = run_id
             record = self.store.get(run_id)
