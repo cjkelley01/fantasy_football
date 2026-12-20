@@ -257,3 +257,60 @@ existing ignored receipt directory. Freeze performs no forecasting. Evaluate
 requires the same cohort and code digests and writes an exclusive start receipt
 before computing metrics. Resource measurement for this bounded runner uses
 Windows process peak working set.
+
+### Track B component comparison
+
+The first bounded retrospective comparison in PR #311 found no consistently
+better alternative to direct rolling full-PPR points. Rolling stays the
+research incumbent. Its private execution receipts and reviewed source
+establish local reproducibility only. Historical CGL reconciliation and
+current league-specific scoring compatibility remain separate gates.
+
+The independently accepted follow-up compares the same direct rolling mean
+against one component challenger, separately on identical four- and
+eight-game cohorts. The [offline runner](../src/fantasy_football/nfl_ppr_components.py)
+uses exact rational arithmetic. Observed signed full-PPR points are the sum
+of modeled volume-driven points, explicit event points and a residual.
+Each scoring field contributes once. For QB, volume-driven production is
+passing yards on positive attempts and rushing yards on positive carries.
+For RB, WR and TE, it is rushing yards on positive carries, receptions on
+positive targets, and receiving yards on positive receptions and targets.
+The residual retains the signed contribution of all remaining non-event
+production, including nonzero yardage with a zero denominator and
+cross-position production outside the modeled channels.
+
+Forecast attempts, carries and targets with fixed most-recent-first weights
+N through 1. Use pooled yards per attempt, yards per carry, receptions per
+target and yards per reception as applicable. Pool numerators only on rows
+with positive corresponding denominators. Forecast receiving yards from
+projected receptions. A zero pooled denominator gives zero forecast for
+that channel. Equal-weight historical means forecast the explicit event
+components (all touchdowns including special teams, interceptions, lost
+fumbles and two-point conversions) and the independently partitioned
+residual. No signed points are clipped.
+
+The runner takes the latest N prior regular-season player-games after a
+strict earlier-week and seven-day date embargo from the target week's
+earliest game. It excludes incomplete and position-mixed selected windows
+without backfill, all-zero modeled-volume histories and unresolved targets.
+Contradictory joins, duplicate identities and scoring disagreement stop
+execution. The embargo is retrospective and does not authenticate source
+revision availability. The common cohort excludes players without observed
+target-season player-game evidence, so results do not measure availability.
+
+Use 2020-2022 for development and 2023 as reused validation. Report pooled
+and weekly MAE, RMSE, signed error and paired absolute-error changes by
+position/window, with volume, event and residual diagnostics. Additional
+research requires all three thresholds: MAE improvement of at least 0.10
+points and 2 percent, RMSE deterioration no greater than 2 percent and
+lower weekly MAE in at least two-thirds of comparable 2023 weeks.
+These gates do not justify promotion. Keep 2024-2025 as previously inspected
+evidence and preserve an independently controlled final cohort.
+
+Run the component module with the same positional command structure as
+the baseline runner. Freeze before scoring and verify its exact reproduction
+before evaluating. The receipt records catalog and cohort digests,
+scoring and implementation hashes, policy and Python/SQLite versions.
+One offline evaluation is authorized with one worker, five minutes,
+512 MiB peak working set, 40,000 unique labeled player-games and 100 MiB
+of new private artifacts. Keep raw evidence and receipts out of Git.
