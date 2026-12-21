@@ -114,6 +114,10 @@ export const api = {
     postJson<FocusedAcquisitionCheck>("/api/v1/analyses/acquisition-check", {
       canonical_sha256: snapshot.canonical_sha256, analysis,
     }, signal),
+  submitFocusedAcquisition:(analysis:ActionSearchRequest,evidence:FocusedAcquisitionCheck,signal?:AbortSignal)=>
+    postJson<BackgroundRunSubmission>("/api/v1/runs/focused-acquisition",{
+      analysis,canonical_sha256:evidence.canonical_sha256,request_sha256:evidence.request_sha256,build:evidence.build,
+    },signal),
   submitActionSearch:(request:ActionSearchRequest,signal?:AbortSignal)=>postJson<BackgroundRunSubmission>("/api/v1/runs/action-search",request,signal),
   progress:(runId:string,signal?:AbortSignal)=>getJson<BackgroundProgress>(`/api/v1/runs/${encodeURIComponent(runId)}/progress`,signal),
   cancelRun:(runId:string,signal?:AbortSignal)=>postJson<BackgroundRunRecord>(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`,{},signal),

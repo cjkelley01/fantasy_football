@@ -293,14 +293,17 @@ test("submits only the selected acquisition and drop, after explicit manager act
   expect(fetch).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button",{name:"Check this move"}));
   expect(await screen.findByText(/Legal if claim succeeds/)).toBeVisible();
-  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/action-search"))).toHaveLength(0);
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
   await user.click(screen.getByRole("button",{name:"Analyze this move"}));
-  const request=fetch.mock.calls.find(([url])=>String(url).endsWith("/runs/action-search"));
+  const request=fetch.mock.calls.find(([url])=>String(url).endsWith("/runs/focused-acquisition"));
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
-    snapshot:{snapshot_id:eligible.snapshot_id},
-    candidate_search:{requesting_team_id:2,action_families:["acquisition"],
-      action_orderings:["standalone_acquisition"],acquisition_player_ids:[401],eligible_drop_player_ids:[201]},
-    resources:{worker_count:1,simulation_path_budget:125,wall_clock_seconds:30},
+    canonical_sha256:eligible.canonical_sha256,request_sha256:activeRun.request_sha256,build:activeRun.build,
+    analysis:{
+      snapshot:{snapshot_id:eligible.snapshot_id},simulation:{use_observed_current_week_lineup:false},
+      candidate_search:{exact_standalone_acquisition:true,requesting_team_id:2,action_families:["acquisition"],
+        action_orderings:["standalone_acquisition"],acquisition_player_ids:[401],eligible_drop_player_ids:[201]},
+      resources:{worker_count:1,simulation_path_budget:125,wall_clock_seconds:30},
+    },
   });
   expect(await screen.findByText("Acquisition analysis running.")).toBeVisible();
   await user.click(await screen.findByRole("button",{name:"View saved acquisition analysis"},{timeout:2500}));
@@ -431,7 +434,7 @@ test.each(["retry","detach"])("recovers the original accepted acquisition after 
     expect(screen.getByRole("button",{name:/Available Receiver/})).toBeEnabled();
     expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
   }
-  expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && String(url).endsWith("/runs/action-search"))).toHaveLength(1);
+  expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(1);
 });
 
 
@@ -447,7 +450,7 @@ test("withholds an ineligible draft and discards its evidence when the drop chan
   expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
   await user.selectOptions(screen.getByLabelText("Player to drop"),"");
   expect(screen.queryByText(/Selected add\/drop: Ineligible/)).not.toBeInTheDocument();
-  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/action-search"))).toHaveLength(0);
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
 });
 
 
@@ -464,6 +467,46 @@ test.each([[403,"The local service denied this check."],[422,"Select the latest 
     await user.click(screen.getByRole("button",{name:"Check this move"}));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
-    expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/action-search"))).toHaveLength(0);
+    expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
   },
 );
+
+
+test.each(["manager","snapshot"])("discarding evidence when the %s changes prevents submission",async context=>{
+  const eligible={...live,live_scoring:undefined};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(()=>reply(checkedMove(eligible)));
+  const user=userEvent.setup();
+  const openResult=vi.fn();
+  const view=render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  expect(await screen.findByText(/Legal on saved roster/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeEnabled();
+  view.rerender(<AcquisitionWorkspace snapshot={context==="snapshot"?{
+    ...eligible,snapshot_id:"newer-source",canonical_sha256:"f".repeat(64),
+  }:eligible} team={context==="manager"?1:2} openResult={openResult}/>);
+  expect(screen.queryByText(/Legal on saved roster/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
+});
+
+test("a stale source at submission invalidates the checked draft and is not retried",async()=>{
+  const eligible={...live,live_scoring:undefined};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(url=>String(url).endsWith("/acquisition-check")
+    ?reply(checkedMove(eligible))
+    :Promise.resolve(new Response(JSON.stringify({error:{
+      code:"focused_acquisition_source_stale",message:"Select the latest saved snapshot.",
+    }}),{status:422})));
+  const user=userEvent.setup(),openResult=vi.fn();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  await screen.findByText(/Legal on saved roster/);
+  await user.click(screen.getByRole("button",{name:"Analyze this move"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Select the latest saved snapshot.");
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(openResult).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

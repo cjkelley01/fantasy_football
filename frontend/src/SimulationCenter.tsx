@@ -37,8 +37,8 @@ export function focusedAcquisitionRequest(snapshot:SnapshotSummary, team:number,
     evaluationMode:"fixed", minimumFinalists:1, candidateLimit:20, evaluationLimit:4,
     wallClock:30, responseLimit:20,
   });
-  return {...request, candidate_search:{...request.candidate_search,
-    eligible_drop_player_ids:drop===null?[]:[drop]},
+  return {...request, simulation:{...request.simulation,use_observed_current_week_lineup:false},
+    candidate_search:{...request.candidate_search, exact_standalone_acquisition:true, eligible_drop_player_ids:drop===null?[]:[drop]},
     resources:{...request.resources, simulation_path_budget:125}};
 }
 

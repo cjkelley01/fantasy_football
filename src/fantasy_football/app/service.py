@@ -1336,7 +1336,8 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         selection = request.candidate_search
         drops = selection.eligible_drop_player_ids
         if (
-            selection.action_families != ("acquisition",)
+            not selection.exact_standalone_acquisition
+            or selection.action_families != ("acquisition",)
             or selection.action_orderings != ("standalone_acquisition",)
             or len(selection.acquisition_player_ids) != 1
             or drops is None or len(drops) > 1
@@ -1381,6 +1382,8 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             enumeration = enumerate_immediate_acquisition_candidates(
                 snapshot, state, ImmediateAcquisitionSearchConfiguration(
                     selection.requesting_team_id, (add,), drops,
+                    include_add_only=not drops,
+                    include_drop_and_add=bool(drops),
                     acquisition_status_filter=(
                         None if selection.acquisition_status_filter is None else tuple(
                             AcquisitionAvailability(item) for item in selection.acquisition_status_filter
@@ -1414,7 +1417,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
                         if enumeration.coverage.player_exclusions
                         else "The saved evidence contains no supported destination for this selection."
                     ),
-                ) for drop in (None, *drops)
+                ) for drop in (drops or (None,))
             )
         return FocusedAcquisitionCheck(
             snapshot=SnapshotSelector(snapshot_id=snapshot.snapshot_id, league_id=snapshot.league_id, season=snapshot.season),
@@ -1458,6 +1461,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             ),
             waiver_boundary=WaiverBoundaryPolicy(candidate.waiver_boundary),
             protected_player_ids=candidate.protected_player_ids,
+            exact_standalone_acquisition=candidate.exact_standalone_acquisition,
         )
         sampling = request.sampling
         search_config = SearchOrchestrationConfiguration(

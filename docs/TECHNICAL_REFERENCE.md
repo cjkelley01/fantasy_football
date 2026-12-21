@@ -623,6 +623,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
+| POST | `/api/v1/runs/focused-acquisition` | `FocusedAcquisitionSubmissionRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/analyses/action-search` | `ActionSearchRequest` | `ActionSearchResult` | 200 |
 | POST | `/api/v1/runs/baseline` | `BaselineAnalysisRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/runs/baseline/ensure` | `BaselineAnalysisRequest` | `BaselineAdmission` | 200 reused, 202 queued |
@@ -774,10 +775,14 @@ boundary, then reuses initial-state and legal candidate enumeration without
 starting a valuation or creating a run. The response binds league, season,
 snapshot, team, acquired player, request JSON digest and service build.
 Each modeled destination carries its own disposition, reason and assumptions.
-A nominated drop can be ineligible even when another destination or add-only
-plan is legal. The manager-facing builder enables analysis only for an
-eligible selected move. The accepted background route still enforces its
-own authority and existing resource policy. Opening retained evidence
+The exact standalone scope contains one add and either its nominated drop
+or no drop. A checked add/drop never produces add-only candidates. Different
+legal destination slots may still be evaluated for that same transaction.
+The submission includes the checked request digest, canonical source digest
+and build. The coordinator verifies request identity and rechecks eligibility,
+latest saved source and full-week support under the source write fence
+through durable admission. Focused requests cannot use ordinary action-search
+submission. The existing worker and resource policy applies. Opening retained evidence
 performs read-only queries. This contract is hypothetical and grants no
 permission to submit transactions to ESPN.
 

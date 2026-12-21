@@ -238,10 +238,10 @@ operations** in the header opens monitoring and run history.
 
 Open **Transactions > Waivers & Free Agents**, stage a player, and choose
 a drop if needed. Select **Check this move** to inspect saved-roster
-eligibility, legal destinations, and any blocked or unresolved alternatives.
-A waiver option assumes a successful claim. Review the source and
-assumptions, then choose **Analyze this move** to submit only the bounded
-hypothetical analysis. Make any actual roster transaction in ESPN.
+eligibility and destinations for that exact add with the selected drop, if
+any. A waiver option assumes a successful claim. Choose **Analyze this move**
+to submit the bounded hypothetical analysis. If the checked draft or saved
+source changes, check the move again before submitting. Make any actual roster transaction in ESPN.
 
 Open the completed analysis to inspect ranking, evaluated coverage and
 assumptions. If ranking is unresolved, the saved result does not establish

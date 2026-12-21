@@ -32,9 +32,18 @@ function recovery(key: string): AcceptedIdentity | undefined {
 
 const finished = new Set(["completed","failed","cancelled","interrupted"]);
 
-export function AcquisitionWorkspace({snapshot, team, openResult}:{
+type AcquisitionProps = {
   snapshot:SnapshotSummary; team?:number; openResult:(record:BackgroundRunRecord)=>void;
-}) {
+};
+
+export function AcquisitionWorkspace(props:AcquisitionProps) {
+  const {snapshot,team}=props;
+  return <AcquisitionDraft key={JSON.stringify([
+    snapshot.league_id,snapshot.season,snapshot.snapshot_id,snapshot.canonical_sha256,team,
+  ])} {...props}/>;
+}
+
+function AcquisitionDraft({snapshot,team,openResult}:AcquisitionProps) {
   const [query,setQuery] = useState("");
   const [position,setPosition] = useState("");
   const [limit,setLimit] = useState(20);
@@ -123,8 +132,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
           evidence.snapshot.season!==snapshot.season || evidence.canonical_sha256!==snapshot.canonical_sha256 ||
           evidence.requesting_team_id!==team || evidence.acquired_player_id!==add.player_id ||
           !/^[a-f0-9]{64}$/.test(evidence.request_sha256) ||
-          evidence.options.some(option=>option.dropped_player_id!==null &&
-            option.dropped_player_id!==selectedDrop?.player_id)) {
+          evidence.options.some(option=>option.dropped_player_id!==(selectedDrop?.player_id ?? null))) {
         throw new Error("The eligibility evidence does not match this draft.");
       }
       setCheck({request,evidence});
@@ -142,7 +150,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
     submission.current=controller;
     setBusy(true);setError(undefined);setRun(undefined);setRunId(undefined);
     try {
-      const accepted=await api.submitActionSearch(check.request,controller.signal);
+      const accepted=await api.submitFocusedAcquisition(check.request,check.evidence,controller.signal);
       if (controller.signal.aborted) return;
       if (accepted.run_type!=="action_search") throw new Error("The submitted run has an unexpected analysis type.");
       const identity={runId:accepted.run_id,requestSha:check.evidence.request_sha256,build:check.evidence.build};
@@ -150,7 +158,10 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
       sessionStorage.setItem(recoveryKey,JSON.stringify(identity));
       setRunId(accepted.run_id);
     } catch (reason) {
-      if (!controller.signal.aborted) setError(reason instanceof Error?reason.message:"Submission could not be confirmed. Check Saved Analyses before repeating it.");
+      if (!controller.signal.aborted) {
+        setCheck(undefined);
+        setError(reason instanceof Error?reason.message:"Submission could not be confirmed. Check Saved Analyses before repeating it.");
+      }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
       if (submission.current===controller) submission.current=null;

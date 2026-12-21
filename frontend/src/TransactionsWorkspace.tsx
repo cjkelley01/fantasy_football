@@ -94,7 +94,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
       <button type="button" onClick={()=>navigate("discover")}>Find a trade</button>
       <button type="button" onClick={()=>navigate("evaluate")}>Build a trade</button>
     </section>}
-    {view==="waivers" && <AcquisitionWorkspace key={JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256,managerTeamId])} snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
+    {view==="waivers" && <AcquisitionWorkspace snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
     <div hidden={view!=="discover"}>
       <OpportunityExplorer snapshot={snapshot} runs={runs} runListStatus={runListStatus} embedded
         managerTeamId={managerTeamId} onHandoff={handoff}

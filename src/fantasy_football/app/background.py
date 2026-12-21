@@ -28,6 +28,7 @@ from fantasy_football.app.contracts import (
     BackgroundRunSubmission,
     BaselineAdmission,
     BaselineAnalysisRequest,
+    FocusedAcquisitionSubmissionRequest,
     BaselineAnalysisResult,
     BuildProvenance,
     CandidateActionDetail,
@@ -848,6 +849,14 @@ class BackgroundRunCoordinator:
         submission, _ = self._submit(run_type, request, reuse_baseline=False)
         return submission
 
+    def submit_checked_acquisition(
+        self, checked: FocusedAcquisitionSubmissionRequest,
+    ) -> BackgroundRunSubmission:
+        submission, _ = self._submit(
+            "action_search", checked.analysis, reuse_baseline=False, checked_acquisition=checked,
+        )
+        return submission
+
     def ensure_baseline(self, request: BaselineAnalysisRequest, *, automatic: bool = False) -> BaselineAdmission:
         submission, reused = self._submit("baseline", request, reuse_baseline=True, automatic=automatic)
         return BaselineAdmission(**submission.model_dump(), reused=reused)
@@ -1020,7 +1029,14 @@ class BackgroundRunCoordinator:
     def _submit(
         self, run_type: Literal["baseline", "manual_scenario", "action_search"],
         request, *, reuse_baseline: bool, automatic: bool = False,
+        checked_acquisition: FocusedAcquisitionSubmissionRequest | None = None,
     ) -> tuple[BackgroundRunSubmission, bool]:
+        if run_type == "action_search" and request.candidate_search.exact_standalone_acquisition:
+            if checked_acquisition is None:
+                raise ApplicationServiceError(
+                    "focused_acquisition_check_required", "invalid_request",
+                    "Submit the exact focused acquisition with its checked evidence.",
+                )
         loaded = self._validate(run_type, request)
         overflow_identity = None
         if run_type == "baseline":
@@ -1046,6 +1062,33 @@ class BackgroundRunCoordinator:
                         ), True
             if self.store.active_count() >= self.policy.maximum_active_runs + self.policy.maximum_pending_runs:
                 raise ApplicationServiceError("background_queue_full", "resource_exhausted", "The bounded background run queue is full.")
+            if checked_acquisition is not None:
+                snapshot_store = self.service.dependencies.store
+                if Path(self.store.path).resolve() == snapshot_store.path.resolve():
+                    raise ApplicationServiceError(
+                        "focused_acquisition_store_unsupported", "unsupported_configuration",
+                        "Focused acquisition admission requires separate source and run stores.",
+                    )
+                if (
+                    checked_acquisition.request_sha256 != _digest(payload)
+                    or checked_acquisition.build != self.service.build
+                ):
+                    raise ApplicationServiceError(
+                        "focused_acquisition_check_mismatch", "invalid_request",
+                        "The analysis request or build changed after the eligibility check.",
+                    )
+                with closing(snapshot_store._connect()) as connection, connection:
+                    # Hold the same source write fence used for weekly admission
+                    # through the durable run insert.
+                    connection.execute("BEGIN IMMEDIATE")
+                    verified = self.service.check_focused_acquisition(checked_acquisition)
+                    if not any(option.disposition in ("authorized_immediate", "conditional_waiver")
+                               for option in verified.options):
+                        raise ApplicationServiceError(
+                            "focused_acquisition_ineligible", "unsupported_configuration",
+                            "The checked move has no legal or conditionally legal destination.",
+                        )
+                    return self._enqueue_locked(run_type, request, automatic=automatic), False
             return self._enqueue_locked(run_type, request, automatic=automatic), False
 
     def _enqueue_locked(
