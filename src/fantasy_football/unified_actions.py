@@ -123,6 +123,7 @@ class UnifiedActionSearchConfiguration:
     protected_player_ids: tuple[int, ...] = ()
     screening: TradeScreeningConfiguration | None = None
     maximum_completed_paths: int | None = None
+    exact_standalone_acquisition: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,9 +336,19 @@ def _validate_configuration(
         _fail("standalone chain maximum exceeds maximum_total_action_count")
     if ActionOrdering.CHAIN_THEN_ACQUISITION in orderings and configuration.maximum_trade_chain_length + 1 > configuration.maximum_total_action_count:
         _fail("chain-then-acquisition maximum exceeds maximum_total_action_count")
+    if configuration.exact_standalone_acquisition and (
+        families != (ActionFamily.ACQUISITION,)
+        or orderings != (ActionOrdering.STANDALONE_ACQUISITION,)
+        or len(configuration.acquisition_player_ids) != 1
+        or configuration.eligible_drop_player_ids is None
+        or len(configuration.eligible_drop_player_ids) > 1
+        or configuration.protected_player_ids
+    ):
+        _fail("exact standalone acquisition requires one add and zero or one nominated drop")
     baseline = hashlib.sha256(state_to_json(state, snapshot).encode()).hexdigest()
     normalized = {
         "contract": "m5.7-unified-action-search-v1",
+        **({"exact_standalone_acquisition": True} if configuration.exact_standalone_acquisition else {}),
         "snapshot_id": snapshot.snapshot_id,
         "baseline_state_sha256": baseline,
         "requesting_team_id": configuration.requesting_team_id,
@@ -397,8 +408,8 @@ def _acquisition_configuration(
         configuration.requesting_team_id,
         configuration.acquisition_player_ids,
         drops,
-        True,
-        True,
+        not configuration.exact_standalone_acquisition or not configuration.eligible_drop_player_ids,
+        not configuration.exact_standalone_acquisition or bool(configuration.eligible_drop_player_ids),
         configuration.acquisition_status_filter,
         configuration.waiver_boundary,
     )

@@ -263,11 +263,26 @@ test("opens a canonical structural exchange without manufacturing a scoring week
 });
 
 
+function checkedMove(snapshot: SnapshotSummary, disposition="authorized_immediate") {
+  return {
+    snapshot:{snapshot_id:snapshot.snapshot_id,league_id:snapshot.league_id,season:snapshot.season},
+    canonical_sha256:snapshot.canonical_sha256,requesting_team_id:2,acquired_player_id:401,
+    request_sha256:activeRun.request_sha256,build:activeRun.build,
+    options:[{dropped_player_id:201,destination_slot_id:2,disposition,reason:null,assumptions:[]}],
+  };
+}
+
 test("submits only the selected acquisition and drop, after explicit manager action", async()=>{
   const waiver={...live.players.at(-1)!,display_name:"Waiver Receiver",acquisition_status:"WAIVERS" as const};
   const eligible={...live,players:[...live.players.slice(0,-1),waiver],live_scoring:undefined};
-  const saved={...activeRun,snapshot_id:eligible.snapshot_id,run_type:"action_search",status:"completed",result_available:true};
-  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(()=>reply(saved));
+  const saved={...activeRun,snapshot_id:eligible.snapshot_id,run_type:"action_search",status:"completed",result_available:true,
+    action_search_context:{requesting_team_id:2,includes_acquisitions:true}};
+  let observations=0;
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>{
+    if(String(input).endsWith("/acquisition-check")) return reply(checkedMove(eligible,"conditional_waiver"));
+    if(init?.method==="POST") return reply(saved);
+    return reply(++observations===1?{...saved,status:"running",action_search_context:null}:saved);
+  });
   const openResult=vi.fn(),user=userEvent.setup();
   render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
   expect(fetch).not.toHaveBeenCalled();
@@ -276,15 +291,22 @@ test("submits only the selected acquisition and drop, after explicit manager act
   await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
   expect(screen.getByText(/Claim success is unknown/)).toBeVisible();
   expect(fetch).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  expect(await screen.findByText(/Legal if claim succeeds/)).toBeVisible();
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
   await user.click(screen.getByRole("button",{name:"Analyze this move"}));
-  const request=fetch.mock.calls.find(([,init])=>init?.method==="POST");
+  const request=fetch.mock.calls.find(([url])=>String(url).endsWith("/runs/focused-acquisition"));
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
-    snapshot:{snapshot_id:eligible.snapshot_id},
-    candidate_search:{requesting_team_id:2,action_families:["acquisition"],
-      action_orderings:["standalone_acquisition"],acquisition_player_ids:[401],eligible_drop_player_ids:[201]},
-    resources:{worker_count:1,simulation_path_budget:125,wall_clock_seconds:30},
+    canonical_sha256:eligible.canonical_sha256,request_sha256:activeRun.request_sha256,build:activeRun.build,
+    analysis:{
+      snapshot:{snapshot_id:eligible.snapshot_id},simulation:{use_observed_current_week_lineup:false},
+      candidate_search:{exact_standalone_acquisition:true,requesting_team_id:2,action_families:["acquisition"],
+        action_orderings:["standalone_acquisition"],acquisition_player_ids:[401],eligible_drop_player_ids:[201]},
+      resources:{worker_count:1,simulation_path_budget:125,wall_clock_seconds:30},
+    },
   });
-  await user.click(await screen.findByRole("button",{name:"View saved acquisition analysis"}));
+  expect(await screen.findByText("Acquisition analysis running.")).toBeVisible();
+  await user.click(await screen.findByRole("button",{name:"View saved acquisition analysis"},{timeout:2500}));
   expect(openResult).toHaveBeenCalledWith(saved);
 });
 
@@ -382,15 +404,18 @@ test("lands on waivers, stages and replaces a filtered acquisition, and clears t
 
 test.each(["retry","detach"])("recovers the original accepted acquisition after remount and can %s without another submission",async action=>{
   const eligible={...live,live_scoring:undefined};
-  const accepted={...activeRun,run_id:"accepted-acquisition",snapshot_id:eligible.snapshot_id,run_type:"action_search" as const};
+  const accepted={...activeRun,run_id:"accepted-acquisition",snapshot_id:eligible.snapshot_id,run_type:"action_search" as const,action_search_context:{requesting_team_id:2,includes_acquisitions:true}};
   const saved={...accepted,status:"completed",result_available:true};
   let recover=false;
-  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation((_,init)=>init?.method==="POST" ? reply(accepted)
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation((url,init)=>String(url).endsWith("/acquisition-check")
+    ?reply(checkedMove(eligible)):init?.method==="POST" ? reply(accepted)
     : recover ? reply(saved) : Promise.reject(new Error("Connection interrupted")));
   const openResult=vi.fn(),user=userEvent.setup();
   const view=render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
   await user.click(screen.getByRole("button",{name:/Available Receiver/}));
   await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  await screen.findByText(/Legal on saved roster/);
   await user.click(screen.getByRole("button",{name:"Analyze this move"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("Status check interrupted");
   expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
@@ -409,5 +434,79 @@ test.each(["retry","detach"])("recovers the original accepted acquisition after 
     expect(screen.getByRole("button",{name:/Available Receiver/})).toBeEnabled();
     expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
   }
-  expect(fetch.mock.calls.filter(([,init])=>init?.method==="POST")).toHaveLength(1);
+  expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(1);
+});
+
+
+test("withholds an ineligible draft and discards its evidence when the drop changes",async()=>{
+  const eligible={...live,live_scoring:undefined};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(()=>reply(checkedMove(eligible,"prohibited")));
+  const user=userEvent.setup();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={vi.fn()}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  expect(await screen.findByText(/Selected add\/drop: Ineligible/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"");
+  expect(screen.queryByText(/Selected add\/drop: Ineligible/)).not.toBeInTheDocument();
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
+});
+
+
+test.each([[403,"The local service denied this check."],[422,"Select the latest saved snapshot."]])(
+  "does not submit when eligibility check fails with status %s",async(status,message)=>{
+    const eligible={...live,live_scoring:undefined};
+    const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(()=>Promise.resolve(
+      new Response(JSON.stringify({error:{code:"fixture_refused",message}}),{status})
+    ));
+    const user=userEvent.setup();
+    render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={vi.fn()}/>);
+    await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+    await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+    await user.click(screen.getByRole("button",{name:"Check this move"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+    expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
+  },
+);
+
+
+test.each(["manager","snapshot"])("discarding evidence when the %s changes prevents submission",async context=>{
+  const eligible={...live,live_scoring:undefined};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(()=>reply(checkedMove(eligible)));
+  const user=userEvent.setup();
+  const openResult=vi.fn();
+  const view=render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  expect(await screen.findByText(/Legal on saved roster/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeEnabled();
+  view.rerender(<AcquisitionWorkspace snapshot={context==="snapshot"?{
+    ...eligible,snapshot_id:"newer-source",canonical_sha256:"f".repeat(64),
+  }:eligible} team={context==="manager"?1:2} openResult={openResult}/>);
+  expect(screen.queryByText(/Legal on saved roster/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/focused-acquisition"))).toHaveLength(0);
+});
+
+test("a stale source at submission invalidates the checked draft and is not retried",async()=>{
+  const eligible={...live,live_scoring:undefined};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(url=>String(url).endsWith("/acquisition-check")
+    ?reply(checkedMove(eligible))
+    :Promise.resolve(new Response(JSON.stringify({error:{
+      code:"focused_acquisition_source_stale",message:"Select the latest saved snapshot.",
+    }}),{status:422})));
+  const user=userEvent.setup(),openResult=vi.fn();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={openResult}/>);
+  await user.click(screen.getByRole("button",{name:/Available Receiver/}));
+  await user.selectOptions(screen.getByLabelText("Player to drop"),"201");
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  await screen.findByText(/Legal on saved roster/);
+  await user.click(screen.getByRole("button",{name:"Analyze this move"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Select the latest saved snapshot.");
+  expect(screen.getByRole("button",{name:"Analyze this move"})).toBeDisabled();
+  expect(openResult).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

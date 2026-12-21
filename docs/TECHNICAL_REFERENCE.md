@@ -622,6 +622,8 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
+| POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
+| POST | `/api/v1/runs/focused-acquisition` | `FocusedAcquisitionSubmissionRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/analyses/action-search` | `ActionSearchRequest` | `ActionSearchResult` | 200 |
 | POST | `/api/v1/runs/baseline` | `BaselineAnalysisRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/runs/baseline/ensure` | `BaselineAnalysisRequest` | `BaselineAdmission` | 200 reused, 202 queued |
@@ -764,6 +766,25 @@ identity check stay the same. The scope exits with the baseline computation
 and is not passed to spawned workers or checkpoint recovery.
 
 After validation, background submission checks closing/queue capacity under lock before creating durable work. Queued, running and cancel_requested records count toward maximum_active_runs + maximum_pending_runs; a full queue rejects with background_queue_full instead of silently dropping or trimming work. Active scheduling uses a bounded thread executor; nested engine worker admission is separate. [T8 commit boundaries](#commit-and-cancellation-boundaries) retain submission compensation and cancellation races, rather than promising that every application executor shares this guarantee.
+
+The focused acquisition check accepts the exact existing action-search
+request and expected canonical snapshot digest. It only admits one
+standalone acquisition and at most one nominated drop for checking.
+It verifies the latest saved league/season source and supported full-week
+boundary, then reuses initial-state and legal candidate enumeration without
+starting a valuation or creating a run. The response binds league, season,
+snapshot, team, acquired player, request JSON digest and service build.
+Each modeled destination carries its own disposition, reason and assumptions.
+The exact standalone scope contains one add and either its nominated drop
+or no drop. A checked add/drop never produces add-only candidates. Different
+legal destination slots may still be evaluated for that same transaction.
+The submission includes the checked request digest, canonical source digest
+and build. The coordinator verifies request identity and rechecks eligibility,
+latest saved source and full-week support under the source write fence
+through durable admission. Focused requests cannot use ordinary action-search
+submission. The existing worker and resource policy applies. Opening retained evidence
+performs read-only queries. This contract is hypothetical and grants no
+permission to submit transactions to ESPN.
 
 `response_candidate_limit` (1–500, default 100) bounds serialized action-search summary rows and sets response_truncated; it does **not** cap the candidate universe or evaluation. Background observation copies all generated retained candidates independently of that display limit. Generation/state/path/time bounds can leave analytical coverage, precision or ranking incomplete and must disclose actual exposure. Search deadlines are cooperative at safe boundaries; an active exact batch can overrun and reports wall_clock_overrun_seconds while retaining completed work. These application budgets are not CPU/RSS isolation, a physical-memory ceiling or a throughput/precision guarantee. [Process workers and resource policies](#process-workers-and-resource-policies) owns numerical execution; [Preflight, bounded execution and trusted indexing](#preflight-bounded-execution-and-trusted-indexing) owns effective search limits.
 

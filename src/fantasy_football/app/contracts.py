@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_serializer, model_validator
 
 from fantasy_football.canonical.model import RosterEntry
 from fantasy_football.effective_trades import EffectiveTrade
@@ -572,6 +572,7 @@ class TradeShapeInput(ContractModel):
 
 
 class UnifiedCandidateConfiguration(ContractModel):
+    exact_standalone_acquisition: bool = Field(default=False, strict=True)
     requesting_team_id: int
     action_families: tuple[Literal["trade", "trade_chain", "acquisition"], ...]
     action_orderings: tuple[
@@ -594,6 +595,15 @@ class UnifiedCandidateConfiguration(ContractModel):
     ] | None = None
     waiver_boundary: Literal["unresolved", "modeled_weekly_v1"] = "unresolved"
     protected_player_ids: tuple[int, ...] = ()
+
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):
+        data = handler(self)
+        # Older broad searches retain their original request and provenance hashes.
+        if not self.exact_standalone_acquisition:
+            data.pop("exact_standalone_acquisition", None)
+        return data
 
 
 class SearchSamplingSettings(ContractModel):
@@ -631,6 +641,37 @@ class ActionSearchRequest(ContractModel):
     sampling: SearchSamplingSettings
     resources: SearchResourceSettings = SearchResourceSettings()
     response_candidate_limit: Annotated[int, Field(strict=True, ge=1, le=500)] = 100
+
+
+class FocusedAcquisitionCheckRequest(ContractModel):
+    canonical_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    analysis: ActionSearchRequest
+
+
+class FocusedAcquisitionSubmissionRequest(FocusedAcquisitionCheckRequest):
+    request_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    build: BuildProvenance
+
+
+class FocusedAcquisitionOption(ContractModel):
+    dropped_player_id: int | None
+    destination_slot_id: NonnegativeInt | None
+    disposition: Literal[
+        "authorized_immediate", "conditional_waiver", "unresolved",
+        "prohibited", "structurally_infeasible",
+    ]
+    reason: str | None = None
+    assumptions: tuple[str, ...] = ()
+
+
+class FocusedAcquisitionCheck(ContractModel):
+    snapshot: SnapshotSelector
+    canonical_sha256: str
+    requesting_team_id: PositiveInt
+    acquired_player_id: int
+    request_sha256: str
+    build: BuildProvenance
+    options: tuple[FocusedAcquisitionOption, ...]
 
 
 class CandidateSummary(ContractModel):

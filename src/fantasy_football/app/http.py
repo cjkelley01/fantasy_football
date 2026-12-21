@@ -25,6 +25,9 @@ from fantasy_football.app.contracts import (
     API_SCHEMA_VERSION,
     ActionSearchRequest,
     ActionSearchResult,
+    FocusedAcquisitionCheck,
+    FocusedAcquisitionCheckRequest,
+    FocusedAcquisitionSubmissionRequest,
     BackgroundProgress,
     BackgroundResultSummary,
     BackgroundRunRecord,
@@ -482,11 +485,33 @@ def create_app(
     ) -> ProjectedOpportunityResult:
         return current.run_projected_opportunities(body)
 
+    @app.post("/api/v1/analyses/acquisition-check", response_model=FocusedAcquisitionCheck)
+    def focused_acquisition_check(
+        body: FocusedAcquisitionCheckRequest,
+        current: ApplicationService = Depends(dependency),
+    ) -> FocusedAcquisitionCheck:
+        return current.check_focused_acquisition(body)
+
+    @app.post(
+        "/api/v1/runs/focused-acquisition", response_model=BackgroundRunSubmission,
+        status_code=status.HTTP_202_ACCEPTED,
+    )
+    def submit_focused_acquisition(
+        body: FocusedAcquisitionSubmissionRequest,
+        coordinator: BackgroundRunCoordinator = Depends(runs),
+    ) -> BackgroundRunSubmission:
+        return coordinator.submit_checked_acquisition(body)
+
     @app.post("/api/v1/analyses/action-search", response_model=ActionSearchResult)
     def action_search(
         body: ActionSearchRequest,
         current: ApplicationService = Depends(dependency),
     ) -> ActionSearchResult:
+        if body.candidate_search.exact_standalone_acquisition:
+            raise ApplicationServiceError(
+                "focused_acquisition_check_required", "invalid_request",
+                "Submit the exact focused acquisition with its checked evidence.",
+            )
         return current.run_action_search(body)
 
     @app.post(

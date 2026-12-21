@@ -234,6 +234,21 @@ run while keeping the projection in view. Open **Forecast details** to change th
 compatible completed run or inspect retained forecast evidence. **Open run
 operations** in the header opens monitoring and run history.
 
+### Check and analyze a waiver or free-agent move
+
+Open **Transactions > Waivers & Free Agents**, stage a player, and choose
+a drop if needed. Select **Check this move** to inspect saved-roster
+eligibility and destinations for that exact add with the selected drop, if
+any. A waiver option assumes a successful claim. Choose **Analyze this move**
+to submit the bounded hypothetical analysis. If the checked draft or saved
+source changes, check the move again before submitting. Make any actual roster transaction in ESPN.
+
+Open the completed analysis to inspect ranking, evaluated coverage and
+assumptions. If ranking is unresolved, the saved result does not establish
+a best move. Reloading the exact Saved Analyses link reads existing
+evidence. If the draft check reports earlier evidence, select the latest
+saved snapshot and check again.
+
 ### Evaluate a specific exchange
 
 1. Open **Transactions → Evaluate** on the selected snapshot. Choose teams and rostered players,
