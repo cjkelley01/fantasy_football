@@ -243,8 +243,14 @@ any. A waiver option assumes a successful claim. Choose **Analyze this move**
 to submit the bounded hypothetical analysis. If the checked draft or saved
 source changes, check the move again before submitting. Make any actual roster transaction in ESPN.
 
-Open the completed analysis to inspect ranking, evaluated coverage and
-assumptions. If ranking is unresolved, the saved result does not establish
+Open the completed analysis to see the exact evaluated move, how roster
+and outcome estimates changed, and what evidence is missing. For trades,
+the proposed transfers appear separately from forced drops and automatic
+additions. Both teams' modeled impacts and available weekly lineup changes
+remain inspectable. Manual-trade paired intervals describe simulation
+sampling uncertainty. Achieved precision remains unverified. Use
+**Check saved result freshness** to check the latest verified source
+without submitting work. If ranking is unresolved, the saved result does not establish
 a best move. Reloading the exact Saved Analyses link reads existing
 evidence. If the draft check reports earlier evidence, select the latest
 saved snapshot and check again.

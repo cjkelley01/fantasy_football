@@ -4,6 +4,10 @@ import {ArrowDown,ArrowLeftRight,ChevronDown,ChevronUp,FlaskConical,Lock,Refresh
 import {PlayerIdentity} from "./PlayerIdentity";
 import {positionName} from "./SimulationCenter";
 import {ProjectedTradeResult} from "./ProjectedTradeResult";
+import {SavedDecisionSummary,SavedTeamImpact} from "./SavedDecisionSummary";
+import {RetainedTransactionFreshness} from "./RetainedTransactionFreshness";
+import {sameSavedBuild} from "./lib/savedResultIdentity";
+import type {BackgroundRunRecord} from "./types/api";
 import {api,ApiError} from "./lib/api";
 import type {BackgroundManualScenarioResultSummary,ProjectedScenarioResult,ManualScenarioRequest,PlayerSummary,ProtectedPlayerInput,RosterChangeInput,SnapshotSummary,TeamLineupResult,TeamScenarioResult} from "./types/api";
 
@@ -54,6 +58,7 @@ type TradeProps = {
   readonly snapshot: SnapshotSummary;
   readonly reopenVersion?: number;
   readonly retainedOnly?: boolean;
+  readonly expectedSavedRun?: BackgroundRunRecord;
   readonly preferredRunId?: string | null;
   readonly embedded?: boolean;
   readonly managerTeamId?: number;
@@ -66,7 +71,7 @@ export function TradeLab(props: TradeProps){
   return <TradeWorkspace key={`${props.snapshot.snapshot_id}:${props.snapshot.canonical_sha256}`} {...props}/>;
 }
 
-function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerTeamId,discoveryDraft,clearDiscoveryDraft,onValidatedResult,retainedOnly}:TradeProps){
+function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerTeamId,discoveryDraft,clearDiscoveryDraft,onValidatedResult,retainedOnly,expectedSavedRun}:TradeProps){
   const teams=[...snapshot.teams].sort((a,b)=>(a.standing??999)-(b.standing??999)||a.team_id-b.team_id),[teamA,setTeamA]=useState(managerTeamId??teams[0]?.team_id??0),[teamB,setTeamB]=useState(teams.find(team=>team.team_id!==(managerTeamId??teams[0]?.team_id))?.team_id??0),[selectedA,setSelectedA]=useState<readonly number[]>([]),[selectedB,setSelectedB]=useState<readonly number[]>([]),[steps,setSteps]=useState<readonly DraftStep[]>([]),[editingId,setEditingId]=useState<string|null>(null),[protectedPlayers,setProtected]=useState<readonly ProtectedPlayerInput[]>([]),[search,setSearch]=useState(""),[position,setPosition]=useState(""),[settings,setSettings]=useState<Settings>(defaults),[configOpen,setConfigOpen]=useState(false),[result,setResult]=useState<BackgroundManualScenarioResultSummary|null>(null),[status,setStatus]=useState("Draft not evaluated"),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false),[stale,setStale]=useState(false),[observationNotice,setObservationNotice]=useState<string|null>(null);const revision=useRef(0),retainedRequest=useRef(0),controller=useRef<AbortController|null>(null),stepSequence=useRef(1);
   const [editorCollapsed,setEditorCollapsed]=useState(false);
   const draftSummary=useRef<HTMLHeadingElement>(null);
@@ -74,7 +79,7 @@ function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerT
   const [projecting,setProjecting]=useState(false),[projectionError,setProjectionError]=useState<string|null>(null);
   const projectionController=useRef<AbortController|null>(null);
   useEffect(()=>()=>{controller.current?.abort();projectionController.current?.abort()},[]);
-  useEffect(()=>{const request=++retainedRequest.current;if(!preferredRunId)return;const abort=new AbortController();controller.current?.abort();controller.current=abort;setBusy(true);setError(null);setResult(null);setStatus("Loading retained manual-scenario result");api.manualScenarioResult(preferredRunId,abort.signal).then(value=>{if(abort.signal.aborted||request!==retainedRequest.current)return;const issue=validateResult(value,snapshot,preferredRunId);if(issue)throw new Error(issue);onValidatedResult?.(value);setResult(value);setStale(false);setStatus("Retained evaluation loaded")}).catch(reason=>{if(request===retainedRequest.current&&!aborted(reason)){setError(message(reason));setStatus("Retained evaluation unavailable")}}).finally(()=>{if(!abort.signal.aborted&&request===retainedRequest.current)setBusy(false)});return()=>{abort.abort();if(controller.current===abort)setBusy(false)}},[preferredRunId,reopenVersion,snapshot]);
+  useEffect(()=>{const request=++retainedRequest.current;if(!preferredRunId)return;const abort=new AbortController();controller.current?.abort();controller.current=abort;setBusy(true);setError(null);setResult(null);setStatus("Loading retained manual-scenario result");api.manualScenarioResult(preferredRunId,abort.signal).then(value=>{if(abort.signal.aborted||request!==retainedRequest.current)return;const issue=validateResult(value,snapshot,preferredRunId,undefined,expectedSavedRun);if(issue)throw new Error(issue);onValidatedResult?.(value);setResult(value);setStale(false);setStatus("Retained evaluation loaded")}).catch(reason=>{if(request===retainedRequest.current&&!aborted(reason)){setError(message(reason));setStatus("Retained evaluation unavailable")}}).finally(()=>{if(!abort.signal.aborted&&request===retainedRequest.current)setBusy(false)});return()=>{abort.abort();if(controller.current===abort)setBusy(false)}},[preferredRunId,reopenVersion,snapshot,expectedSavedRun]);
   const editIndex=editingId===null?-1:steps.findIndex(step=>step.step_id===editingId),displaySteps=editIndex<0?steps:steps.slice(0,editIndex),ownership=useMemo(()=>replayDraft(snapshot,displaySteps).ownership,[snapshot,displaySteps]),players=new Map(snapshot.players.map(item=>[item.player_id,item])),names=new Map(snapshot.teams.map(item=>[item.team_id,item.display_name]));
   const commit=(fn:()=>void)=>{revision.current++;projectionController.current?.abort();setProjected(null);setProjecting(false);setProjectionError(null);if(busy){controller.current?.abort();setObservationNotice("Local observation stopped because the committed scenario changed. The accepted backend job may continue independently.")}setStale(Boolean(result));setError(null);setBusy(false);fn()};
   const applySteps=(next:readonly DraftStep[])=>{try{replayDraft(snapshot,next)}catch(reason){setError(message(reason));return false}commit(()=>{setSteps(next);if(!next.length)setEditorCollapsed(false)});return true};
@@ -182,7 +187,7 @@ function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerT
       </div><button className="primary-button" onClick={saveStep} disabled={!selectedA.length&&!selectedB.length}>{editingId?"Save transaction step":"Add transaction step"}</button>{editingId&&<button onClick={cancelEdit}>Cancel edit</button>}</div><RosterPanel side="b" teamId={teamB} otherTeamId={teamA} teams={teams} snapshot={snapshot} ownership={ownership} selected={selectedB} setSelected={setSelectedB} protectedPlayers={protectedPlayers} setProtected={value=>commit(()=>setProtected(value))} search={search} setSearch={setSearch} position={position} setPosition={setPosition} onTeam={value=>selectTeams("b",value)}/></section></div>
     </div>;
   if (retainedOnly) return <div className="trade-lab">{result && !stale
-    ? <ScenarioAnalysis snapshot={snapshot} summary={result}/>
+    ? <SavedTradeDecision snapshot={snapshot} summary={result}/>
     : <p role={error?"alert":"status"}>{error ?? status}</p>}</div>;
   return <div className="trade-lab">
     {embedded ? <header className="transaction-task"><h2 ref={draftHeading} tabIndex={-1}>Build the exchange</h2>
@@ -266,6 +271,56 @@ function RosterPanel({side,teamId,otherTeamId,teams,snapshot,ownership,selected,
 
 function SettingsForm({value,onChange}:{value:Settings;onChange:(value:Settings)=>void}){const number=(key:keyof Settings)=>(event:React.ChangeEvent<HTMLInputElement>)=>onChange({...value,[key]:Number(event.target.value)});return <div className="scenario-settings"><p><strong>Provisional Normal outcome model.</strong> These are explicit runtime settings, not league rules or calibrated certainty.</p><label>Master seed<input type="number" value={value.masterSeed} onChange={number("masterSeed")}/></label><label>Matched paths<input type="number" min="1" max="10000" value={value.paths} onChange={number("paths")}/></label><label>Family confidence<input type="number" step=".01" value={value.confidence} onChange={number("confidence")}/></label><label>Target half-width<input type="number" step=".01" value={value.targetHalfWidth} onChange={number("targetHalfWidth")}/></label><label>IR policy<select value={value.irPolicy} onChange={event=>onChange({...value,irPolicy:event.target.value as Settings["irPolicy"]})}><option value="projection_based">Projection-based assumption</option><option value="strict">Strict evidence</option></select></label><label>Waiver boundary<select value={value.waiverBoundary} onChange={event=>onChange({...value,waiverBoundary:event.target.value as Settings["waiverBoundary"]})}><option value="modeled_weekly_v1">Modeled weekly V1</option><option value="unresolved">Unresolved</option></select></label><label>Base standard deviation<input type="number" step=".1" min="0" value={value.baseStddev} onChange={number("baseStddev")}/></label><label>Projection scale<input type="number" step=".05" min="0" value={value.projectionScale} onChange={number("projectionScale")}/></label></div>}
 
+function SavedTradeDecision({snapshot,summary}:{snapshot:SnapshotSummary;summary:BackgroundManualScenarioResultSummary}) {
+  const {result,run,proposed_scenario:proposal}=summary;
+  const steps=proposal?.effective_trades?.length?proposal.effective_trades:
+    proposal?.changes.length?[{transfers:proposal.changes,selected_week:null}]:[];
+  const teams=[...new Set(steps.flatMap(step=>step.transfers.flatMap(move=>
+    [move.from_team_id,move.to_team_id].filter(id=>id!==null))))];
+  const participants=teams.length?teams:result.affected_team_ids;
+  const name=(id:number)=>snapshot.teams.find(team=>team.team_id===id)?.display_name ?? `Team ${id}`;
+  const players=new Map(snapshot.players.map(player=>[player.player_id,player]));
+  const coverage=result.matched_path_count===result.provenance.requested_path_count;
+  return <>
+    <SavedDecisionSummary
+      move={steps.length?<ol aria-label="Manager-selected transfers">{steps.map((step,index)=><li key={index}>
+        <strong>{step.selected_week===null?`Step ${index+1}`:`Step ${index+1}, selected week ${step.selected_week}`}</strong>
+        <ul>{step.transfers.map(move=><li key={move.player_id}>
+          {playerName(players,move.player_id)}: {move.from_team_id===null?"Free-agent pool":name(move.from_team_id)}
+          {" to "}{move.to_team_id===null?"Free-agent pool":name(move.to_team_id)}
+        </li>)}</ul>
+      </li>)}</ol>:<p>The original proposed exchange is unavailable. Affected teams alone do not identify the selected transfers.</p>}
+      impact={<>
+        <h4>Engine-added roster completion</h4>
+        <div className="completion-strip"><Completion title="Forced drops" ids={result.forced_drop_player_ids} players={players}/>
+          <Completion title="Automatic additions" ids={result.automatic_addition_player_ids} players={players}/></div>
+        {participants.map(id=>{
+          const lineup=result.lineup_explanations.find(row=>row.team_id===id);
+          return <section key={id} aria-label={`${name(id)} consequences`}>
+            <SavedTeamImpact name={name(id)} impact={result.matched_path_count>0?result.teams.find(row=>row.team_id===id):undefined}/>
+            <p>{name(id)} projected lineup: {lineup?lineup.changed_scoring_weeks.length
+              ?`Changes in weeks ${lineup.changed_scoring_weeks.join(", ")}. See the weekly breakdown below.`
+              :"No changes in the retained lineup comparison.":"Evidence unavailable."}</p>
+          </section>;
+        })}
+      </>}
+      interpretation={<p>Before uses the unchanged roster. After uses the completed hypothetical roster.
+        This paired comparison estimates directional impact for this exchange. Comparative ranking was not performed.</p>}
+      trust={<>
+        <p>Evaluation coverage: {result.matched_path_count.toLocaleString()} of {result.provenance.requested_path_count.toLocaleString()}
+          {" "}requested paths matched ({coverage?"complete":"incomplete"}). Candidate search coverage: not applicable.</p>
+        <p>Achieved manual-trade precision: unverified. Paired intervals describe Monte Carlo sampling uncertainty.</p>
+        <RetainedTransactionFreshness runId={run.run_id} requestSha={run.request_sha256}
+          snapshotId={snapshot.snapshot_id} canonicalSha={snapshot.canonical_sha256}/>
+      </>}
+      unresolved={<p>The provisional {result.provenance.model_id} outcome model does not establish predictive accuracy or trade acceptance.
+        Engine-added moves are hypothetical. FantasyOS did not submit this trade to ESPN.</p>}/>
+    <details className="transaction-retained"><summary>Advanced trade and weekly lineup details</summary>
+      <ScenarioAnalysis snapshot={snapshot} summary={summary}/>
+    </details>
+  </>;
+}
+
 function ScenarioAnalysis({snapshot,summary}:{snapshot:SnapshotSummary;summary:BackgroundManualScenarioResultSummary}){const result=summary.result,players=new Map(snapshot.players.map(item=>[item.player_id,item])),affected=new Set(result.affected_team_ids);return <section className="scenario-analysis"><header><div><span className="overline">Completed final-state evaluation</span><h2>League-wide paired impact</h2><p>{result.matched_path_count.toLocaleString()} matched paths · provisional {result.provenance.model_id} model</p></div><span className="scenario-identity">Scenario {short(result.scenario_sha256)}</span></header>{result.matched_path_count<result.provenance.requested_path_count &&
   <p className="runtime-caveat">Incomplete path coverage: {result.matched_path_count.toLocaleString()} of {result.provenance.requested_path_count.toLocaleString()} requested paths matched.</p>}
   <p>Before uses the unchanged roster. After uses the completed hypothetical roster.</p>
@@ -290,6 +345,9 @@ function LineupExplanations({snapshot,rows}:{snapshot:SnapshotSummary;rows:reado
 function move<T>(items:readonly T[],from:number,to:number){const next=[...items],[item]=next.splice(from,1);next.splice(to,0,item);return next}
 function playerName(players:ReadonlyMap<number,PlayerSummary>,id:number){return players.get(id)?.display_name??`Player ${id}`}
 function namesFor(players:ReadonlyMap<number,PlayerSummary>,ids:readonly number[]){return ids.length?ids.map(id=>playerName(players,id)).join(", "):"None"}
-function validateResult(value:BackgroundManualScenarioResultSummary,snapshot:SnapshotSummary,runId:string,scenarioId?:string){if(value.api_schema_version!=="1.0"||value.result.api_schema_version!=="1.0")return "Unsupported manual-scenario schema.";if(value.run.run_id!==runId||value.run.run_type!=="manual_scenario"||scenarioId!==undefined&&value.result.scenario_id!==scenarioId)return "Manual-scenario run identity mismatch.";if(value.run.snapshot_id!==snapshot.snapshot_id||value.result.provenance.snapshot_id!==snapshot.snapshot_id||value.result.provenance.canonical_sha256!==snapshot.canonical_sha256)return "Scenario provenance does not match the active snapshot.";return null}
+function validateResult(value:BackgroundManualScenarioResultSummary,snapshot:SnapshotSummary,runId:string,scenarioId?:string,expected?:BackgroundRunRecord){
+  if(expected && (value.run.request_sha256!==expected.request_sha256 || !sameSavedBuild(value.run.build,expected.build)))return "Saved scenario request or build mismatch.";
+  if(value.proposed_scenario && value.proposed_scenario.scenario_id!==value.result.scenario_id)return "Proposed exchange identity mismatch.";
+if(value.api_schema_version!=="1.0"||value.result.api_schema_version!=="1.0")return "Unsupported manual-scenario schema.";if(value.run.run_id!==runId||value.run.run_type!=="manual_scenario"||scenarioId!==undefined&&value.result.scenario_id!==scenarioId)return "Manual-scenario run identity mismatch.";if(value.run.snapshot_id!==snapshot.snapshot_id||value.result.provenance.snapshot_id!==snapshot.snapshot_id||value.result.provenance.canonical_sha256!==snapshot.canonical_sha256)return "Scenario provenance does not match the active snapshot.";return null}
 function delay(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{const timer=setTimeout(resolve,ms);signal.addEventListener("abort",()=>{clearTimeout(timer);reject(new DOMException("Aborted","AbortError"))},{once:true})})}
 function aborted(reason:unknown){return reason instanceof DOMException&&reason.name==="AbortError"}function message(reason:unknown){return reason instanceof ApiError?reason.message:reason instanceof Error?reason.message:"Scenario evaluation failed."}function short(value:string){return value.length>18?`${value.slice(0,8)}…${value.slice(-6)}`:value}function signed(value:number){return `${value>0?"+":""}${value.toFixed(2)}`}function percent(value:number){return `${(value*100).toFixed(1)}%`}

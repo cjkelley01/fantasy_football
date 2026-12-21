@@ -33,7 +33,7 @@ export function RetainedTransactionFreshness({runId,requestSha,snapshotId,canoni
   }
   return <section aria-label="Saved result freshness">
     <button type="button" onClick={()=>void check()}>Check saved result freshness</button>
-    <p role="status">{status}</p>
+    <p role="status">{status || (!result?"Latest-source freshness has not been checked.":"")}</p>
     {result && <div>
       <p>Original source: {result.original_source.snapshot_id} · {new Date(result.original_source.retrieved_at_utc).toLocaleString()}</p>
       <p>{result.freshness==="current"?"Latest verified source matches the original.":result.freshness==="earlier"?

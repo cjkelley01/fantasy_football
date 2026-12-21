@@ -229,6 +229,7 @@ export interface BackgroundRunRecord {
   readonly action_search_context?: {
     readonly requesting_team_id: number;
     readonly includes_acquisitions: boolean;
+    readonly focused_move?: {readonly acquired_player_id:number;readonly dropped_player_id:number|null}|null;
   } | null;
 }
 
@@ -340,7 +341,7 @@ export interface ActionSearchRequest {readonly api_schema_version:"1.0";readonly
 export interface WeeklyLineupResult {readonly scoring_week:number;readonly baseline_starter_player_ids:readonly number[];readonly hypothetical_starter_player_ids:readonly number[];readonly baseline_bench_player_ids:readonly number[];readonly hypothetical_bench_player_ids:readonly number[];readonly baseline_reserve_player_ids:readonly number[];readonly hypothetical_reserve_player_ids:readonly number[];readonly baseline_projected_points:number;readonly hypothetical_projected_points:number;readonly projected_points_difference:number;readonly baseline_vacancy_count:number;readonly hypothetical_vacancy_count:number;}
 export interface TeamLineupResult {readonly team_id:number;readonly changed_scoring_weeks:readonly number[];readonly weeks:readonly WeeklyLineupResult[];}
 export interface ManualScenarioResult {readonly api_schema_version:"1.0";readonly provenance:AnalysisProvenance;readonly scenario_id:string;readonly scenario_sha256:string;readonly precision_config_sha256:string;readonly baseline_simulation_config_sha256:string;readonly hypothetical_simulation_config_sha256:string;readonly baseline_engine_run_identity_sha256:string;readonly hypothetical_engine_run_identity_sha256:string;readonly matched_path_count:number;readonly affected_team_ids:readonly number[];readonly forced_drop_player_ids:readonly number[];readonly automatic_addition_player_ids:readonly number[];readonly teams:readonly TeamScenarioResult[];readonly lineup_explanations:readonly TeamLineupResult[];readonly assumptions:readonly string[];}
-export interface BackgroundManualScenarioResultSummary {readonly api_schema_version:"1.0";readonly run:BackgroundRunRecord;readonly result:ManualScenarioResult;}
+export interface BackgroundManualScenarioResultSummary {readonly api_schema_version:"1.0";readonly run:BackgroundRunRecord;readonly result:ManualScenarioResult;readonly proposed_scenario?:ManualScenarioRequest["scenario"];}
 
 export type ActionOrdering = "standalone_trade"|"standalone_chain"|"standalone_acquisition"|"trade_then_acquisition"|"acquisition_then_trade"|"chain_then_acquisition"|"multiple_acquisitions";
 export type TransactionAuthorization = "transaction_authorized"|"structural_hypothetical";
@@ -351,7 +352,7 @@ export interface ActionSearchResult {readonly api_schema_version:"1.0";readonly 
 export interface BackgroundActionSearchResultSummary {readonly api_schema_version:"1.0";readonly run:BackgroundRunRecord;readonly result:ActionSearchResult;}
 export interface CandidateQueryPage {readonly api_schema_version:"1.0";readonly run_id:string;readonly offset:number;readonly limit:number;readonly total:number;readonly sort_key:"candidate_id"|"evaluated_paths"|"requester_improvement";readonly sort_direction:"asc"|"desc";readonly candidates:readonly CandidateSummary[];}
 export interface CandidateActionDetail {readonly action_index:number;readonly action_type:string;readonly team_id:number;readonly counterparty_team_id:number|null;readonly outgoing_player_ids:readonly number[];readonly incoming_player_ids:readonly number[];readonly acquired_player_id:number|null;readonly dropped_player_id:number|null;readonly source_candidate_id:string;readonly conditional:boolean;}
-export interface CandidateDetail {readonly api_schema_version:"1.0";readonly run_id:string;readonly candidate:CandidateSummary;readonly actions:readonly CandidateActionDetail[];readonly required_assumptions:readonly string[];readonly structural_intermediate_only:boolean;}
+export interface CandidateDetail {readonly api_schema_version:"1.0";readonly run_id:string;readonly candidate:CandidateSummary;readonly actions:readonly CandidateActionDetail[];readonly required_assumptions:readonly string[];readonly structural_intermediate_only:boolean;readonly destination_slot_id?:number|null;}
 export interface PairedMetricResult {readonly baseline_probability:number;readonly scenario_probability:number;readonly difference_probability_points:number;readonly improved_paths:number;readonly worsened_paths:number;readonly unchanged_paths:number;readonly interval_lower_probability_points:number;readonly interval_upper_probability_points:number;}
 export interface TeamScenarioResult {readonly team_id:number;readonly championship:PairedMetricResult;readonly playoff_qualification:PairedMetricResult;readonly final_placements:readonly (readonly [number,PairedMetricResult])[];}
 export interface CompletedStateDetail {readonly api_schema_version:"1.0";readonly run_id:string;readonly completed_state_sha256:string;readonly candidate_ids:readonly string[];readonly evaluated_paths:number;readonly requester_championship_difference_probability_points:number|null;readonly all_team_impacts:readonly TeamScenarioResult[];}

@@ -1213,3 +1213,18 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .settings-tools ul { list-style:none; padding:0; margin:.4rem 0; }
 .settings-tools li { border-top:1px solid var(--line); padding:.55rem 0; }
 .settings-tools li p { margin:.35rem 0 0; color:var(--muted); }
+
+.saved-decision > h3 {
+  margin-block: 1.4rem .5rem;
+  padding-block-start: .7rem;
+  border-top: 1px solid var(--line);
+}
+.saved-decision > dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .4rem 1rem;
+}
+.saved-decision > dl > dt { color: var(--muted); }
+.saved-decision > dl > dd { margin: 0; }
+.saved-decision caption { text-align: left; font-weight: 700; }
+.saved-result-identity dd { overflow-wrap: anywhere; }

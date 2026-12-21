@@ -510,3 +510,102 @@ test("a stale source at submission invalidates the checked draft and is not retr
   expect(openResult).not.toHaveBeenCalled();
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+
+const savedPaired={baseline_probability:.2,scenario_probability:.25,difference_probability_points:.05,
+  interval_lower_probability_points:.01,interval_upper_probability_points:.09};
+const savedImpact=[{team_id:1,championship:savedPaired,playoff_qualification:savedPaired,final_placements:[]},
+  {team_id:2,championship:{...savedPaired,scenario_probability:.15,difference_probability_points:-.05,
+    interval_lower_probability_points:-.09,interval_upper_probability_points:-.01},playoff_qualification:savedPaired,final_placements:[]}];
+
+test.each(["eligible","conditional","unresolved"])("saved acquisition readout preserves the %s decision",async disposition=>{
+  const run={...activeRun,snapshot_id:live.snapshot_id,run_type:"action_search",status:"completed",result_available:true,
+    action_search_context:{requesting_team_id:2,includes_acquisitions:true,
+      focused_move:{acquired_player_id:401,dropped_player_id:201}}};
+  const retained={...candidate,ordering:"standalone_acquisition",candidate_id:"selected-slot",completed_state_sha256:"state",
+    evaluated_paths:25,precision_reached:false,acquisition_condition:disposition==="conditional"?"conditional_waiver":"immediate_free_agent",
+    requester_championship_difference_probability_points:-.05,caveats:[],transaction_authorization:"transaction_authorized"};
+  const hasCandidate=disposition!=="unresolved";
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
+    const path=String(input);
+    if(path.endsWith("/result"))return reply({api_schema_version:"1.0",run,result:{api_schema_version:"1.0",
+      provenance:{snapshot_id:live.snapshot_id,canonical_sha256:live.canonical_sha256},
+      stop_reason:"candidate_limit",coverage:{retained_candidates:hasCandidate?1:0,unique_completed_states:hasCandidate?1:0,
+        candidate_coverage_complete:true,evaluation_coverage_complete:false,statistical_precision_complete:false,ranking_resolved:false}}});
+    if(path.includes("/candidates?"))return reply({run_id:run.run_id,candidates:hasCandidate?[retained]:[],offset:0,total:hasCandidate?1:0});
+    if(path.endsWith("/candidates/selected-slot"))return reply({run_id:run.run_id,candidate:retained,destination_slot_id:2,
+      actions:[{...action,action_type:"acquisition",team_id:2,acquired_player_id:401,dropped_player_id:201,
+        conditional:disposition==="conditional"}],required_assumptions:["waiver_priority_model"],structural_intermediate_only:false});
+    if(path.endsWith("/states/state"))return reply({run_id:run.run_id,completed_state_sha256:"state",
+      candidate_ids:["selected-slot"],evaluated_paths:25,all_team_impacts:savedImpact});
+    return reply(path.includes("/snapshots/")?live:run);
+  });
+  render(<SavedTransactionEvidence runId={run.run_id} active={live} back={()=>{}}/>);
+  const summary=within(await screen.findByRole("region",{name:"Decision summary"}));
+  expect(summary.getByText("Exact checked acquisition")).toBeVisible();
+  expect(summary.getByText("Available Receiver")).toBeVisible();
+  expect(summary.getByText("Harbor Receiver")).toBeVisible();
+  expect(summary.getByText(/does not establish a preferred move/)).toBeVisible();
+  if(hasCandidate){
+    expect(await summary.findByRole("table",{name:/modeled season impact/i})).toBeVisible();
+    expect(summary.getByText(/Selected destination precision: Target unmet/)).toBeVisible();
+    expect(summary.getByText(/Latest-source freshness has not been checked/)).toBeVisible();
+    if(disposition==="conditional")expect(summary.getByText(/impact assumes a successful claim/)).toBeVisible();
+    else expect(summary.queryByText(/impact assumes a successful claim/)).not.toBeInTheDocument();
+  }else{
+    expect(await summary.findByText(/No retained candidate is available for this selection/)).toBeVisible();
+    expect(summary.queryByRole("table")).not.toBeInTheDocument();
+  }
+  expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+});
+
+test("saved trade reopens the exact exchange, both effects and separate roster completion",async()=>{
+  const run={...activeRun,run_type:"manual_scenario",snapshot_id:live.snapshot_id,status:"completed",result_available:true};
+  const result={api_schema_version:"1.0",scenario_id:"trade",scenario_sha256:"trade-digest",
+    provenance:{snapshot_id:live.snapshot_id,canonical_sha256:live.canonical_sha256,model_id:"Normal",requested_path_count:30},
+    matched_path_count:25,affected_team_ids:[1,2],forced_drop_player_ids:[102],automatic_addition_player_ids:[401],
+    teams:savedImpact,lineup_explanations:[{team_id:1,changed_scoring_weeks:[9],weeks:[]}],assumptions:[]};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
+    const path=String(input);
+    if(path.endsWith("/freshness"))return Promise.resolve(new Response("{}",{status:503}));
+    if(path.endsWith("/result"))return reply({api_schema_version:"1.0",run,result,proposed_scenario:{
+      scenario_id:"trade",changes:[],effective_trades:[{selected_week:9,transfers}],protected_players:[],
+    }});
+    return reply(path.includes("/snapshots/")?live:run);
+  });
+  const user=userEvent.setup();
+  const view=render(<SavedTransactionEvidence runId={run.run_id} active={refreshed} back={()=>{}}/>);
+  let summary=within(await screen.findByRole("region",{name:"Decision summary"}));
+  expect(screen.getByText(/Different from the active saved snapshot/)).toBeVisible();
+  expect(within(summary.getByRole("list",{name:"Manager-selected transfers"})).getByText(/Harbor Receiver/)).toBeVisible();
+  expect(summary.getByText("Forced drops")).toBeVisible();
+  expect(summary.getByText("Automatic additions")).toBeVisible();
+  expect(summary.getAllByRole("table",{name:/modeled season impact/i})).toHaveLength(2);
+  expect(summary.getByText(/Changes in weeks 9/)).toBeVisible();
+  expect(summary.getByText(/25 of 30 requested paths matched/)).toBeVisible();
+  expect(summary.getByText(/Achieved manual-trade precision: unverified/)).toBeVisible();
+  expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/freshness"))).toBe(false);
+  await user.click(summary.getByRole("button",{name:"Check saved result freshness"}));
+  expect(await summary.findByText(/Freshness could not be verified/)).toBeVisible();
+  view.unmount();
+  render(<SavedTransactionEvidence runId={run.run_id} active={live} back={()=>{}}/>);
+  summary=within(await screen.findByRole("region",{name:"Decision summary"}));
+  expect(summary.getAllByRole("table",{name:/modeled season impact/i})).toHaveLength(2);
+  expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+});
+
+test.each(["expired","failed","mismatched"] as const)("saved result withholds details for %s evidence",async status=>{
+  const run={...activeRun,run_type:"manual_scenario",snapshot_id:live.snapshot_id,status:"completed",result_available:true};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
+    const path=String(input);
+    if(path.endsWith("/result"))return reply({api_schema_version:"1.0",run:{...run,request_sha256:"different"},result:{api_schema_version:"1.0"}});
+    if(path.includes("/snapshots/"))return reply(live);
+    if(status==="expired")return Promise.resolve(new Response(JSON.stringify({error:{code:"run_expired",message:"Saved evidence expired."}}),{status:410}));
+    return reply(status==="failed"?{...run,status:"failed",result_available:false,error_message:"Saved analysis failed."}:run);
+  });
+  render(<SavedTransactionEvidence runId={run.run_id} back={()=>{}}/>);
+  const expected={expired:/Saved evidence expired/,failed:/Saved analysis failed/,mismatched:/Saved scenario request or build mismatch/};
+  expect(await screen.findByText(expected[status])).toBeVisible();
+  expect(screen.queryByRole("region",{name:"Decision summary"})).not.toBeInTheDocument();
+  expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+});
