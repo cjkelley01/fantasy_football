@@ -4,7 +4,7 @@ import {workspacePath} from "./workspaceRoutes";
 import {api} from "./lib/api";
 import {focusedAcquisitionRequest, positionName} from "./SimulationCenter";
 import {CANONICAL_PLAYER_ACQUISITION_STATUSES as statuses} from "./types/api";
-import type {BackgroundRunRecord, PlayerSummary, SnapshotSummary} from "./types/api";
+import type {ActionSearchRequest, BackgroundRunRecord, FocusedAcquisitionCheck, PlayerSummary, SnapshotSummary} from "./types/api";
 
 const name = (player:PlayerSummary) => player.display_name ?? `Player ${player.player_id}`;
 const status = (player:PlayerSummary) => player.acquisition_status===statuses.waivers ? "Waivers" : "Free agent";
@@ -12,6 +12,24 @@ function AcquisitionPlayer({player}:{player:PlayerSummary}) {
   return <PlayerIdentity name={name(player)} position={positionName(player.default_position_id)}
     nflTeam={player.nfl_team_abbreviation} injuryStatus={player.injury_status}/>;
 }
+const dispositionLabels = {
+  authorized_immediate: "Legal on saved roster", conditional_waiver: "Legal if claim succeeds",
+  unresolved: "Eligibility unresolved", prohibited: "Ineligible", structurally_infeasible: "Ineligible",
+};
+
+type AcceptedIdentity = {runId: string; requestSha?: string; build?: BackgroundRunRecord["build"]};
+function recovery(key: string): AcceptedIdentity | undefined {
+  const stored = sessionStorage.getItem(key);
+  if (!stored) return undefined;
+  if (!stored.startsWith("{")) return {runId: stored};
+  try {
+    const value = JSON.parse(stored) as AcceptedIdentity;
+    return typeof value.runId === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const finished = new Set(["completed","failed","cancelled","interrupted"]);
 
 export function AcquisitionWorkspace({snapshot, team, openResult}:{
@@ -24,7 +42,11 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
   const [picked,setPicked] = useState<number>();
   const [drop,setDrop] = useState("");
   const recoveryKey=`gridironhq-acquisition:${JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256,team])}`;
-  const [runId,setRunId] = useState(()=>sessionStorage.getItem(recoveryKey) ?? undefined);
+  const [initialRun] = useState(()=>recovery(recoveryKey));
+  const acceptedIdentity = useRef(initialRun);
+  const [runId,setRunId] = useState(initialRun?.runId);
+  const [checking,setChecking] = useState(false);
+  const [check,setCheck] = useState<{request: ActionSearchRequest; evidence: FocusedAcquisitionCheck}>();
   const [run,setRun] = useState<BackgroundRunRecord>();
   const [pollAttempt, retryPoll] = useState(0);
   const [busy,setBusy] = useState(false);
@@ -52,6 +74,9 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
     : add && drop && !selectedDrop ? "Choose an available player from this roster to drop."
     : add && drop==="" && capacity!==undefined && ordinaryCount>=capacity ? "Choose a drop. The ordinary roster has no open capacity." : undefined;
   const pending = busy || Boolean(runId && (!run || !finished.has(run.status)));
+  const draftBusy = pending || checking;
+  const selectedOptions = check?.evidence.options.filter(option=>option.dropped_player_id===(selectedDrop?.player_id ?? null)) ?? [];
+  const eligible = selectedOptions.some(option=>option.disposition==="authorized_immediate" || option.disposition==="conditional_waiver");
 
   useEffect(()=>{
     if (!runId) return;
@@ -63,28 +88,66 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
         if (controller.signal.aborted) return;
         if (record.run_id!==runId || record.snapshot_id!==snapshot.snapshot_id || record.run_type!=="action_search")
           throw new Error("The result does not match this acquisition request.");
+        const expected = acceptedIdentity.current;
+        if (expected?.requestSha && (record.request_sha256!==expected.requestSha ||
+            record.build.build_revision!==expected.build?.build_revision ||
+            record.build.package_version!==expected.build?.package_version ||
+            record.build.revision_status!==expected.build?.revision_status ||
+            (record.status==="completed" && record.result_available &&
+              (record.action_search_context?.requesting_team_id!==team ||
+              record.action_search_context?.includes_acquisitions!==true)))) {
+          throw new Error("The retained run does not match the checked manager, request or build.");
+        }
         setRun(record);
         if (!finished.has(record.status)) timer=setTimeout(()=>void poll(),1000);
-        else if(sessionStorage.getItem(recoveryKey)===runId)sessionStorage.removeItem(recoveryKey);
+        else if(recovery(recoveryKey)?.runId===runId)sessionStorage.removeItem(recoveryKey);
       } catch (reason) {
         if (!controller.signal.aborted) setLookupError(reason instanceof Error?reason.message:"The submitted run could not be checked.");
       }
     };
     void poll();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[runId,snapshot.snapshot_id,pollAttempt,recoveryKey]);
+  },[runId,snapshot.snapshot_id,pollAttempt,recoveryKey,team]);
+
+  async function checkMove() {
+    if (!add || team===undefined || draftBusy || blocker || submission.current) return;
+    const controller = new AbortController();
+    submission.current=controller;
+    setChecking(true);setCheck(undefined);setError(undefined);
+    try {
+      const request=focusedAcquisitionRequest(snapshot,team,add.player_id,selectedDrop?.player_id ?? null);
+      const evidence=await api.checkFocusedAcquisition(snapshot,request,
+        AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]));
+      if (controller.signal.aborted) return;
+      if (evidence.snapshot.snapshot_id!==snapshot.snapshot_id || evidence.snapshot.league_id!==snapshot.league_id ||
+          evidence.snapshot.season!==snapshot.season || evidence.canonical_sha256!==snapshot.canonical_sha256 ||
+          evidence.requesting_team_id!==team || evidence.acquired_player_id!==add.player_id ||
+          !/^[a-f0-9]{64}$/.test(evidence.request_sha256) ||
+          evidence.options.some(option=>option.dropped_player_id!==null &&
+            option.dropped_player_id!==selectedDrop?.player_id)) {
+        throw new Error("The eligibility evidence does not match this draft.");
+      }
+      setCheck({request,evidence});
+    } catch (reason) {
+      if (!controller.signal.aborted) setError(reason instanceof Error?reason.message:"The saved move could not be checked.");
+    } finally {
+      if (!controller.signal.aborted) setChecking(false);
+      if (submission.current===controller) submission.current=null;
+    }
+  }
 
   async function analyze() {
-    if (!add || team===undefined || pending || blocker || submission.current) return;
+    if (!check || !eligible || draftBusy || blocker || submission.current) return;
     const controller = new AbortController();
     submission.current=controller;
     setBusy(true);setError(undefined);setRun(undefined);setRunId(undefined);
     try {
-      const request=focusedAcquisitionRequest(snapshot,team,add.player_id,drop===""?null:Number(drop));
-      const accepted=await api.submitActionSearch(request,controller.signal);
+      const accepted=await api.submitActionSearch(check.request,controller.signal);
       if (controller.signal.aborted) return;
       if (accepted.run_type!=="action_search") throw new Error("The submitted run has an unexpected analysis type.");
-      sessionStorage.setItem(recoveryKey,accepted.run_id);
+      const identity={runId:accepted.run_id,requestSha:check.evidence.request_sha256,build:check.evidence.build};
+      acceptedIdentity.current=identity;
+      sessionStorage.setItem(recoveryKey,JSON.stringify(identity));
       setRunId(accepted.run_id);
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error?reason.message:"Submission could not be confirmed. Check Saved Analyses before repeating it.");
@@ -95,7 +158,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
   }
 
   function clearResult() {
-    setRunId(undefined);setRun(undefined);setError(undefined);setLookupError(undefined);
+    setRunId(undefined);setRun(undefined);setError(undefined);setLookupError(undefined);setCheck(undefined);
   }
 
   return <div className="acquisition-layout">
@@ -120,7 +183,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
         <tbody>{shown.slice(0,limit).map(player=><tr key={player.player_id} data-staged={picked===player.player_id}>
           <th scope="row"><AcquisitionPlayer player={player}/></th>
           <td><span className="acquisition-status" data-waivers={player.acquisition_status===statuses.waivers}>{status(player)}</span></td>
-          <td><button type="button" aria-label={`Stage ${name(player)}`} aria-pressed={picked===player.player_id} disabled={pending}
+          <td><button type="button" aria-label={`Stage ${name(player)}`} aria-pressed={picked===player.player_id} disabled={draftBusy}
             onClick={()=>{setPicked(player.player_id);clearResult();}}>
             {picked===player.player_id?"Staged":picked===undefined?"Stage":"Replace"}
           </button></td>
@@ -133,13 +196,13 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
     </section>
     <aside className="card acquisition-builder" aria-labelledby="acquisition-builder-heading">
       <header><h2 id="acquisition-builder-heading">Transaction builder</h2>
-        <button type="button" disabled={pending || !add} onClick={()=>{setPicked(undefined);setDrop("");clearResult();}}>Clear draft</button>
+        <button type="button" disabled={draftBusy || !add} onClick={()=>{setPicked(undefined);setDrop("");clearResult();}}>Clear draft</button>
       </header>
       <div className="acquisition-draft-slot"><h3>Acquire</h3>
         {add?<><AcquisitionPlayer player={add}/><p className="acquisition-muted">{status(add)}</p></>:<p>Stage a player from the available pool.</p>}
       </div>
       <div className="acquisition-draft-slot"><h3>Drop</h3>
-        <label>Player to drop<select disabled={pending || !add} value={drop}
+        <label>Player to drop<select disabled={draftBusy || !add} value={drop}
           onChange={event=>{setDrop(event.target.value);clearResult();}}>
           <option value="">No drop selected</option>{roster.map(player=><option key={player.player_id} value={player.player_id}>
             {name(player)} / {positionName(player.default_position_id)}
@@ -147,9 +210,29 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
         </select></label>
         {selectedDrop && <AcquisitionPlayer player={selectedDrop}/>}
       </div>
-      {blocker ? <p className="acquisition-blocked" role="status"><strong>Blocked</strong> {blocker}</p> :
-        add && <p className="acquisition-muted"><strong>Ready to check.</strong> Analysis verifies roster legality and evaluates eligible paths.</p>}
-      <button type="button" className="primary-button" disabled={!add || pending || Boolean(blocker)}
+      <p className="acquisition-muted">FantasyOS checks and analyzes hypothetical moves. Make any actual roster move in ESPN.</p>
+      {blocker && <p className="acquisition-blocked" role="status"><strong>Blocked</strong> {blocker}</p>}
+      <button type="button" disabled={!add || draftBusy || Boolean(blocker)}
+        onClick={()=>void checkMove()}>Check this move</button>
+      {checking && <p role="status">Checking eligibility on the saved roster.</p>}
+      {check && <section aria-label="Saved roster eligibility">
+        <h3>Saved roster eligibility</h3>
+        {selectedOptions.length===0 && <p role="status">No supported option for the selected move.</p>}
+        <ul>{check.evidence.options.map((option,index)=><li key={index}>
+          <strong>{option.dropped_player_id===null?"Add only":"Selected add/drop"}: {dispositionLabels[option.disposition]}</strong>
+          {option.destination_slot_id!==null && <> ? Slot {option.destination_slot_id}</>}
+          {option.reason && <p>{option.reason}</p>}
+        </li>)}</ul>
+        <p role="status">{eligible
+          ? "The selected move can be evaluated. Ranking and impact are unresolved until analysis completes."
+          : "The selected move cannot be analyzed with this saved evidence."}</p>
+        <details className="acquisition-evidence"><summary>Source and assumptions</summary>
+          <p>Snapshot {check.evidence.snapshot.snapshot_id}, build {check.evidence.build.build_revision ?? "unknown"}.</p>
+          {[...new Set(check.evidence.options.flatMap(option=>option.assumptions))].map(item=>
+            <p key={item}>{item.replaceAll("_"," ")}</p>)}
+        </details>
+      </section>}
+      <button type="button" className="primary-button" disabled={!eligible || draftBusy || Boolean(blocker)}
         onClick={()=>void analyze()}>Analyze this move</button>
       {add?.acquisition_status===statuses.waivers && <p className="acquisition-muted">Waiver impact is conditional on winning the claim. Claim success is unknown.</p>}
       {drop!=="" && <details className="acquisition-evidence"><summary>Analysis scope</summary>
@@ -164,7 +247,7 @@ export function AcquisitionWorkspace({snapshot, team, openResult}:{
       <p>Accepted run <code>{runId}</code>. It may still be running.</p>
       <button type="button" onClick={()=>{setLookupError(undefined);retryPoll(attempt=>attempt+1);}}>Check submitted analysis</button>
       <button type="button" onClick={()=>{
-        if(sessionStorage.getItem(recoveryKey)===runId)sessionStorage.removeItem(recoveryKey);
+        if(recovery(recoveryKey)?.runId===runId)sessionStorage.removeItem(recoveryKey);
         setPicked(undefined);setDrop("");clearResult();
       }}>Detach and start a new draft</button>
       <p className="acquisition-muted">Detaching leaves the accepted run in Saved Analyses.</p>

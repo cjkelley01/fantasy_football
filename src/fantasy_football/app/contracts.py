@@ -633,6 +633,32 @@ class ActionSearchRequest(ContractModel):
     response_candidate_limit: Annotated[int, Field(strict=True, ge=1, le=500)] = 100
 
 
+class FocusedAcquisitionCheckRequest(ContractModel):
+    canonical_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    analysis: ActionSearchRequest
+
+
+class FocusedAcquisitionOption(ContractModel):
+    dropped_player_id: int | None
+    destination_slot_id: NonnegativeInt | None
+    disposition: Literal[
+        "authorized_immediate", "conditional_waiver", "unresolved",
+        "prohibited", "structurally_infeasible",
+    ]
+    reason: str | None = None
+    assumptions: tuple[str, ...] = ()
+
+
+class FocusedAcquisitionCheck(ContractModel):
+    snapshot: SnapshotSelector
+    canonical_sha256: str
+    requesting_team_id: PositiveInt
+    acquired_player_id: int
+    request_sha256: str
+    build: BuildProvenance
+    options: tuple[FocusedAcquisitionOption, ...]
+
+
 class CandidateSummary(ContractModel):
     candidate_id: str
     completed_state_sha256: str

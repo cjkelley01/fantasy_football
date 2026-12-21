@@ -16,6 +16,9 @@ from uuid import uuid4
 from fantasy_football.app.contracts import (
     ActionSearchRequest,
     ActionSearchResult,
+    FocusedAcquisitionCheck,
+    FocusedAcquisitionCheckRequest,
+    FocusedAcquisitionOption,
     AnalysisProvenance,
     BaselineAnalysisRequest,
     BaselineAnalysisResult,
@@ -1317,6 +1320,109 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
                 ir_policy=IRPolicy(request.simulation.ir_policy),
             )
         return state, overflow_teams
+
+    def check_focused_acquisition(
+        self, check: FocusedAcquisitionCheckRequest,
+    ) -> FocusedAcquisitionCheck:
+        """Verify a saved add/drop draft without evaluating or submitting a run."""
+        from fantasy_football.acquisition_candidates import (
+            AcquisitionCandidateError,
+            ImmediateAcquisitionSearchConfiguration,
+            enumerate_immediate_acquisition_candidates,
+        )
+        from fantasy_football.evolving_state import TransactionStateError
+
+        request = check.analysis
+        selection = request.candidate_search
+        drops = selection.eligible_drop_player_ids
+        if (
+            selection.action_families != ("acquisition",)
+            or selection.action_orderings != ("standalone_acquisition",)
+            or len(selection.acquisition_player_ids) != 1
+            or drops is None or len(drops) > 1
+            or selection.protected_player_ids
+            or request.simulation.use_observed_current_week_lineup
+        ):
+            raise ApplicationServiceError(
+                "focused_acquisition_scope_unsupported", "unsupported_configuration",
+                "Check one standalone acquisition with at most one nominated drop.",
+            )
+        loaded = self._load(request.snapshot)
+        snapshot = loaded.snapshot
+        digest = loaded.metadata.canonical_sha256
+        latest = self.dependencies.store.newest_metadata(snapshot.league_id, snapshot.season)
+        if digest != check.canonical_sha256:
+            raise ApplicationServiceError(
+                "snapshot_identity_mismatch", "invalid_request",
+                "The saved roster does not match this acquisition draft.",
+            )
+        if latest is None or (latest.snapshot_id, latest.canonical_sha256) != (snapshot.snapshot_id, digest):
+            raise ApplicationServiceError(
+                "focused_acquisition_source_stale", "unsupported_configuration",
+                "This draft uses earlier saved evidence. Select the latest saved snapshot and check the move again.",
+            )
+        live = snapshot.live_scoring
+        if live is not None and (
+            live.partial_week_simulation_required
+            or live.supported_simulation_week != snapshot.first_simulation_week
+            or not has_safe_v1_boundary(
+                live, authoritative_current_matchup_period_scoring_weeks=(
+                    authoritative_current_matchup_period_scoring_weeks(snapshot)
+                ),
+            )
+        ):
+            raise ApplicationServiceError(
+                "partial_week_action_search_unsupported", "unsupported_configuration",
+                "Acquisition analysis requires a supported full-week start for this snapshot.",
+            )
+        add = selection.acquisition_player_ids[0]
+        try:
+            state, _ = self._action_search_state(loaded, request)
+            enumeration = enumerate_immediate_acquisition_candidates(
+                snapshot, state, ImmediateAcquisitionSearchConfiguration(
+                    selection.requesting_team_id, (add,), drops,
+                    acquisition_status_filter=(
+                        None if selection.acquisition_status_filter is None else tuple(
+                            AcquisitionAvailability(item) for item in selection.acquisition_status_filter
+                        )
+                    ),
+                    waiver_boundary=WaiverBoundaryPolicy(selection.waiver_boundary),
+                ),
+            )
+        except (AcquisitionCandidateError, TransactionStateError) as exc:
+            # ApplicationServiceError is also a ValueError, so catch only
+            # the named state and enumeration failures here.
+            raise ApplicationServiceError(
+                "focused_acquisition_unsupported", "unsupported_configuration", str(exc),
+            ) from exc
+        options = tuple(
+            FocusedAcquisitionOption(
+                dropped_player_id=item.dropped_player_id,
+                destination_slot_id=item.destination_slot_id,
+                disposition=item.disposition.value,
+                reason=item.rejection_reason,
+                assumptions=(*item.required_assumptions, *item.unresolved_evidence, *item.execution_caveats),
+            ) for item in enumeration.candidates
+        )
+        if not options:
+            options = tuple(
+                FocusedAcquisitionOption(
+                    dropped_player_id=drop, destination_slot_id=None,
+                    disposition="unresolved",
+                    reason=(
+                        enumeration.coverage.player_exclusions[0].reason
+                        if enumeration.coverage.player_exclusions
+                        else "The saved evidence contains no supported destination for this selection."
+                    ),
+                ) for drop in (None, *drops)
+            )
+        return FocusedAcquisitionCheck(
+            snapshot=SnapshotSelector(snapshot_id=snapshot.snapshot_id, league_id=snapshot.league_id, season=snapshot.season),
+            canonical_sha256=digest, requesting_team_id=selection.requesting_team_id,
+            acquired_player_id=add,
+            request_sha256=hashlib.sha256(request.model_dump_json().encode("utf-8")).hexdigest(),
+            build=self.build, options=options,
+        )
 
     def run_action_search(
         self,

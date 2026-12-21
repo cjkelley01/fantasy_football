@@ -4,7 +4,7 @@ import type {
   BackgroundRunSubmission, BackgroundManualScenarioResultSummary, ManualScenarioRequest,
   BackgroundBaselineResultSummary,
   BackgroundActionSearchResultSummary, CandidateDetail, CandidateQueryPage, CompletedStateDetail,
-  HealthResponse,
+  HealthResponse, FocusedAcquisitionCheck,
   ManagerPerspectives,
   RecentLeagueResults,
   CglHistory,
@@ -110,6 +110,10 @@ export const api = {
   refreshResult:(refreshId:string,signal?:AbortSignal)=>getJson<SnapshotRefreshResult>(`/api/v1/refreshes/${encodeURIComponent(refreshId)}/result`,signal),
   runs: (signal?: AbortSignal) => getJson<readonly BackgroundRunRecord[]>("/api/v1/runs?limit=50", signal),
   submitBaseline:(request:BaselineAnalysisRequest,signal?:AbortSignal)=>postJson<BackgroundRunSubmission>("/api/v1/runs/baseline",request,signal),
+  checkFocusedAcquisition: (snapshot: SnapshotSummary, analysis: ActionSearchRequest, signal?: AbortSignal) =>
+    postJson<FocusedAcquisitionCheck>("/api/v1/analyses/acquisition-check", {
+      canonical_sha256: snapshot.canonical_sha256, analysis,
+    }, signal),
   submitActionSearch:(request:ActionSearchRequest,signal?:AbortSignal)=>postJson<BackgroundRunSubmission>("/api/v1/runs/action-search",request,signal),
   progress:(runId:string,signal?:AbortSignal)=>getJson<BackgroundProgress>(`/api/v1/runs/${encodeURIComponent(runId)}/progress`,signal),
   cancelRun:(runId:string,signal?:AbortSignal)=>postJson<BackgroundRunRecord>(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`,{},signal),
