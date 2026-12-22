@@ -487,8 +487,10 @@ scheduled task or retrieve ESPN data.
 
 Open **Mock Draft** to rehearse a supplied pick order. The configuration
 takes teams and players with explicit IDs and names, plus the ordered
-team ID for each pick. Load the sample to see the format. Record a player
-from the pool, inspect the ledger and team rosters, or undo the latest
-pick. The browser restores the session by replaying the saved ledger.
+team ID for each pick. Enter the order directly or append picks from the
+supplied teams, then preview it. Load the sample to see the format, or
+import an explicit configuration as JSON. Search the available pool,
+select a player, and choose **Record pick**. The ledger and team rosters
+reflect confirmed picks, and you can undo the latest pick. The browser restores the session by replaying the saved ledger.
 Clearing browser storage removes the session. This workspace does not
 apply league rules, update ESPN or hand off official rosters.

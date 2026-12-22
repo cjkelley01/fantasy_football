@@ -54,3 +54,31 @@ test("reports corrupt recovery without overwriting its stored bytes",()=>{
   expect(screen.getByRole("alert")).toHaveTextContent("Saved mock draft unavailable");
   expect(localStorage.getItem(key)).toBe("{");
 });
+
+test("guided setup keeps the supplied pick order and filters only the available pool",async()=>{
+  const user=userEvent.setup();
+  render(<MockDraftWorkspace/>);
+  await user.click(screen.getByRole("button",{name:"Load sample configuration"}));
+  const order=screen.getByLabelText("Pick order");
+  await user.clear(order);
+  await user.type(order,"unknown");
+  await user.click(screen.getByRole("button",{name:"Start mock draft"}));
+  expect(screen.getByRole("alert")).toHaveTextContent("unknown team");
+  await user.clear(order);
+  await user.selectOptions(screen.getByLabelText("Team for next pick"),"south");
+  await user.click(screen.getByRole("button",{name:"Append pick"}));
+  await user.selectOptions(screen.getByLabelText("Team for next pick"),"north");
+  await user.click(screen.getByRole("button",{name:"Append pick"}));
+  await user.click(screen.getByRole("button",{name:"Start mock draft"}));
+  expect(screen.getByRole("heading",{name:"Pick 1 for South"})).toBeVisible();
+  const pool=within(screen.getByRole("region",{name:"Available players"}));
+  await user.type(pool.getByRole("searchbox"),"player two");
+  expect(pool.queryByRole("button",{name:/Player One/})).not.toBeInTheDocument();
+  await user.click(pool.getByRole("button",{name:/Player Two/}));
+  expect(screen.getByText(/Selected: Player Two/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Record pick"}));
+  expect(screen.getByRole("heading",{name:"Pick 2 for North"})).toBeVisible();
+  expect(pool.getByText("No players match this search.")).toBeVisible();
+  const ledger=within(screen.getByRole("region",{name:"Pick ledger"}));
+  expect(ledger.getByText(/South .* Player Two/)).toBeVisible();
+});

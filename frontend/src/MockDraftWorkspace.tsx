@@ -1,12 +1,8 @@
 import {useState} from "react";
-import {configureMockDraft,makeMockPick,mockLedger,restoreMockDraft,undoMockPick,type DraftSession} from "./lib/mockDraft";
+import {MockDraftSetup} from "./MockDraftSetup";
+import {makeMockPick,mockLedger,restoreMockDraft,undoMockPick,type DraftSession} from "./lib/mockDraft";
 
 const storageKey="fantasyos-offline-mock-draft-v1";
-const sample=JSON.stringify({
-  teams:[{id:"north",name:"North"},{id:"south",name:"South"}],
-  pickOrder:["north","south","south","north"],
-  players:[{id:"p1",name:"Player One"},{id:"p2",name:"Player Two"},{id:"p3",name:"Player Three"},{id:"p4",name:"Player Four"}],
-},null,2);
 const errorMessage=(reason:unknown)=>reason instanceof Error?reason.message:"The mock draft could not be saved.";
 
 function recover() {
@@ -22,13 +18,13 @@ export function MockDraftWorkspace() {
   const [initial]=useState(recover);
   const [session,setSession]=useState(initial.session);
   const [error,setError]=useState(initial.error);
-  const [configuration,setConfiguration]=useState("");
+  const [search,setSearch]=useState("");
   const [pick,setPick]=useState("");
   const [resetPending,setResetPending]=useState(false);
   function reset() {
     try {
       localStorage.removeItem(storageKey);
-      setSession(undefined);setPick("");setError("");setResetPending(false);
+      setSession(undefined);setPick("");setSearch("");setError("");setResetPending(false);
     } catch(reason) {
       setError(errorMessage(reason));
     }
@@ -47,32 +43,38 @@ export function MockDraftWorkspace() {
   const teams=new Map(session?.config.teams.map(team=>[team.id,team.name]));
   const available=session?.config.players.filter(player=>!session.picks.includes(player.id))??[];
   const current=session?.config.pickOrder[ledger.length];
+  const query=search.trim().toLowerCase();
+  const visible=available.filter(player=>player.name.toLowerCase().includes(query)||player.id.toLowerCase().includes(query));
+  const selectedPlayer=available.find(player=>player.id===pick.trim());
   return <section className="transactions-workspace">
     <header className="transaction-task"><h1>Offline mock draft</h1>
       <p>Use a supplied pick order and player pool. Picks stay in this browser and do not affect ESPN.</p></header>
-    {!session ? <form className="scenario-analysis" onSubmit={event=>{
-      event.preventDefault();commit(()=>configureMockDraft(JSON.parse(configuration)));
-    }}>
-      <h2>Draft configuration</h2>
-      <p>Supply JSON with teams and players as ID and name pairs, and pickOrder as an ordered list of team IDs.</p>
-      <button type="button" onClick={()=>setConfiguration(sample)}>Load sample configuration</button>
-      <p><label htmlFor="mock-config">Configuration JSON</label></p>
-      <textarea id="mock-config" rows={12} cols={44} value={configuration} maxLength={250000}
-        onChange={event=>setConfiguration(event.target.value)}/>
-      <p><button className="primary-button" type="submit">Start mock draft</button></p>
-    </form> : <>
+    {!session ? <MockDraftSetup start={commit}/> : <>
       <section className="scenario-analysis" aria-label="Selections">
-        <h2>{current?`Pick ${ledger.length+1} ? ${teams.get(current)}`:"Mock draft complete"}</h2>
+        <h2 aria-live="polite">{current?`Pick ${ledger.length+1} for ${teams.get(current)}`:"Mock draft complete"}</h2>
         {current && <>
-          <p>Upcoming: {session.config.pickOrder.slice(ledger.length+1,ledger.length+5)
-            .map((id,index)=>`${ledger.length+index+2}. ${teams.get(id)}`).join(", ") || "None"}</p>
+          <ol className="mock-draft-next" aria-label="Upcoming picks" start={ledger.length+2}>
+            {session.config.pickOrder.slice(ledger.length+1,ledger.length+5)
+              .map((id,index)=><li key={index}>{teams.get(id)}</li>)}
+          </ol>
           <form onSubmit={event=>{event.preventDefault();commit(()=>makeMockPick(session,pick.trim()));}}>
             <label htmlFor="mock-player">Player ID</label>{" "}
             <input id="mock-player" value={pick} onChange={event=>setPick(event.target.value)} required/>
+            {selectedPlayer && <span> Selected: {selectedPlayer.name}. </span>}
             {" "}<button className="primary-button" type="submit">Record pick</button>
           </form>
         </>}
         <button type="button" disabled={!ledger.length} onClick={()=>commit(()=>undoMockPick(session))}>Undo last pick</button>
+      </section>
+      <div className="mock-draft-grid">
+      <section className="scenario-analysis" aria-label="Available players">
+        <h2>Available players ({available.length})</h2>
+        <label htmlFor="mock-search">Search available players</label>
+        <input id="mock-search" type="search" value={search} onChange={event=>setSearch(event.target.value)}/>
+        {visible.length?<ul>{visible.map(player=><li key={player.id}>
+          {current?<button type="button" aria-pressed={pick===player.id} onClick={()=>setPick(player.id)}>{player.name} ({player.id})</button>:
+            `${player.name} (${player.id})`}
+        </li>)}</ul>:<p>{available.length?"No players match this search.":"No players remain."}</p>}
       </section>
       <section className="scenario-analysis" aria-label="Pick ledger">
         <h2>Pick ledger</h2>
@@ -88,13 +90,7 @@ export function MockDraftWorkspace() {
             <li key={row.pick}>{names.get(row.playerId)} ({row.playerId})</li>)}</ul>
         </section>)}
       </section>
-      <section className="scenario-analysis" aria-label="Available players">
-        <h2>Available players</h2>
-        {available.length?<ul>{available.map(player=><li key={player.id}>
-          {current?<button type="button" onClick={()=>setPick(player.id)}>{player.name} ({player.id})</button>:
-            `${player.name} (${player.id})`}
-        </li>)}</ul>:<p>No players remain.</p>}
-      </section>
+      </div>
     </>}
     {error && <p role="alert">{error}</p>}
     {(session || (initial.error && error)) && (resetPending ?
