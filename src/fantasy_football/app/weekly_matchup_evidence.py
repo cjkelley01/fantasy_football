@@ -17,6 +17,7 @@ from ..monte_carlo import (
     _validate_partial_week_sampling,
 )
 from ..partial_week import compose_partial_week_scores
+from ..snapshot_store import LoadedSnapshot
 from ..season_simulator import (
     DeterministicScoreScenario,
     _partial_week_lineups,
@@ -61,18 +62,30 @@ def assess_weekly_matchup(
     as_of_utc: datetime,
 ) -> WeeklyMatchupEvidence:
     """Verify the proposed pregame envelope without drawing paths or committing a result."""
+    return _assess_loaded_weekly_matchup(
+        service, service._load(selector), matchup_period_id=matchup_period_id,
+        matchup_id=matchup_id, as_of_utc=as_of_utc,
+    )
 
+
+def _assess_loaded_weekly_matchup(
+    service: ApplicationService,
+    loaded: LoadedSnapshot,
+    *,
+    matchup_period_id: int,
+    matchup_id: int,
+    as_of_utc: datetime,
+) -> WeeklyMatchupEvidence:
     def unavailable(reason: str, message: str) -> ApplicationServiceError:
         return ApplicationServiceError(
             reason,
             "unsupported_configuration",
             message,
-            snapshot_id=selector.snapshot_id,
+            snapshot_id=loaded.metadata.snapshot_id,
             matchup_period_id=matchup_period_id,
             matchup_id=matchup_id,
         )
 
-    loaded = service._load(selector)
     snapshot = loaded.snapshot
     week = snapshot.first_simulation_week
     if as_of_utc.utcoffset() is None or as_of_utc < snapshot.retrieval_finished_at_utc:
@@ -127,7 +140,7 @@ def assess_weekly_matchup(
         raise unavailable("weekly_matchup_tie_rule_unsupported", str(exc)) from exc
 
     home_lineup, away_lineup = (
-        service.weekly_lineup(selector, team_id) for team_id in (home, away)
+        service._weekly_lineup_from_loaded(loaded, team_id) for team_id in (home, away)
     )
     slots = sum(
         rule.capacity

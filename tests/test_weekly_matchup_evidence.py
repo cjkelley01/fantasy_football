@@ -59,12 +59,12 @@ def test_proposed_probability_evidence_is_read_only(
         if row.matchup_period_id == 2 and {row.home_team_id, row.away_team_id} == {3, 4}
     )
     if case == "ambiguous-lineup":
-        original = service.weekly_lineup
+        original = service._weekly_lineup_from_loaded
 
         def conflicting_lineup(*args):
             return original(*args).model_copy(update={"matchup_period_id": 99})
 
-        monkeypatch.setattr(service, "weekly_lineup", conflicting_lineup)
+        monkeypatch.setattr(service, "_weekly_lineup_from_loaded", conflicting_lineup)
     if case in {"duplicate-id", "conflicting-team"}:
         loaded = service._load(SnapshotSelector(snapshot_id=snapshot.snapshot_id))
         other_pairing = next(
