@@ -492,5 +492,8 @@ supplied teams, then preview it. Load the sample to see the format, or
 import an explicit configuration as JSON. Search the available pool,
 select a player, and choose **Record pick**. The ledger and team rosters
 reflect confirmed picks, and you can undo the latest pick. The browser restores the session by replaying the saved ledger.
-Clearing browser storage removes the session. This workspace does not
+Use **Back up or restore a mock session** to download the current
+configuration and pick ledger. Paste a saved backup to preview it before
+restoring. Confirming the preview replaces this browser's current mock
+session. Clearing browser storage removes the session. This workspace does not
 apply league rules, update ESPN or hand off official rosters.
