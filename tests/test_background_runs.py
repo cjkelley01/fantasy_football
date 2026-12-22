@@ -664,6 +664,7 @@ def test_background_action_retains_queryable_candidates_and_shared_states(backgr
     detail = store.candidate_detail(submission.run_id, page.candidates[0].candidate_id)
     assert detail.candidate.completed_state_sha256 == page.candidates[0].completed_state_sha256
     assert detail.actions
+    assert detail.destination_slot_id is None
     state = store.state_detail(submission.run_id, detail.candidate.completed_state_sha256)
     assert detail.candidate.candidate_id in state.candidate_ids
     assert tuple(item.team_id for item in state.all_team_impacts) == tuple(
@@ -702,7 +703,10 @@ def test_background_manual_scenario_matches_direct_service(background) -> None:
     )
     run = coordinator.submit("manual_scenario", request)
     assert _wait(store, run.run_id).status == "completed"
-    retained = store.result(run.run_id).result
+    summary = store.result(run.run_id)
+    assert summary.proposed_scenario == request.scenario
+    assert summary.run.request_sha256 == store.get(run.run_id).request_sha256
+    retained = summary.result
     direct = service.run_manual_scenario(request).model_dump(mode="json")
     assert retained["scenario_sha256"] == direct["scenario_sha256"]
     assert retained["teams"] == direct["teams"]

@@ -38,6 +38,7 @@ from fantasy_football.app.contracts import (
     CompletedStateDetail,
     ManualScenarioRequest,
     RetainedActionSearchContext,
+    RetainedFocusedMove,
     TeamScenarioResult,
 )
 from fantasy_football.app.service import (
@@ -365,6 +366,15 @@ class BackgroundRunStore:
                 candidate_search = request.candidate_search
                 search_context = RetainedActionSearchContext(
                     requesting_team_id=candidate_search.requesting_team_id,
+                    focused_move=RetainedFocusedMove(
+                        acquired_player_id=candidate_search.acquisition_player_ids[0],
+                        dropped_player_id=(candidate_search.eligible_drop_player_ids or (None,))[0],
+                    ) if (
+                        candidate_search.exact_standalone_acquisition
+                        and len(candidate_search.acquisition_player_ids) == 1
+                        and candidate_search.eligible_drop_player_ids is not None
+                        and len(candidate_search.eligible_drop_player_ids) <= 1
+                    ) else None,
                     includes_acquisitions=(
                         "acquisition" in candidate_search.action_families
                         and any("acquisition" in order for order in candidate_search.action_orderings)
@@ -592,9 +602,29 @@ class BackgroundRunStore:
                 "result_not_available", "invalid_request",
                 "A completed result is not available for this run.", run_id=run_id,
             )
-        return BackgroundResultSummary(run=self._record(row), result=json.loads(row["result_json"]))
+        result = json.loads(row["result_json"])
+        run = self._record(row)
+        scenario = None
+        if run.run_type == "manual_scenario":
+            request = self.retained_manual_scenario_request(run_id)
+            provenance = result.get("provenance") if isinstance(result, dict) else None
+            if (
+                not isinstance(provenance, dict)
+                or request.scenario.scenario_id != result.get("scenario_id")
+                or provenance.get("snapshot_id") != run.snapshot_id
+                or provenance.get("effective_request_sha256") != _sha256(request.model_dump(mode="json"))
+            ):
+                raise ApplicationServiceError(
+                    "retained_request_unverified", "invalid_request",
+                    "The saved scenario does not match the retained result.", run_id=run_id,
+                )
+            scenario = request.scenario
+        return BackgroundResultSummary(run=run, result=result, proposed_scenario=scenario)
 
-    def add_candidate(self, run_id: str, item, raw, *, maximum_storage_bytes: int | None = None) -> None:
+    def add_candidate(
+        self, run_id: str, item, raw, *, maximum_storage_bytes: int | None = None,
+        destination_slot_id: int | None = None,
+    ) -> None:
         summary = CandidateSummary(
             candidate_id=item.candidate_id, completed_state_sha256=item.completed_state_sha256,
             ordering=str(item.ordering), transaction_authorization=str(item.execution_status),
@@ -611,6 +641,8 @@ class BackgroundRunStore:
             "required_assumptions": list(raw.required_assumptions),
             "structural_intermediate_only": raw.structural_intermediate_only,
         }
+        if destination_slot_id is not None:
+            detail["destination_slot_id"] = destination_slot_id
         with self._connection() as connection:
             connection.execute(
                 "INSERT INTO candidates VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -722,6 +754,7 @@ class BackgroundRunStore:
             actions=tuple(CandidateActionDetail.model_validate(item) for item in detail["actions"]),
             required_assumptions=tuple(detail["required_assumptions"]),
             structural_intermediate_only=detail["structural_intermediate_only"],
+            destination_slot_id=detail.get("destination_slot_id"),
         )
 
     def state_detail(self, run_id: str, state_id: str) -> CompletedStateDetail:
@@ -1274,8 +1307,15 @@ class BackgroundRunCoordinator:
     def _retain_candidate(
         self, run_id: str, item, raw, result, retained_state_ids: set[str] | None = None
     ) -> None:
+        destination_slot_id = None
+        if str(item.ordering) == "standalone_acquisition" and len(raw.actions) == 1:
+            action = raw.actions[0]
+            destination_slot_id = next((
+                row.lineup_slot_id for row in raw.completed_scenario.state.roster_entries
+                if row.team_id == action.team_id and row.player_id == action.acquired_player_id
+            ), None)
         self.store.add_candidate(
-            run_id, item, raw,
+            run_id, item, raw, destination_slot_id=destination_slot_id,
             maximum_storage_bytes=self.policy.maximum_result_store_bytes,
         )
         if self.store.storage_bytes() > self.policy.maximum_result_store_bytes:

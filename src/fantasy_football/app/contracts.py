@@ -828,9 +828,15 @@ class BaselineAdmission(BackgroundRunSubmission):
     reused: bool
 
 
+class RetainedFocusedMove(ContractModel):
+    acquired_player_id: int
+    dropped_player_id: int | None
+
+
 class RetainedActionSearchContext(ContractModel):
     requesting_team_id: int
     includes_acquisitions: bool
+    focused_move: RetainedFocusedMove | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class BackgroundRunRecord(ContractModel):
@@ -874,6 +880,7 @@ class BackgroundResultSummary(ContractModel):
     api_schema_version: Literal["1.0"] = API_SCHEMA_VERSION
     run: BackgroundRunRecord
     result: JsonValue
+    proposed_scenario: ManualScenarioInput | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class CandidateQueryPage(ContractModel):
@@ -907,6 +914,7 @@ class CandidateDetail(ContractModel):
     actions: tuple[CandidateActionDetail, ...]
     required_assumptions: tuple[str, ...]
     structural_intermediate_only: bool
+    destination_slot_id: NonnegativeInt | None = None
 
 
 class CompletedStateDetail(ContractModel):

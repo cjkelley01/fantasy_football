@@ -244,6 +244,10 @@ def test_pregame_acquisition_and_baseline_with_observed_overflow(
         assert candidate["evaluated_paths"] == 1
         detail = store.candidate_detail(submitted.run_id, candidate["candidate_id"])
         assert detail.actions[0].acquired_player_id == -300
+        assert detail.destination_slot_id is not None
+        assert detail.destination_slot_id in next(
+            player.eligible_lineup_slot_ids for player in snapshot.players if player.player_id == -300
+        )
         assert "source_verified_initial_bench_overflow_v1" in detail.required_assumptions
         impact = store.state_detail(submitted.run_id, candidate["completed_state_sha256"])
         assert impact.evaluated_paths == 1
