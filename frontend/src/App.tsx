@@ -1,3 +1,4 @@
+import {MockDraftWorkspace} from "./MockDraftWorkspace";
 import {SettingsWorkspace} from "./SettingsWorkspace";
 import {newestSavedSnapshot,readStartupDefaults,savedLeagueSeason as leagueSeason,writeStartupDefaults,
   type StartupDefaults,type StartupManager} from "./startupDefaults";
@@ -351,7 +352,7 @@ export function App() {
       </aside>
       <div className="workspace-content">
     <LeagueRefresh onObserved={setLastRefresh} open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
-    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="records"?<RecordsLeaderboards
+    {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="mockDraft"?<MockDraftWorkspace/>:destination==="records"?<RecordsLeaderboards
       view={route.destination==="records"?route.view:undefined} year={route.destination==="records"?route.year:undefined}
       managerContext={selected?{leagueId:selected.league_id,choices:managerState.choices}:undefined}
       navigate={(view,year)=>go({destination:"records",view,year})}
@@ -427,7 +428,7 @@ export function App() {
 }
 
 const navigationGroups = [
-  {label:"Manage",items:[["home","Home",Users],["team","My Team",Users],["transactions","Transactions",FlaskConical]]},
+  {label:"Manage",items:[["home","Home",Users],["team","My Team",Users],["transactions","Transactions",FlaskConical],["mockDraft","Mock Draft",CalendarDays]]},
   {label:"League",items:[["league","League Overview",Users],["matchups","Matchups",CalendarDays],["playoffs","Playoff Race",Trophy]]},
   {label:"History",items:[["history","Season Archive",History],["records","Record Book",Trophy]]},
 ] as const;
