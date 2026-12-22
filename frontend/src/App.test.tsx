@@ -602,8 +602,10 @@ test("groups existing workspaces and keeps the archive reachable without snapsho
   render(<App />);
   await screen.findByRole("heading", { name: "No league data yet" });
   const nav = within(screen.getByRole("navigation",{name:"Primary navigation"}));
-  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","Transactions","League Overview","Matchups","Playoff Race","Season Archive","Record Book","Settings"]);
+  expect(nav.getAllByRole("button").map(button=>button.textContent)).toEqual(["Home","My Team","Transactions","Mock Draft","League Overview","Matchups","Playoff Race","Season Archive","Record Book","Settings"]);
   expect(screen.queryByRole("navigation",{name:"Supporting views"})).not.toBeInTheDocument();
+  await userEvent.setup().click(nav.getByRole("button",{name:"Mock Draft"}));
+  expect(await screen.findByRole("heading",{name:"Offline mock draft"})).toBeVisible();
   await userEvent.setup().click(nav.getByRole("button",{name:"Season Archive"}));
   expect(await screen.findByText("CGL history is not configured.")).toBeInTheDocument();
 });

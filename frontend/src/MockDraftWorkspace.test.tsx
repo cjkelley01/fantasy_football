@@ -1,0 +1,56 @@
+import {render,screen,within} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {MockDraftWorkspace} from "./MockDraftWorkspace";
+import {configureMockDraft,makeMockPick,mockLedger,restoreMockDraft,undoMockPick} from "./lib/mockDraft";
+
+beforeEach(()=>localStorage.clear());
+
+const config={teams:[{id:"a",name:"Alpha"},{id:"b",name:"Beta"}],
+  players:[{id:"x",name:"One"},{id:"y",name:"Two"}],pickOrder:["b","a"]};
+
+test("validates explicit configuration and never assigns unknown picks",()=>{
+  expect(()=>configureMockDraft({...config,pickOrder:["a","unknown"]})).toThrow("unknown team");
+  expect(()=>configureMockDraft({...config,players:[config.players[0],config.players[0]]})).toThrow("Duplicate");
+  expect(()=>makeMockPick(configureMockDraft(config),"unknown")).toThrow("outside");
+});
+
+test("reconstructs the ordered ledger exactly and refuses corrupted history",()=>{
+  const first=makeMockPick(configureMockDraft(config),"x");
+  expect(()=>makeMockPick(first,"x")).toThrow("already been drafted");
+  expect(()=>restoreMockDraft({...first,picks:["x","x"]})).toThrow("already been drafted");
+  const complete=makeMockPick(restoreMockDraft(JSON.parse(JSON.stringify(first))),"y");
+  expect(mockLedger(complete)).toEqual([
+    {pick:1,teamId:"b",playerId:"x"},{pick:2,teamId:"a",playerId:"y"},
+  ]);
+  expect(()=>makeMockPick(complete,"x")).toThrow("complete");
+  expect(undoMockPick(complete)).toEqual(first);
+});
+
+test("configures, recovers and undoes a draft without network calls",async()=>{
+  const user=userEvent.setup(),fetch=vi.spyOn(globalThis,"fetch");
+  const view=render(<MockDraftWorkspace/>);
+  await user.click(screen.getByRole("button",{name:"Load sample configuration"}));
+  await user.click(screen.getByRole("button",{name:"Start mock draft"}));
+  await user.click(screen.getByRole("button",{name:/Player One/}));
+  await user.click(screen.getByRole("button",{name:"Record pick"}));
+  const field=screen.getByLabelText("Player ID");
+  await user.type(field,"p1");
+  await user.click(screen.getByRole("button",{name:"Record pick"}));
+  expect(screen.getByRole("alert")).toHaveTextContent("already been drafted");
+  view.unmount();
+  render(<MockDraftWorkspace/>);
+  const ledger=within(screen.getByRole("region",{name:"Pick ledger"}));
+  expect(ledger.getByText(/North .* Player One/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Undo last pick"}));
+  expect(ledger.getByText("No picks recorded.")).toBeVisible();
+  expect(screen.getByRole("button",{name:/Player One/})).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("reports corrupt recovery without overwriting its stored bytes",()=>{
+  const key="fantasyos-offline-mock-draft-v1";
+  localStorage.setItem(key,"{");
+  render(<MockDraftWorkspace/>);
+  expect(screen.getByRole("alert")).toHaveTextContent("Saved mock draft unavailable");
+  expect(localStorage.getItem(key)).toBe("{");
+});

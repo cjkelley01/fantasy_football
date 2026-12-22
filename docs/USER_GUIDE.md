@@ -482,3 +482,13 @@ available and shows unmet precision where applicable.
 
 Normal application startup leaves this service off. It does not register a
 scheduled task or retrieve ESPN data.
+
+## Offline mock draft
+
+Open **Mock Draft** to rehearse a supplied pick order. The configuration
+takes teams and players with explicit IDs and names, plus the ordered
+team ID for each pick. Load the sample to see the format. Record a player
+from the pool, inspect the ledger and team rosters, or undo the latest
+pick. The browser restores the session by replaying the saved ledger.
+Clearing browser storage removes the session. This workspace does not
+apply league rules, update ESPN or hand off official rosters.
