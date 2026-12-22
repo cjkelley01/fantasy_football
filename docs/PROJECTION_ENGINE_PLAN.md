@@ -4,22 +4,30 @@ This supporting research roadmap details [Intelligence & Reliability Package 3](
 
 ## July 2027 projection dispositions
 
-Independent FantasyOS forecasts are a July development target. Keep
-implementation completeness, scientific acceptance, operational integration
-and default-provider selection distinct. At May 31 freeze, record the
-scientific readiness, supported horizons, CGL scoring compatibility,
-operational reliability and fallback behavior for ESPN, independent and
-hybrid modes. ESPN remains the accepted fallback; an ESPN-only release
-requires an explicit product scope decision. Do not promote a model based on
-retrospective conditional or reused validation evidence. Weekly evidence
-does not establish preseason prediction or authenticated publication timing.
+Maximize supported forecasting accuracy and decision usefulness, not model
+ownership. Independent FantasyOS forecasts are a July development target;
+evaluate ESPN, permitted external consensus, adjusted forecasts, independent
+models and hybrid/ensemble candidates on matched tasks where justified.
+Investigate access, licensing, cost, cutoff/vintage, scoring, identity and
+coverage for external sources before acquisition; no new data acquisition is
+authorized here. Keep implementation completeness, scientific acceptance,
+operational integration and default-provider selection distinct. At May 31
+freeze record scientific readiness, supported horizons, CGL scoring
+compatibility, operational reliability and fallback behavior for each
+candidate. ESPN remains the accepted fallback; an ESPN-only release requires
+an explicit product scope decision. Do not promote a model based on retrospective
+conditional or reused validation evidence. Weekly evidence does not establish
+preseason prediction or authenticated publication timing.
 
 Track A awaits its reviewed private artifact, digest, stage review and
 execution authorization. B1 preserves the six-game pilot and 2027 prospective
-strategy while permitted cutoff-time evidence remains blocked. B2 #314 is
-unaccepted pending exact-head review. Its bounded contextual comparison did
-not meet the continuation screen. Preserve the earlier experiments and
-research incumbents. No automatic empirical reruns or final holdout opening.
+strategy while permitted cutoff-time evidence remains blocked. B2 #314
+merged the bounded contextual comparison, which did not meet its continuation
+screen. Rolling remains the research incumbent for that comparison; merge is
+not scientific promotion. Preserve the earlier experiments, negative result
+and research incumbents. No automatic empirical reruns or final holdout
+opening. Scope a follow-up only for a concrete evidence-backed hypothesis
+under a reviewed protocol and execution grant.
 
 See the [launch milestones](MASTER_PLAN.md#delivery-sequence-and-release).
 
