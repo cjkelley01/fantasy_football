@@ -82,3 +82,34 @@ test("guided setup keeps the supplied pick order and filters only the available 
   const ledger=within(screen.getByRole("region",{name:"Pick ledger"}));
   expect(ledger.getByText(/South .* Player Two/)).toBeVisible();
 });
+
+test("exports a confirmed ledger and only restores a validated, explicitly confirmed preview",async()=>{
+  const user=userEvent.setup();
+  const key="fantasyos-offline-mock-draft-v1";
+  const original=makeMockPick(configureMockDraft(config),"x");
+  localStorage.setItem(key,JSON.stringify(original));
+  const view=render(<MockDraftWorkspace/>);
+  await user.click(screen.getByText("Back up or restore a mock session"));
+  const href=screen.getByRole("link",{name:"Download mock session"}).getAttribute("href")!;
+  expect(restoreMockDraft(JSON.parse(decodeURIComponent(href.split(",")[1])))).toEqual(original);
+  const input=screen.getByLabelText("Saved mock session JSON");
+  await user.type(input,"invalid");
+  await user.click(screen.getByRole("button",{name:"Preview session backup"}));
+  expect(screen.getByRole("alert")).toBeVisible();
+  expect(localStorage.getItem(key)).toEqual(JSON.stringify(original));
+
+  const replacement=makeMockPick(configureMockDraft(config),"y");
+  await user.clear(input);
+  await user.click(input);
+  await user.paste(JSON.stringify(replacement));
+  await user.click(screen.getByRole("button",{name:"Preview session backup"}));
+  expect(screen.getByRole("region",{name:"Session restore preview"})).toBeVisible();
+  expect(localStorage.getItem(key)).toEqual(JSON.stringify(original));
+  await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
+  expect(screen.getByRole("status")).toHaveTextContent("Mock session restored.");
+  expect(localStorage.getItem(key)).toEqual(JSON.stringify(replacement));
+  view.unmount();
+  render(<MockDraftWorkspace/>);
+  const ledger=within(screen.getByRole("region",{name:"Pick ledger"}));
+  expect(ledger.getByText(/Beta .* Two/)).toBeVisible();
+});

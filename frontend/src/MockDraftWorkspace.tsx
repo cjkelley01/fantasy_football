@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {MockDraftTransfer} from "./MockDraftTransfer";
 import {MockDraftSetup} from "./MockDraftSetup";
 import {makeMockPick,mockLedger,restoreMockDraft,undoMockPick,type DraftSession} from "./lib/mockDraft";
 
@@ -34,8 +35,10 @@ export function MockDraftWorkspace() {
       const next=build();
       localStorage.setItem(storageKey,JSON.stringify(next));
       setSession(next);setPick("");setError("");
+      return true;
     } catch(reason) {
       setError(errorMessage(reason));
+      return false;
     }
   }
   const ledger=session?mockLedger(session):[];
@@ -92,6 +95,7 @@ export function MockDraftWorkspace() {
       </section>
       </div>
     </>}
+    <MockDraftTransfer session={session} restore={draft=>commit(()=>draft)}/>
     {error && <p role="alert">{error}</p>}
     {(session || (initial.error && error)) && (resetPending ?
       <div><p>Remove the saved mock draft from this browser?</p>

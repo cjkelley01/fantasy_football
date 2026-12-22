@@ -1,0 +1,47 @@
+import {useState} from "react";
+import {restoreMockDraft,type DraftSession} from "./lib/mockDraft";
+
+export function MockDraftTransfer({session,restore}:{
+  session?:DraftSession;restore:(draft:DraftSession)=>boolean;
+}) {
+  const [payload,setPayload]=useState("");
+  const [preview,setPreview]=useState<DraftSession>();
+  const [error,setError]=useState("");
+  const [status,setStatus]=useState("");
+  const download=session?JSON.stringify(session,null,2):undefined;
+  function inspect() {
+    setPreview(undefined);setError("");setStatus("");
+    try {
+      setPreview(restoreMockDraft(JSON.parse(payload)));
+    } catch(reason) {
+      setError(reason instanceof Error?reason.message:"The mock backup could not be read.");
+    }
+  }
+
+  const nextTeam=preview?.config.pickOrder[preview.picks.length];
+  return <details className="scenario-analysis">
+    <summary>Back up or restore a mock session</summary>
+    <p>A backup includes the supplied configuration and confirmed picks. Keep it if you need to recover the rehearsal outside this browser.</p>
+    {download && <p><a download="fantasyos-mock-draft.json"
+      href={`data:application/json;charset=utf-8,${encodeURIComponent(download)}`}>Download mock session</a></p>}
+    <label htmlFor="mock-session-backup">Saved mock session JSON</label>
+    <textarea id="mock-session-backup" rows={6} maxLength={300000} value={payload} onChange={event=>{
+      setPayload(event.target.value);setPreview(undefined);setError("");setStatus("");
+    }}/>
+    <p><button type="button" disabled={!payload.trim()} onClick={inspect}>Preview session backup</button></p>
+    {error && <p role="alert">{error}</p>}
+    {preview && <section aria-label="Session restore preview">
+      <h2>Session restore preview</h2>
+      <p>{preview.picks.length} of {preview.config.pickOrder.length} picks recorded. {nextTeam
+        ?`Next pick: ${preview.config.teams.find(team=>team.id===nextTeam)?.name}.`:"Mock draft complete."}</p>
+      <p>{session?"Restoring replaces the current browser-local draft. Download it first if you want to keep it.":"Restoring saves the previewed draft to this browser."}</p>
+      <button type="button" onClick={()=>{
+        if (restore(preview)) {
+          setPreview(undefined);setPayload("");setStatus("Mock session restored.");
+        }
+      }}>Restore previewed session</button>
+      <button type="button" onClick={()=>setPreview(undefined)}>Cancel restore</button>
+    </section>}
+    {status && <p role="status">{status}</p>}
+  </details>;
+}
