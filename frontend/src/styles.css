@@ -1228,3 +1228,13 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .saved-decision > dl > dd { margin: 0; }
 .saved-decision caption { text-align: left; font-weight: 700; }
 .saved-result-identity dd { overflow-wrap: anywhere; }
+
+.mock-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.mock-draft-grid > section { min-width: 0; }
+.mock-draft-setup textarea { display: block; width: 100%; resize: vertical; }
+.mock-draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.mock-draft-next { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
