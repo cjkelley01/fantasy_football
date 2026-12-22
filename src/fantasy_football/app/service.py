@@ -333,6 +333,9 @@ class ApplicationService:
         )
 
     def weekly_lineup(self, selector: SnapshotSelector, team_id: int) -> WeeklyLineupDecision:
+        return self._weekly_lineup_from_loaded(self._load(selector), team_id)
+
+    def _weekly_lineup_from_loaded(self, loaded: LoadedSnapshot, team_id: int) -> WeeklyLineupDecision:
         from fantasy_football.current_week import CurrentWeekEvidenceError, build_current_week_input
         from fantasy_football.lineup_optimizer import optimize_roster_slots
         from fantasy_football.partial_week import (
@@ -340,19 +343,18 @@ class ApplicationService:
             validate_proposed_lineup,
         )
 
-        loaded = self._load(selector)
         snapshot = loaded.snapshot
         week = snapshot.first_simulation_week
         if not any(team.team_id == team_id for team in snapshot.teams):
             raise ApplicationServiceError(
                 "team_not_found", "not_found", "The selected team is absent from this snapshot.",
-                snapshot_id=selector.snapshot_id, team_id=team_id,
+                snapshot_id=snapshot.snapshot_id, team_id=team_id,
             )
 
         def unavailable(message):
             return ApplicationServiceError(
                 "weekly_lineup_unavailable", "unsupported_configuration", message,
-                snapshot_id=selector.snapshot_id, team_id=team_id, scoring_week=week,
+                snapshot_id=snapshot.snapshot_id, team_id=team_id, scoring_week=week,
             )
 
         live = snapshot.live_scoring

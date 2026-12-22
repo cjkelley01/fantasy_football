@@ -23,7 +23,7 @@ from .contracts import (
 from .service import ApplicationService, ApplicationServiceError
 from .weekly_matchup_evidence import (
     WeeklyMatchupEvidence,
-    assess_weekly_matchup,
+    _assess_loaded_weekly_matchup,
     prepare_fixed_week,
     score_fixed_week,
 )
@@ -115,9 +115,10 @@ def build_weekly_request(
     first_path_index: int,
     path_count: int,
 ) -> WeeklyEvidenceRequest:
-    evidence = assess_weekly_matchup(
+    loaded = service._load(selector)
+    evidence = _assess_loaded_weekly_matchup(
         service,
-        selector,
+        loaded,
         matchup_period_id=matchup_period_id,
         matchup_id=matchup_id,
         as_of_utc=as_of_utc,
@@ -127,7 +128,6 @@ def build_weekly_request(
         league_id=evidence.league_id,
         season=evidence.season,
     )
-    loaded = service._load(selector)
     if loaded.metadata.canonical_sha256 != evidence.canonical_sha256:
         raise _error(
             "weekly_source_changed",

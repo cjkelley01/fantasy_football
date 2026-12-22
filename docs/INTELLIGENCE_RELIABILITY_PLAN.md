@@ -349,6 +349,9 @@ automatic calculation, or new run type are part of this evidence checkpoint.
 The private run mode binds the fixed lineup evidence, canonical source and
 UTC cutoff to a versioned request containing the scoring/rules digest,
 approved Normal configuration, build, seed and absolute path range.
+Weekly request reconstruction verifies one saved snapshot bundle and uses it
+for both lineup validations and the scoring-rules digest. The bundle is
+local to that reconstruction.
 The existing coordinator serializes admission and checks the latest source
 under the snapshot write fence. Execution revalidates before drawing and
 after scoring. Each path uses the existing Normal generator and

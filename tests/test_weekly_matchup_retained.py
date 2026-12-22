@@ -1,6 +1,9 @@
 """Disposable fixture coverage for the private retained weekly lifecycle."""
 
+import json
+import sqlite3
 from dataclasses import replace
+from hashlib import sha256
 from datetime import timedelta
 from threading import Event
 
@@ -26,7 +29,7 @@ from fantasy_football.app.weekly_matchup_retained import (
     proposed_event_intervals,
 )
 from fantasy_football.player_outcomes import ProvisionalNormalModel
-from fantasy_football.snapshot_store import SnapshotStore
+from fantasy_football.snapshot_store import SnapshotIntegrityError, SnapshotStore
 from tests.test_background_runs import _wait
 from tests.test_current_week import _publish
 from tests.test_weekly_lineup import _pregame_bundle
@@ -62,6 +65,57 @@ def weekly_fixture(tmp_path, monkeypatch):
         path_count=4,
     )
     return service, request, now, tmp_path / "private-weekly.sqlite3"
+
+
+
+def _rebuild(service, request, **overrides):
+    match = request.matchup
+    return build_weekly_request(service, request.snapshot, **{
+        "matchup_period_id": match.matchup_period_id,
+        "matchup_id": match.matchup_id,
+        "as_of_utc": match.as_of_utc,
+        "outcome_model": request.outcome_model,
+        "master_seed": request.master_seed,
+        "first_path_index": request.first_path_index,
+        "path_count": request.path_count,
+        **overrides,
+    })
+
+
+def test_request_reconstruction_uses_one_fully_verified_bundle(weekly_fixture, monkeypatch):
+    service, request, _, _ = weekly_fixture
+    store = service.dependencies.store
+    load = store.load
+    loaded = load(request.snapshot.snapshot_id)
+    home = service.weekly_lineup(request.snapshot, request.matchup.home_team_id)
+    away = service.weekly_lineup(request.snapshot, request.matchup.away_team_id)
+    rules = json.dumps(json.loads(loaded.canonical_json)["rules"], sort_keys=True, separators=(",", ":"))
+    expected = request.model_copy(update={
+        "matchup": replace(request.matchup, home_starters=home.saved_starters, away_starters=away.saved_starters),
+        "rules_sha256": sha256(rules.encode()).hexdigest(),
+    })
+    calls = []
+
+    def counted(snapshot_id, *, verify_sources=True):
+        calls.append((snapshot_id, verify_sources))
+        return load(snapshot_id, verify_sources=verify_sources)
+
+    monkeypatch.setattr(store, "load", counted)
+    actual = _rebuild(service, request)
+    assert calls == [(request.snapshot.snapshot_id, True)]
+    assert actual.model_dump_json().encode() == expected.model_dump_json().encode()
+
+
+def test_reconstruction_refuses_changed_raw_source_and_cutoff(weekly_fixture):
+    service, request, _, _ = weekly_fixture
+    with pytest.raises(ApplicationServiceError) as error:
+        _rebuild(service, request, as_of_utc=request.matchup.first_starter_kickoff_utc)
+    assert error.value.code == "weekly_matchup_pregame_cutoff_passed"
+    with sqlite3.connect(service.dependencies.store.path) as db:
+        db.execute("DROP TRIGGER raw_responses_no_update")
+        db.execute("UPDATE raw_responses SET compressed_payload=?", (b"corrupt",))
+    with pytest.raises(SnapshotIntegrityError, match="compressed payload is corrupt"):
+        _rebuild(service, request)
 
 
 def _coordinator(service, path):
