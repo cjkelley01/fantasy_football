@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {MockDraftTransfer} from "./MockDraftTransfer";
 import {MockDraftSetup} from "./MockDraftSetup";
-import {makeMockPick,mockLedger,restoreMockDraft,undoMockPick,type DraftSession} from "./lib/mockDraft";
+import {makeMockPick,mockLedger,restoreMockDraft,setMockShortlist,undoMockPick,type DraftSession} from "./lib/mockDraft";
 
 const storageKey="fantasyos-offline-mock-draft-v1";
 const errorMessage=(reason:unknown)=>reason instanceof Error?reason.message:"The mock draft could not be saved.";
@@ -30,11 +30,11 @@ export function MockDraftWorkspace() {
       setError(errorMessage(reason));
     }
   }
-  function commit(build:()=>DraftSession) {
+  function commit(build:()=>DraftSession,clearSelection=true) {
     try {
       const next=build();
       localStorage.setItem(storageKey,JSON.stringify(next));
-      setSession(next);setPick("");setError("");
+      setSession(next);if (clearSelection) setPick("");setError("");
       return true;
     } catch(reason) {
       setError(errorMessage(reason));
@@ -46,6 +46,17 @@ export function MockDraftWorkspace() {
   const teams=new Map(session?.config.teams.map(team=>[team.id,team.name]));
   const available=session?.config.players.filter(player=>!session.picks.includes(player.id))??[];
   const current=session?.config.pickOrder[ledger.length];
+  const drafted=new Set(session?.picks);
+  function updateShortlist(order:string[]) {
+    if (session) commit(()=>setMockShortlist(session,order),false);
+  }
+  function moveTarget(from:number,to:number) {
+    if (!session) return;
+    const order=[...session.shortlist];
+    const [target]=order.splice(from,1);
+    order.splice(to,0,target);
+    updateShortlist(order);
+  }
   const query=search.trim().toLowerCase();
   const visible=available.filter(player=>player.name.toLowerCase().includes(query)||player.id.toLowerCase().includes(query));
   const selectedPlayer=available.find(player=>player.id===pick.trim());
@@ -69,6 +80,26 @@ export function MockDraftWorkspace() {
         </>}
         <button type="button" disabled={!ledger.length} onClick={()=>commit(()=>undoMockPick(session))}>Undo last pick</button>
       </section>
+      <section className="scenario-analysis" aria-label="Shortlist">
+        <h2>My shortlist</h2>
+        {session.shortlist.length ? <ol>{session.shortlist.map((id,index)=>{
+          const name=names.get(id) ?? id;
+          const taken=drafted.has(id);
+          return <li key={id}>
+            <strong>{name}</strong> <span>{taken?"Drafted":"Available"}</span>
+            <div className="mock-draft-controls">
+              <button type="button" disabled={!current || taken} onClick={()=>setPick(id)}
+                aria-label={`Stage ${name}`}>Stage player</button>
+              <button type="button" disabled={index===0} onClick={()=>moveTarget(index,index-1)}
+                aria-label={`Move ${name} up`}>Move up</button>
+              <button type="button" disabled={index===session.shortlist.length-1} onClick={()=>moveTarget(index,index+1)}
+                aria-label={`Move ${name} down`}>Move down</button>
+              <button type="button" onClick={()=>updateShortlist(session.shortlist.filter(target=>target!==id))}
+                aria-label={`Remove ${name} from shortlist`}>Remove</button>
+            </div>
+          </li>;
+        })}</ol>:<p>Pin players from the available pool to set your own target order.</p>}
+      </section>
       <div className="mock-draft-grid">
       <section className="scenario-analysis" aria-label="Available players">
         <h2>Available players ({available.length})</h2>
@@ -77,6 +108,11 @@ export function MockDraftWorkspace() {
         {visible.length?<ul>{visible.map(player=><li key={player.id}>
           {current?<button type="button" aria-pressed={pick===player.id} onClick={()=>setPick(player.id)}>{player.name} ({player.id})</button>:
             `${player.name} (${player.id})`}
+          {" "}<button type="button" disabled={session.shortlist.includes(player.id)}
+            aria-label={`Pin ${player.name} to shortlist`}
+            onClick={()=>updateShortlist([...session.shortlist,player.id])}>
+            {session.shortlist.includes(player.id)?"Pinned":"Pin"}
+          </button>
         </li>)}</ul>:<p>{available.length?"No players match this search.":"No players remain."}</p>}
       </section>
       <section className="scenario-analysis" aria-label="Pick ledger">

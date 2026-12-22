@@ -1,6 +1,6 @@
 type Entry = {id:string;name:string};
 export type DraftConfig = {teams:Entry[];players:Entry[];pickOrder:string[]};
-export type DraftSession = {version:1;config:DraftConfig;picks:string[]};
+export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[]};
 
 function record(value:unknown):Record<string,unknown> {
   if (!value || typeof value!=="object" || Array.isArray(value)) throw new Error("Expected an object.");
@@ -29,7 +29,7 @@ export function configureMockDraft(value:unknown):DraftSession {
     throw new Error("Supply a pick sequence with at least one pick and enough players to complete it.");
   const pickOrder=row.pickOrder.map(id),teamIds=new Set(teams.map(team=>team.id));
   if (pickOrder.some(team=>!teamIds.has(team))) throw new Error("The pick sequence names an unknown team.");
-  return {version:1,config:{teams,players,pickOrder},picks:[]};
+  return {version:1,config:{teams,players,pickOrder},picks:[],shortlist:[]};
 }
 
 export function makeMockPick(session:DraftSession,playerId:string):DraftSession {
@@ -43,12 +43,23 @@ export function undoMockPick(session:DraftSession):DraftSession {
   return {...session,picks:session.picks.slice(0,-1)};
 }
 
+export function setMockShortlist(session:DraftSession, value:unknown):DraftSession {
+  if (!Array.isArray(value) || value.length>session.config.players.length)
+    throw new Error("Invalid mock draft shortlist.");
+  const shortlist=value.map(id);
+  const pool=new Set(session.config.players.map(player=>player.id));
+  if (new Set(shortlist).size!==shortlist.length || shortlist.some(playerId=>!pool.has(playerId)))
+    throw new Error("The shortlist must contain distinct players from the configured pool.");
+  return {...session,shortlist};
+}
+
 export function restoreMockDraft(value:unknown):DraftSession {
   const row=record(value);
   if (row.version!==1 || !Array.isArray(row.picks)) throw new Error("Unsupported saved mock draft.");
   const session=configureMockDraft(row.config);
   if(row.picks.length>session.config.pickOrder.length) throw new Error("Saved mock draft has too many picks.");
-  return row.picks.reduce<DraftSession>((current,pick)=>makeMockPick(current,id(pick)),session);
+  const replayed=row.picks.reduce<DraftSession>((current,pick)=>makeMockPick(current,id(pick)),session);
+  return Object.prototype.hasOwnProperty.call(row,"shortlist")?setMockShortlist(replayed,row.shortlist):replayed;
 }
 
 export function mockLedger({config,picks}:DraftSession) {
