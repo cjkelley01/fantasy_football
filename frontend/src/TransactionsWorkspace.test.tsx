@@ -609,3 +609,53 @@ test.each(["expired","failed","mismatched"] as const)("saved result withholds de
   expect(screen.queryByRole("region",{name:"Decision summary"})).not.toBeInTheDocument();
   expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
 });
+
+test.each(["trade-only","mixed","legacy"])("reopens an exact %s search without promoting its first candidate",async scope=>{
+  const run={...activeRun,run_id:"saved-"+scope,snapshot_id:live.snapshot_id,run_type:"action_search",
+    status:"completed",result_available:true,action_search_context:scope==="legacy"?null:{
+      requesting_team_id:1,includes_acquisitions:scope==="mixed",
+    }};
+  const first={candidate_id:"first-sorted",ordering:scope==="mixed"?"standalone_acquisition":"standalone_trade",
+    completed_state_sha256:"saved-state",evaluated_paths:12,precision_reached:false,
+    acquisition_condition:scope==="mixed"?"conditional_waiver":"not_applicable",
+    requester_championship_difference_probability_points:.03,caveats:[],transaction_authorization:"transaction_authorized"};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation(input=>{
+    const path=String(input);
+    if(path.endsWith("/runs/"+run.run_id))return reply(run);
+    if(path.endsWith("/runs/"+run.run_id+"/result"))return reply({api_schema_version:"1.0",run,result:{
+      api_schema_version:"1.0",provenance:{snapshot_id:live.snapshot_id,canonical_sha256:live.canonical_sha256},
+      stop_reason:"candidate_limit",coverage:{retained_candidates:1,unique_completed_states:1,
+        candidate_coverage_complete:false,evaluation_coverage_complete:false,statistical_precision_complete:false,ranking_resolved:false},
+    }});
+    if(path.includes("/runs/"+run.run_id+"/candidates?"))return reply({run_id:run.run_id,candidates:[first],offset:0,total:1});
+    if(path.endsWith("/runs/"+run.run_id+"/candidates/"+first.candidate_id))return reply({
+      run_id:run.run_id,candidate:first,actions:scope==="mixed"?
+        [{...action,action_type:"acquisition",acquired_player_id:401,dropped_player_id:201,conditional:true}]:[action],
+      required_assumptions:[],structural_intermediate_only:false,
+    });
+    if(path.endsWith("/runs/"+run.run_id+"/states/saved-state"))return reply({
+      run_id:run.run_id,completed_state_sha256:"saved-state",candidate_ids:[first.candidate_id],
+      evaluated_paths:12,all_team_impacts:[],
+    });
+    if(path.endsWith("/snapshots/"+live.snapshot_id))return reply(live);
+    throw new Error("Unexpected saved-analysis request: "+path);
+  });
+  const props={runId:run.run_id,active:live,back:()=>{}},user=userEvent.setup();
+  const view=render(<SavedTransactionEvidence {...props}/>);
+  const summary=within(await screen.findByRole("region",{name:"Saved search summary"}));
+  expect(summary.getByText("Ranking unresolved",{exact:true})).toBeVisible();
+  expect(summary.getByText(/do not establish a best action/)).toBeVisible();
+  expect(screen.queryByRole("region",{name:"Decision summary"})).not.toBeInTheDocument();
+  await user.click(screen.getByText("Advanced search and candidate details"));
+  const entry=await screen.findByRole("button",{name:/requester championship probability points/});
+  expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/candidates/"+first.candidate_id))).toBe(false);
+  await user.click(entry);
+  expect(await screen.findByText("Selected path",{exact:true})).toBeVisible();
+  const detailRoute="/runs/"+run.run_id+"/candidates/"+first.candidate_id;
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith(detailRoute))).toHaveLength(1);
+  view.unmount();
+  render(<SavedTransactionEvidence {...props}/>);
+  expect(await screen.findByRole("region",{name:"Saved search summary"})).toBeVisible();
+  expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/"+run.run_id+"/result"))).toHaveLength(2);
+  expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+});
