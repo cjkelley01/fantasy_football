@@ -31,6 +31,7 @@ from ..partial_week import PlayerScoreState
 from ..roster_value import RosterValuationError, value_roster_for_ordering
 from ..weekly_engine import WeeklyEngineError, _regular_matchups
 from ..weekly_transactions import WaiverBoundaryPolicy
+from .decision_performance import annotate, measure_call, measured, observed
 from .contracts import (
     AcquisitionOutlookMove,
     AcquisitionOutlookRequest,
@@ -91,6 +92,7 @@ def _pregame_projections(loaded, partial, week):
     return projections
 
 
+@measured("current_week_valuation")
 def _current_value(snapshot, entries, team, projections):
     rules = sorted(snapshot.rules.lineup_slots, key=lambda slot: slot.slot_id)
     kinds = {rule.slot_id: rule.kind for rule in rules}
@@ -159,6 +161,7 @@ def _rank(rows):
     )[:DISPLAY_LIMIT])
 
 
+@observed("acquisition_discovery", "explicit_preview")
 def discover_acquisitions(
     service: ApplicationService, request: AcquisitionOutlookRequest,
 ) -> AcquisitionOutlookResult:
@@ -167,6 +170,7 @@ def discover_acquisitions(
     snapshot, digest = loaded.snapshot, loaded.metadata.canonical_sha256
     team, week = request.requesting_team_id, snapshot.first_simulation_week
 
+    @measured("source_verification")
     def verify_source():
         latest = service.dependencies.store.newest_metadata(snapshot.league_id, snapshot.season)
         if request.canonical_sha256 != digest:
@@ -194,7 +198,7 @@ def discover_acquisitions(
         ) from exc
     opponent = pairing.away_team_id if pairing.home_team_id == team else pairing.home_team_id
     try:
-        partial = build_current_week_input(snapshot, tuple(item.response for item in loaded.raw_sources))
+        partial = measure_call("input_preparation", build_current_week_input, snapshot, tuple(item.response for item in loaded.raw_sources))
     except CurrentWeekEvidenceError as exc:
         raise ApplicationServiceError(
             "weekly_lineup_unavailable", "unsupported_configuration", str(exc),
@@ -207,6 +211,7 @@ def discover_acquisitions(
             "acquisition_outlook_unsupported", "unsupported_configuration", str(exc),
         ) from exc
     verify_source()
+    annotate(stop_reason=decisions["stop_reason"], attempted=decisions["attempted"], simulation_paths=0)
     return AcquisitionOutlookResult(
         snapshot_id=snapshot.snapshot_id, canonical_sha256=digest, requesting_team_id=team,
         matchup_id=pairing.matchup_id, opponent_team_id=opponent, lineup=lineup,
@@ -220,8 +225,8 @@ def _evaluate(snapshot, team, week, position_id, projections, deadline):
     pool = tuple(player.player_id for player in snapshot.players
                  if (position_id is None or position_id == player.default_position_id)
                  and availability[player.player_id] in (AcquisitionAvailability.FREE_AGENT, AcquisitionAvailability.WAIVERS))
-    total, candidates = breadth_first_immediate_acquisition_candidates(
-        snapshot, state, ImmediateAcquisitionSearchConfiguration(
+    total, candidates = measure_call(
+        "candidate_generation", breadth_first_immediate_acquisition_candidates, snapshot, state, ImmediateAcquisitionSearchConfiguration(
             team, pool, waiver_boundary=WaiverBoundaryPolicy.MODELED_WEEKLY_V1,
         ),
     ) if pool else (0, iter(()))
@@ -241,7 +246,7 @@ def _evaluate(snapshot, team, week, position_id, projections, deadline):
         if monotonic() >= current_deadline:
             stop = "time_limit"
             break
-        candidate = next(candidates)
+        candidate = measure_call("candidate_and_feasibility", next, candidates)
         attempted += 1
         move = AcquisitionOutlookMove(
             candidate_id=candidate.candidate_id, acquired_player_id=candidate.acquired_player_id,
@@ -294,6 +299,7 @@ def _evaluate(snapshot, team, week, position_id, projections, deadline):
     }
 
 
+@measured("remaining_season_valuation")
 def _remaining_values(snapshot, state, ros_states, team, week, deadline):
     if not ros_states or week == snapshot.final_simulation_week or monotonic() >= deadline:
         return {}

@@ -54,6 +54,7 @@ from .acquisition_outlook import (
     _ros_has_evidence,
 )
 from .contracts import TransactionPlanAction
+from .decision_performance import annotate, measure_call, measured, observed
 from .service import ApplicationServiceError
 
 
@@ -102,6 +103,7 @@ def _trade(snapshot, state, team, action, timing, evidence):
     return apply_effective_trade(snapshot, state, trade, evidence=evidence)
 
 
+@measured("feasibility_eligibility")
 def _apply(snapshot, state, team, action, timing, evidence, projections):
     if action.kind == "trade":
         if any(
@@ -270,6 +272,7 @@ def _impact(
     missing = _missing_ros_evidence(snapshot)
     workspace = prepare_lineup_optimization(snapshot)
 
+    @measured("remaining_season_valuation")
     def future(state, team):
         value, exact = value_roster_for_ordering(
             snapshot,
@@ -366,8 +369,13 @@ def _recommend(
         maximum_completed_paths=20,
     )
     try:
-        result = enumerate_unified_action_candidates(
-            snapshot, state, configuration, should_stop=lambda: monotonic() >= deadline
+        result = measure_call(
+            "candidate_and_feasibility",
+            enumerate_unified_action_candidates,
+            snapshot,
+            state,
+            configuration,
+            should_stop=lambda: monotonic() >= deadline,
         )
     except (
         UnifiedActionError,
@@ -460,6 +468,7 @@ def _prepare_plan(service, request, loaded):
     snapshot, digest = loaded.snapshot, loaded.metadata.canonical_sha256
     team = request.requesting_team_id
 
+    @measured("source_verification")
     def verify_source():
         latest = service.dependencies.store.newest_metadata(
             snapshot.league_id, snapshot.season
@@ -487,7 +496,9 @@ def _prepare_plan(service, request, loaded):
         )
     responses = tuple(row.response for row in loaded.raw_sources)
     try:
-        partial = build_current_week_input(snapshot, responses)
+        partial = measure_call(
+            "input_preparation", build_current_week_input, snapshot, responses
+        )
         service._weekly_lineup_from_loaded(loaded, team, partial=partial)
     except CurrentWeekEvidenceError as exc:
         raise ApplicationServiceError(
@@ -541,6 +552,7 @@ def _checked_digest(loaded, request, initial, steps, failed_index):
     ).hexdigest()
 
 
+@observed("mixed_plan_check", "explicit_preview")
 def inspect_plan(service, request):
     deadline = monotonic() + COOPERATIVE_SECONDS
     loaded = service._load(request.snapshot)
@@ -610,6 +622,11 @@ def inspect_plan(service, request):
         else None
     )
     verify_source()
+    annotate(
+        completed_actions=sum(step["status"] != "blocked" for step in steps),
+        complete=complete,
+        simulation_paths=0,
+    )
     return {
         "ordinary_capacity": sum(
             rule.capacity

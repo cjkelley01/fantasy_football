@@ -20,6 +20,7 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from fantasy_football.app.decision_performance import annotate, enabled, measure_call, measured, observed, queued
 from fantasy_football.app.contracts import (
     ActionSearchRequest,
     BackgroundProgress,
@@ -607,6 +608,8 @@ class BackgroundRunStore:
             )
         return request
 
+    @observed("retained_result", "read_only")
+    @measured("result_retrieval")
     def result(self, run_id: str) -> BackgroundResultSummary:
         row = self._row(run_id)
         if row["status"] != "completed" or row["result_json"] is None:
@@ -616,6 +619,10 @@ class BackgroundRunStore:
             )
         result = json.loads(row["result_json"])
         run = self._record(row)
+        source = result.get("provenance") if isinstance(result, dict) else None
+        annotate(run_id=run_id, run_type=run.run_type, snapshot_id=run.snapshot_id,
+                 canonical_sha256=source.get("canonical_sha256") if isinstance(source, dict) else None,
+                 build_revision=run.build.build_revision)
         scenario = None
         if run.run_type == "manual_scenario":
             request = self.retained_manual_scenario_request(run_id)
@@ -1044,6 +1051,7 @@ class BackgroundRunCoordinator:
             completed_paths=result.denominator, precision_status=result.precision_status,
         )
 
+    @measured("source_verification")
     def _compatible_completed_baseline(
         self, row, request: BaselineAnalysisRequest, canonical_sha256: str,
         overflow_identity: tuple[str, str, str] | None,
@@ -1080,6 +1088,8 @@ class BackgroundRunCoordinator:
             )
         )
 
+    @observed("coordinator_admission", "configured_policy")
+    @measured("admission")
     def _submit(
         self, run_type: Literal["baseline", "manual_scenario", "action_search"],
         request, *, reuse_baseline: bool, automatic: bool = False,
@@ -1091,6 +1101,7 @@ class BackgroundRunCoordinator:
                     "focused_acquisition_check_required", "invalid_request",
                     "Submit the exact focused acquisition with its checked evidence.",
                 )
+        annotate(run_type=run_type, automatic=automatic, reuse_requested=reuse_baseline)
         loaded = self._validate(run_type, request)
         overflow_identity = None
         if run_type == "baseline":
@@ -1110,11 +1121,14 @@ class BackgroundRunCoordinator:
                     if row["status"] != "completed" or self._compatible_completed_baseline(
                         row, request, loaded.metadata.canonical_sha256, overflow_identity,
                     ):
+                        annotate(run_id=row["run_id"], reuse="compatible_completed" if row["status"]=="completed" else "active")
                         return BackgroundRunSubmission(
                             run_id=row["run_id"], run_type="baseline",
                             status=row["status"], created_at_utc=_parse(row["created_at"]),
                         ), True
-            if self.store.active_count() >= self.policy.maximum_active_runs + self.policy.maximum_pending_runs:
+            active = self.store.active_count()
+            annotate(active_or_pending=active)
+            if active >= self.policy.maximum_active_runs + self.policy.maximum_pending_runs:
                 raise ApplicationServiceError("background_queue_full", "resource_exhausted", "The bounded background run queue is full.")
             if run_type == "manual_scenario" and getattr(request, "mixed_plan", None) is not None:
                 from .mixed_plan_analysis import prepare_exact_plan
@@ -1162,7 +1176,8 @@ class BackgroundRunCoordinator:
     ) -> BackgroundRunSubmission:
         """Use the existing worker and retention path under the coordinator lock."""
         run_id, event = str(uuid4()), Event()
-        submission = self.store.create(
+        annotate(run_id=run_id, reuse="new_run")
+        submission = measure_call("retention", self.store.create,
             run_id, run_type, request.model_dump_json(), request.snapshot.snapshot_id,
             self.service.build, _now() + timedelta(seconds=self.policy.retention_seconds),
             maximum_storage_bytes=self.policy.maximum_result_store_bytes,
@@ -1170,7 +1185,10 @@ class BackgroundRunCoordinator:
         )
         self._events[run_id] = event
         try:
-            future = self._executor.submit(self._execute, run_id, run_type, request, event, automatic)
+            if enabled():
+                future = self._executor.submit(queued(self._execute, run_id, run_type, request, event, automatic))
+            else:
+                future = self._executor.submit(self._execute, run_id, run_type, request, event, automatic)
         except Exception as exc:
             self._events.pop(run_id, None)
             self.store.fail_queued_submission(run_id)
@@ -1184,7 +1202,10 @@ class BackgroundRunCoordinator:
         return submission
 
     def _execute(self, run_id: str, run_type: str, request, event: Event, automatic: bool = False) -> None:
+        annotate(run_id=run_id, run_type=run_type, snapshot_id=request.snapshot.snapshot_id,
+                 build_revision=self.service.build.build_revision)
         if not self.store.transition_running(run_id):
+            annotate(outcome="not_started")
             return
         try:
             if run_type == "action_search":
@@ -1228,22 +1249,25 @@ class BackgroundRunCoordinator:
                 cancellation = {"stop_requested": event.is_set} if automatic else {}
                 if largest_checkpoint_batch <= paths_per_task:
                     workers = min(workers, 1)
+                annotate(configured_engine_workers=workers or 1)
                 if workers:
-                    result = self.service.run_baseline(
-                        request,
+                    result = measure_call(
+                        "simulation_baseline", self.service.run_baseline, request,
                         parallel_execution=ParallelExecutionConfiguration(
                             workers, paths_per_task, max_in_flight_tasks=workers
                         ),
                         **cancellation,
                     )
                 else:
-                    result = self.service.run_baseline(request, **cancellation)
+                    result = measure_call("simulation_baseline", self.service.run_baseline, request, **cancellation)
+                annotate(completed_paths=result.completed_paths)
             elif run_type == WEEKLY_RUN_KIND:
                 result = execute_weekly_evidence(
                     self.service, request, now=_now, stop_requested=event.is_set,
                     time_budget=min(MAX_WEEKLY_SECONDS, self.policy.maximum_wall_clock_seconds),
                 )
             elif run_type == "manual_scenario" and getattr(request, "mixed_plan", None) is not None:
+                annotate(engine_workers=1, analytical_scope="exact_mixed_plan")
                 from .mixed_plan_analysis import execute_exact_plan
 
                 result = execute_exact_plan(
@@ -1253,21 +1277,25 @@ class BackgroundRunCoordinator:
             else:
                 result = self.service.run_manual_scenario(request)
             if event.is_set() or self.store.get(run_id).status == "cancel_requested":
+                annotate(outcome="cancelled")
                 self.store.discard_candidates(run_id)
                 self._finish_cancelled(run_id)
             else:
                 stop = getattr(result, "stop_reason", None)
-                committed = self.store.finish(
+                committed = measure_call("retention", lambda: self.store.finish(
                     run_id, "completed", result_json=result.model_dump_json(),
                     stop_reason=stop,
                     maximum_storage_bytes=self.policy.maximum_result_store_bytes,
-                )
+                ))
+                annotate(outcome="completed" if committed else "not_retained")
                 if not committed and self.store.get(run_id).status == "cancel_requested":
                     self.store.discard_candidates(run_id)
                     self._finish_cancelled(run_id)
         except MonteCarloCancelled:
+            annotate(outcome="cancelled")
             self._finish_cancelled(run_id)
         except Exception as exc:  # worker boundary intentionally converts to safe terminal metadata
+            annotate(outcome="cancelled" if event.is_set() else "failed")
             LOGGER.exception("Background analytical run %s failed", run_id, exc_info=exc)
             if event.is_set():
                 self.store.discard_candidates(run_id)

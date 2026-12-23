@@ -13,6 +13,7 @@ from itertools import islice
 from time import monotonic
 from uuid import uuid4
 
+from fantasy_football.app.decision_performance import annotate, measured
 from fantasy_football.app.contracts import (
     ActionSearchRequest,
     ActionSearchResult,
@@ -237,6 +238,7 @@ class ApplicationService:
         self.dependencies = dependencies
         self.build = discover_build_provenance(dependencies.build_revision)
 
+    @measured("source_load")
     def _load(self, selector: SnapshotSelector) -> LoadedSnapshot:
         try:
             loaded = self.dependencies.store.load(selector.snapshot_id)
@@ -259,6 +261,8 @@ class ApplicationService:
                 "The selected snapshot does not belong to the requested season.",
                 snapshot_id=selector.snapshot_id, season=selector.season,
             )
+        annotate(snapshot_id=loaded.metadata.snapshot_id, canonical_sha256=loaded.metadata.canonical_sha256,
+                 build_revision=self.build.build_revision)
         return loaded
 
     def _validate_synchronous_search_resources(self, request: ActionSearchRequest) -> None:

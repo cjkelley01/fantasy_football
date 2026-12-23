@@ -840,3 +840,46 @@ counts. The serial fixed-budget checks do not establish formal statistical
 promotion, supported worker-count invariance beyond serial, representative
 latency, empirical calibration, or operational readiness. No manager-facing
 probability has been published.
+
+
+### Decision workflow performance replay
+
+Use `python -m pytest -q -s tests/test_decision_performance.py` in the
+isolated test environment. Build the frontend, then run
+`node dev/decision-performance-replay.mjs` from the frontend directory.
+The runner uses installed Edge by default, or the executable named by
+`FANTASYOS_EDGE_PATH`. It serves synthetic fixture responses and built
+assets on an ephemeral localhost port. Use the prefixed diagnostic
+records for individual receipts.
+
+One bounded Windows synthetic replay measured the following wall times.
+Phase values are exclusive where reported for Python. These are
+observations of small fixtures, with in-memory source materialization,
+synthetic projections and mocked source-evidence boundaries.
+
+| Workflow | Total | Dominant observed stages |
+| --- | ---: | --- |
+| League Overview initial app load | 109 ms | Eight browser resource windows totaled 30 ms of overlapping request time. |
+| Home navigation | 19 ms | Three overlapping browser resource windows totaled 33 ms. |
+| Acquisition discovery, 12 destinations | 13.3 ms | Remaining-season value 7.4 ms, combined candidate and feasibility work 4.5 ms. |
+| Trade discovery, 27 attempts across partners | 118.0 ms | Remaining-season value 73.7 ms, combined candidate and feasibility work 29.0 ms, separate eligibility 10.8 ms. |
+| Mixed-plan check with a conditional branch | 10.7 ms | Remaining-season value 3.8 ms, eligibility 3.4 ms. |
+| Exact paired mixed-plan analysis, two matched paths | 10.7 ms admission, 34.1 ms worker, 2.6?2.7 ms retrieval | Worker baseline 4.6 ms, hypothetical 4.2 ms, retention 4.1 ms, queue dispatch 0.17 ms. |
+| Baseline new run and compatible retained reuse | 5.8 ms new admission and 475.4 ms worker; 1.7 ms compatible reuse admission | New baseline phase 465.7 ms; the compatible reuse created no worker job. |
+
+The paired comparison ran with one engine worker and recorded 31.25 ms
+of calling-thread CPU. CPU readings from short scopes may be quantized.
+Peak working set, child-process CPU and memory, startup decomposition and
+real contention remain unmeasured. The cancellation fixture deliberately
+interrupts a blocked baseline and demonstrates returned-count and phase
+coverage semantics. Its elapsed time represents the controlled fault,
+independent of cancellation latency on a running authentic simulation.
+
+The data support prioritizing measurement of replacement-adjusted
+valuation before considering an optimization. If an authorized
+representative no-draw workload confirms the same ordering of costs,
+test whether exactly equivalent trade-completion or valuation states can
+reuse the existing request-local computation. Require exact paired
+candidate coverage, scores and ordering, with comparative elapsed time
+and process-tree resource measurements. No host-readiness, p95, cache
+speedup or production throughput inference follows from this replay.
