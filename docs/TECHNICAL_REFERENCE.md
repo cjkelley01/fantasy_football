@@ -967,17 +967,50 @@ submissions. Private weekly probabilities remain outside the view.
 
 ### Measuring the decision workflows
 
-| Workflow | Existing signals and remaining measurement gap |
-| --- | --- |
-| Manager and league outlook | Browser Navigation and Resource Timing can measure page and GET latency. The synthetic journey checks request counts and manager/source continuity. A representative pinned snapshot and end-to-end marks are needed to attribute time to source materialization, retained reads, render and visible readiness. |
-| Acquisition discovery | Coverage counters distinguish attempted and unresolved destinations and the cooperative deadline provides a stop reason. Separate source verification, weekly assignment and remaining-season valuation before attributing elapsed time. |
-| Trade discovery | Existing combination, feasibility and per-horizon counts and the cooperative stop reason bound the work. Exact timing verification, atomic placement and roster valuation still need separate timings on a representative pool. |
-| Mixed-plan checking | Ordered state traces and M5 generated/inspected counts expose the amount of work. Plan replay, failure branches, recommendation enumeration and valuation currently lack separate wall or CPU timings. |
-| Explicit paired analysis | Run creation, start, finish and expiry, plus matched path count and cancellation status, support queue and submit-to-retained measurements. Admission/preparation, baseline work, hypothetical work, and persistence require separate instrumentation to attribute cost. |
-| Baseline reuse and contention | The existing coordinator reports run identity and baseline reuse; earlier isolated diagnostics demonstrate measurement mechanisms. Representative cold/warm pairs and intended-host process-tree, worker and queue observations are still required to distinguish reuse from contention. |
+Set `FANTASYOS_DECISION_PERFORMANCE=1` and enable INFO logs for
+`fantasy_football.app.decision_performance` to collect opt-in local records.
+For Home and League Overview, set session storage key
+`fantasyos-decision-performance` to `1` to emit the corresponding record
+to the browser console. The browser replay sets this key in its isolated
+session. Records use contract `fantasyos.decision-performance.v1`.
+They contain the workflow, mode, observed source/build identity, total
+wall nanoseconds and phase counts. Diagnostics live outside analytical
+responses, request hashes and retained results.
 
-Synthetic verification checks the passive request boundary. It establishes
-neither authentic manager-facing latency nor mini-PC capacity.
+Python records include inclusive and exclusive phase durations using a
+high-resolution monotonic clock. Nested inclusive durations overlap.
+Subtract no durations from a different clock. Exclusive phases and
+unattributed wall time account for the enclosing wall observation. Calling
+thread CPU is cumulative CPU for that thread; it excludes other threads
+and children. A phase may have fewer returns than calls after cancellation
+or failure. An unobserved phase or a null resource field conveys missing
+evidence. The asynchronous worker records its own clock interval and
+same-process monotonic dispatch delay. Admission records outstanding work
+where the coordinator checks its existing queue bound. Run IDs join
+admission, worker and retrieval records without changing stored identity.
+A compatible completed baseline reuse skips the worker entirely. This
+distinction concerns retained reuse, independent of interpreter or cache
+warmth.
+
+Browser readiness observations cover the initial shell selection and
+the view's forecast/context lookup. They begin at the app load hook or
+navigation action, so they exclude earlier browser startup. Browser
+resource windows can overlap, and optional lineup checks and full paint
+are outside this readiness marker. No worker, CPU or memory claim is
+inferred from browser elapsed time.
+
+Source loading combines the store's canonical and raw verification.
+Candidate stream advancement can combine generation and feasibility;
+this is recorded as `candidate_and_feasibility`. Separate eligibility
+timings apply where the code has a distinct timing or atomic check.
+Retention covers creation or completed-result serialization and commit as
+defined by the enclosing workflow. Diagnostics do not relax resource
+budgets. A run near a cooperative deadline can cover fewer candidates
+because instrumentation takes time. The recorded order and gate logic
+are unchanged.
+
+See [synthetic performance replay](VALIDATION.md#decision-workflow-performance-replay)
+for bounded evidence, gaps and the reproducible commands.
 
 ### Wire schema registry
 

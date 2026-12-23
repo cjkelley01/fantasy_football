@@ -1,3 +1,4 @@
+import {useOutlookPerformance} from "./outlookPerformance";
 import { WeeklyLineup } from "./TeamOverview";
 import { SavedForecastSummary, formatProbability } from "./SavedForecast";
 import {useSharedForecast} from "./useSharedForecast";
@@ -12,7 +13,7 @@ const standing = (rank:number|null) => rank===null?"Unavailable":`#${rank}`;
 const record = (team:TeamSummary) => `${team.wins}-${team.losses}-${team.ties}`;
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, earlierSource=false, openDecision, managerState, openTeam, openMatchups, openLeague, openArchive, openSavedForecast, lastSuccessfulCheck, viewingPeriod,reconciled}: {
+export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, earlierSource=false, openDecision, managerState, openTeam, openMatchups, openLeague, openArchive, openSavedForecast, diagnosticBuild, lastSuccessfulCheck, viewingPeriod,reconciled}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   runs: readonly BackgroundRunRecord[];
@@ -28,6 +29,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   openLeague: () => void;
   openArchive?: () => void;
   openSavedForecast: (runId: string) => void;
+  diagnosticBuild?:string|null;
   lastSuccessfulCheck?: string;
   viewingPeriod?: number;
   reconciled: readonly RecentLeagueResults[];
@@ -62,6 +64,8 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   const checked = lastSuccessfulCheck ? new Date(lastSuccessfulCheck) : null;
 
   const lookup=useSharedForecast(snapshot);
+  useOutlookPerformance("home",snapshot,lookup.loading||managerState.loading||runListStatus==="loading"?
+    "loading":lookup.failed||managerState.error||runListStatus==="unavailable"?"unavailable":"ready",diagnosticBuild);
   const saved=lookup.forecast;
   const forecast=!earlierSource&&!lookup.failed&&saved?.snapshot.snapshot_id===snapshotId?saved:null;
   const title=forecast?.result.teams.find(row=>row.team_id===team?.team_id)?.championship;

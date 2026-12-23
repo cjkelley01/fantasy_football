@@ -40,6 +40,7 @@ from .acquisition_outlook import (
     _ros_has_evidence,
 )
 from .contracts import TradeDiscoveryOption, TradeDiscoveryRequest, TradeDiscoveryResult
+from .decision_performance import annotate, measure_call, measured, observed
 from .service import ApplicationServiceError
 
 
@@ -64,6 +65,7 @@ def _rank(rows, index):
     return tuple(option for option, _ in scored[:DISPLAY_LIMIT])
 
 
+@observed("trade_discovery", "explicit_preview")
 def discover_trades(service, request: TradeDiscoveryRequest) -> TradeDiscoveryResult:
     deadline = monotonic() + COOPERATIVE_SECONDS
     loaded = service._load(request.snapshot)
@@ -71,6 +73,7 @@ def discover_trades(service, request: TradeDiscoveryRequest) -> TradeDiscoveryRe
     digest = loaded.metadata.canonical_sha256
     team = request.requesting_team_id
 
+    @measured("source_verification")
     def verify_source():
         latest = service.dependencies.store.newest_metadata(
             snapshot.league_id, snapshot.season
@@ -134,6 +137,11 @@ def discover_trades(service, request: TradeDiscoveryRequest) -> TradeDiscoveryRe
             "trade_discovery_unsupported", "unsupported_configuration", str(exc)
         ) from exc
     verify_source()
+    annotate(
+        stop_reason=output["stop_reason"],
+        attempted=output["attempted"],
+        simulation_paths=0,
+    )
     return TradeDiscoveryResult(
         snapshot_id=snapshot.snapshot_id,
         canonical_sha256=digest,
@@ -187,7 +195,9 @@ def _evaluate(service, loaded, request, partners, deadline):
         shapes += (TradeShape(1, 2), TradeShape(2, 1), TradeShape(2, 2))
     total, candidates = (0, iter(()))
     if targets and partners:
-        total, candidates = breadth_first_trade_candidates(
+        total, candidates = measure_call(
+            "candidate_generation",
+            breadth_first_trade_candidates,
             snapshot,
             state,
             SingleTradeSearchConfiguration(
@@ -206,11 +216,15 @@ def _evaluate(service, loaded, request, partners, deadline):
     if total and monotonic() < deadline:
         responses = tuple(item.response for item in loaded.raw_sources)
         try:
-            supported_weeks, player_weeks = inspect_trade_timing(snapshot, responses)
+            supported_weeks, player_weeks = measure_call(
+                "feasibility_eligibility", inspect_trade_timing, snapshot, responses
+            )
         except EffectiveTradeError as exc:
             timing_issue = str(exc)
         try:
-            partial = build_current_week_input(snapshot, responses)
+            partial = measure_call(
+                "input_preparation", build_current_week_input, snapshot, responses
+            )
         except CurrentWeekEvidenceError:
             pass
     projections = (
@@ -254,7 +268,7 @@ def _evaluate(service, loaded, request, partners, deadline):
         if monotonic() >= weekly_cutoff:
             stop = "time_limit"
             break
-        item = next(candidates)
+        item = measure_call("candidate_and_feasibility", next, candidates)
         examined += 1
         if not isinstance(item, SingleTradeCandidate):
             rejected += 1
@@ -299,6 +313,7 @@ def _evaluate(service, loaded, request, partners, deadline):
     else:
         workspace = None
 
+    @measured("remaining_season_valuation")
     def future_value(variant, team, first_week):
         key = (
             team,
@@ -382,6 +397,7 @@ def _evaluate(service, loaded, request, partners, deadline):
     }
 
 
+@measured("feasibility_eligibility")
 def _prepare_exchange(snapshot, state, item, weeks, earliest, partial, timing_issue):
     scenario = item.completed_scenario
     if not weeks:

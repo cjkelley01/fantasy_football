@@ -8,6 +8,7 @@ from ..scenario_evaluator import (
     CompletedManualScenario,
     compare_completed_scenario_batches,
 )
+from .decision_performance import annotate, measure_call, measured
 from .service import ApplicationServiceError
 from .transaction_plan import (
     _checked_digest,
@@ -21,6 +22,7 @@ MAX_PLAN_PATHS = 100
 MAX_PLAN_SECONDS = 30
 
 
+@measured("input_preparation")
 def prepare_exact_plan(service, request, loaded):
     evidence = request.mixed_plan
     plan = evidence.plan
@@ -147,18 +149,24 @@ def execute_exact_plan(service, request, *, stop_requested, time_budget):
             set(completed.affected_team_ids),
         )
     )
-    baseline = run_monte_carlo_batch(
+    baseline = measure_call(
+        "simulation_baseline",
+        run_monte_carlo_batch,
         loaded.snapshot,
         replace(simulation, initial_evolving_state=initial),
         model,
         stop_requested=stop,
     )
-    hypothetical = run_monte_carlo_batch(
+    annotate(baseline_paths=len(baseline.paths))
+    hypothetical = measure_call(
+        "simulation_hypothetical",
+        run_monte_carlo_batch,
         loaded.snapshot,
         replace(simulation, initial_evolving_state=completed.state),
         model,
         stop_requested=stop,
     )
+    annotate(hypothetical_paths=len(hypothetical.paths))
     result = compare_completed_scenario_batches(
         loaded.snapshot,
         initial,

@@ -1,3 +1,4 @@
+import {markOutlookNavigation} from "./outlookPerformance";
 import {MockDraftWorkspace} from "./MockDraftWorkspace";
 import {SettingsWorkspace} from "./SettingsWorkspace";
 import {newestSavedSnapshot,readStartupDefaults,savedLeagueSeason as leagueSeason,writeStartupDefaults,
@@ -154,7 +155,7 @@ export function App() {
     } finally { if(!signal?.aborted&&version===requestVersion.current)setLoading(false); }
   };
 
-  useEffect(()=>{const controller=new AbortController();activeController.current=controller;void load(controller.signal,true);return()=>{requestVersion.current++;controller.abort();};},[]);
+  useEffect(()=>{markOutlookNavigation(destination,"initial_load");const controller=new AbortController();activeController.current=controller;void load(controller.signal,true);return()=>{requestVersion.current++;controller.abort();};},[]);
   useEffect(()=>{localStorage.setItem(sidebarPreference,String(collapsed));},[collapsed]);
   useEffect(()=>drawerFocus(contextOpen,contextPanel,contextClose,contextTrigger,setContextOpen),[contextOpen]);
   useEffect(()=>drawerFocus(menuOpen,menuPanel,menuClose,menuTrigger,setMenuOpen),[menuOpen]);
@@ -223,6 +224,7 @@ export function App() {
   function go(next: WorkspaceRoute, focusBracket = false) {
     const path = workspacePath(next);
     if (window.location.pathname !== path) {
+      markOutlookNavigation(next.destination);
       const trigger = menuOpen ? "open-workspace-menu" : document.activeElement?.id;
       window.history.replaceState({...window.history.state, warRoomFocus: trigger || undefined}, "", window.location.href);
       window.history.pushState(null, "", path);
@@ -365,7 +367,7 @@ export function App() {
       openRefresh={()=>setRefreshOpen(true)} navigate={navigate}
       openTool={go}
       openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
-    :loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={forecastSnapshotKey} snapshot={selected} earlierSource={earlierSource} openDecision={navigate} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
+    :loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={forecastSnapshotKey} diagnosticBuild={health?.build_revision} snapshot={selected} earlierSource={earlierSource} openDecision={navigate} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       runs={runs} runListStatus={runListStatus} openTransaction={runId=>go({destination:"transactionEvidence",runId})}
       openSavedAnalyses={()=>navigate("priorAnalyses")}
@@ -376,7 +378,7 @@ export function App() {
       openSavedForecast={runId=>go({destination:"baselineEvidence",runId})}/>
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
-      <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
+      <LeagueDashboard key={forecastSnapshotKey} diagnosticBuild={health?.build_revision} snapshot={selected} managerId={managerState.team?.team_id}
         periods={verifiedResults} invalidPeriods={matchupEvidence?.invalidPeriods} earlierSource={earlierSource}
         managerTeams={new Set(selected.teams.filter(team=>managerKeyForTeam(managerState.choices,team.team_id)).map(team=>team.team_id))}
         openManager={id=>{

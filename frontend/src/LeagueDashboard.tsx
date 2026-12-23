@@ -1,3 +1,4 @@
+import {useOutlookPerformance} from "./outlookPerformance";
 import {comparableRecentWindow,isRemainingPeriod,reconciledPeriods} from "./leagueMatchupEvidence";
 import {useState} from "react";
 import {Activity, BarChart3, GitCompare, Trophy} from "lucide-react";
@@ -17,7 +18,7 @@ const record = (team:TeamSummary) => [team.wins,team.losses,team.ties].join("-")
 const periodLabel = (weeks:readonly number[]) => `${weeks.length===1?"Week":"Weeks"} ${weeks.join("/")}`;
 type Props = {
   snapshot:SnapshotSummary; managerId?:number; periods?:readonly RecentLeagueResults[]|null; invalidPeriods?:ReadonlySet<number>;
-  earlierSource?:boolean; managerTeams?:ReadonlySet<number>; openManager?:(team:number)=>void;
+  diagnosticBuild?:string|null; earlierSource?:boolean; managerTeams?:ReadonlySet<number>; openManager?:(team:number)=>void;
   openArchive:(year:number)=>void; openForecast:(run:string)=>void; openPlayoffRace:()=>void;
 };
 
@@ -41,7 +42,7 @@ function observed(snapshot:SnapshotSummary, periods:readonly RecentLeagueResults
 
 const sum=(values:readonly number[])=>values.reduce((total,value)=>total+value,0);
 
-export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openArchive,openForecast,openPlayoffRace,earlierSource=false,managerTeams,openManager}:Props) {
+export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openArchive,openForecast,openPlayoffRace,earlierSource=false,managerTeams,openManager,diagnosticBuild}:Props) {
   const [tab,setTab]=useState<typeof tabs[number]>(()=>
     globalThis.history.state?.warRoomFocus==="home-previous-championship"?"League Activity":"Standings");
   const [ranking,setRanking]=useState<"season"|"recent">("season");
@@ -49,6 +50,8 @@ export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openA
   const [left,setLeft]=useState<number>();
   const [right,setRight]=useState<number>();
   const lookup=useSharedForecast(snapshot);
+  useOutlookPerformance("league_overview",snapshot,lookup.loading||periods===undefined?
+    "loading":lookup.failed||periods===null?"unavailable":"ready",diagnosticBuild);
   const forecast=!earlierSource && !lookup.failed && lookup.forecast?.snapshot.snapshot_id===snapshot.snapshot_id ? lookup.forecast : null;
   const manager=snapshot.teams.find(team=>team.team_id===managerId);
   const teams=[...snapshot.teams].sort((a,b)=>
