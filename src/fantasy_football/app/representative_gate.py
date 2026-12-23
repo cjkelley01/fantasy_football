@@ -37,6 +37,7 @@ from .contracts import (
 from .decision_performance import (
     annotate,
     capture,
+    checkpoint,
     cooperative_stop,
     measured,
     observed,
@@ -49,7 +50,7 @@ from .service import (
 from .trade_discovery import discover_trades
 from .transaction_plan import _prepare_plan, inspect_plan
 
-CONTRACT = "fantasyos.no-draw-gate.v1"
+CONTRACT = "fantasyos.no-draw-gate.v2"
 MAX_SECONDS = 60
 MAX_MANIFEST_BYTES = 16_384
 
@@ -91,16 +92,22 @@ class ReadOnlySnapshotStore(SnapshotStore):
             raise GateRejected(
                 "The sealed snapshot database copy is unavailable."
             ) from exc
-        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+        return self._stat_identity(stat)
 
-    def _connect(self, *, create: bool = False) -> sqlite3.Connection:
-        if (
-            create
-            or not self.path.is_file()
-            or any(
-                Path(str(self.path) + suffix).exists()
-                for suffix in ("-wal", "-shm", "-journal")
-            )
+    @staticmethod
+    def _stat_identity(stat):
+        return (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+        )
+
+    def check_seal(self):
+        if not self.path.is_file() or any(
+            Path(str(self.path) + suffix).exists()
+            for suffix in ("-wal", "-shm", "-journal")
         ):
             raise GateRejected(
                 "Use an existing sealed snapshot database copy with no SQLite sidecars."
@@ -109,6 +116,36 @@ class ReadOnlySnapshotStore(SnapshotStore):
             raise GateRejected(
                 "The sealed snapshot database changed during the session."
             )
+
+    def verify_seal(self):
+        self.check_seal()
+        digest = hashlib.sha256()
+        try:
+            with self.path.open("rb") as source:
+                opened_identity = self._stat_identity(os.fstat(source.fileno()))
+                # Windows may report creation time via stat and change time via fstat.
+                if opened_identity[:4] != self._sealed_identity[:4]:
+                    raise GateRejected("The sealed snapshot database was substituted.")
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    checkpoint()
+                    digest.update(chunk)
+                if self._stat_identity(os.fstat(source.fileno())) != opened_identity:
+                    raise GateRejected(
+                        "The sealed snapshot database changed while hashing."
+                    )
+        except OSError as exc:
+            raise GateRejected(
+                "The sealed snapshot database could not be hashed."
+            ) from exc
+        self.check_seal()
+        return {"resolved_path": str(self.path), "sha256": digest.hexdigest()}
+
+    def _connect(self, *, create: bool = False) -> sqlite3.Connection:
+        if create:
+            raise GateRejected(
+                "The sealed snapshot database cannot be created by the gate."
+            )
+        self.check_seal()
         connection = sqlite3.connect(
             self.path.as_uri() + "?mode=ro&immutable=1", uri=True
         )
@@ -116,6 +153,7 @@ class ReadOnlySnapshotStore(SnapshotStore):
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA query_only=ON")
             connection.execute("PRAGMA foreign_keys=ON")
+            self.check_seal()
         except BaseException:
             connection.close()
             raise
@@ -185,7 +223,7 @@ def _resources():
 
 
 @observed("gate_preflight", "operator_read_only")
-def preflight(service, manifest):
+def preflight(service, manifest, *, database_seal):
     acquire, trade, plan = _inputs(manifest)
     loaded = service._load(acquire.snapshot)
     snapshot = loaded.snapshot
@@ -310,6 +348,7 @@ def preflight(service, manifest):
     pin = {
         "contract": CONTRACT,
         "manifest": manifest.model_dump(mode="json"),
+        "database_seal": database_seal,
         "boundary": week,
         "suitability": suitability,
         "limits": limits(),
@@ -389,7 +428,10 @@ def run_gate(service, manifest, *, accepted=None, emit=_emit, stop=None):
     try:
         with capture(records.append), cooperative_stop(check):
             check()
-            report = preflight(service, manifest)
+            store = service.dependencies.store
+            database_seal = store.verify_seal()
+            report = preflight(service, manifest, database_seal=database_seal)
+            store.check_seal()
             flush_records()
             emit(report)
             if accepted is None:
@@ -417,7 +459,13 @@ def run_gate(service, manifest, *, accepted=None, emit=_emit, stop=None):
             for pass_name in ("first_after_preflight", "same_process_repeat"):
                 for name, call, args in operations:
                     check()
+                    if service.dependencies.store is not store:
+                        raise GateRejected(
+                            "The executing snapshot store was substituted."
+                        )
+                    store.check_seal()
                     result = call(*args)
+                    store.check_seal()
                     check()
                     payload = to_jsonable_python(result)
                     digest = _digest(payload)

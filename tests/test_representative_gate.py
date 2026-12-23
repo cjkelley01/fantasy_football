@@ -26,10 +26,14 @@ fixture = test_transaction_plan.fixture
 
 
 @pytest.fixture
-def pinned(fixture, monkeypatch):
+def pinned(fixture, monkeypatch, sealed_database):
     client, _ = fixture
     service = client.app.state.application_service
-    loaded = service.dependencies.store.loaded
+    store = service.dependencies.store
+    reader = ReadOnlySnapshotStore(sealed_database)
+    monkeypatch.setattr(store, "verify_seal", reader.verify_seal, raising=False)
+    monkeypatch.setattr(store, "check_seal", reader.check_seal, raising=False)
+    loaded = store.loaded
     monkeypatch.setattr(
         acquisition_outlook,
         "build_current_week_input",
@@ -165,13 +169,104 @@ def test_gate_rejects_source_or_unsupported_boundary_and_cancels(pinned, monkeyp
     assert not any(r["stage"] == "observation" for r in output)
 
 
-def test_stopped_service_copy_is_verified_without_writes(tmp_path):
+@pytest.fixture
+def sealed_database(tmp_path):
     path = tmp_path / "sealed.sqlite3"
     store = SnapshotStore(path)
     store.initialize()
     store.publish(
         translate_bundle(source_bundle()), snapshot_id=ID_1, published_at_utc=PUBLISHED
     )
+    return path
+
+
+def test_gate_rejects_changed_database_with_same_selected_snapshot(
+    pinned, sealed_database, monkeypatch
+):
+    service, manifest, _ = pinned
+    output = []
+    assert (
+        representative_gate.run_gate(service, manifest, emit=output.append)
+        == "preflight_only"
+    )
+    receipt = next(row for row in output if row["stage"] == "preflight")
+    original = ReadOnlySnapshotStore(sealed_database).load(ID_1).metadata
+    assert receipt["database_seal"] == {
+        "resolved_path": str(sealed_database.resolve()),
+        "sha256": sha256(sealed_database.read_bytes()).hexdigest(),
+    }
+
+    replacement = sealed_database.with_name("replacement.sqlite3")
+    replacement.write_bytes(sealed_database.read_bytes())
+    with sqlite3.connect(replacement, autocommit=True) as connection:
+        connection.execute("PRAGMA application_id=17")
+    connection.close()
+    replacement.replace(sealed_database)
+    reader = ReadOnlySnapshotStore(sealed_database)
+    replaced = reader.load(ID_1).metadata
+    assert replaced.snapshot_id == original.snapshot_id
+    assert replaced.canonical_sha256 == original.canonical_sha256
+    assert reader.verify_seal()["sha256"] != receipt["database_seal"]["sha256"]
+    monkeypatch.setattr(service.dependencies.store, "verify_seal", reader.verify_seal)
+    monkeypatch.setattr(service.dependencies.store, "check_seal", reader.check_seal)
+    operation_names = (
+        "_lineup",
+        "discover_acquisitions",
+        "discover_trades",
+        "inspect_plan",
+    )
+
+    def unexpected(*args):
+        pytest.fail("A representative operation began before seal rejection.")
+
+    for name in operation_names:
+        monkeypatch.setattr(representative_gate, name, unexpected)
+    assert (
+        representative_gate.run_gate(
+            service, manifest, accepted=receipt["acceptance_sha256"], emit=output.append
+        )
+        == "rejected"
+    )
+    assert any(
+        row["stage"] == "rejection" and "receipt does not match" in row["reason"]
+        for row in output
+    )
+    assert not any(row["stage"] == "observation" for row in output)
+
+
+def test_gate_rejects_store_change_between_preflight_and_operations(
+    pinned, sealed_database, monkeypatch
+):
+    service, manifest, _ = pinned
+    output = []
+    assert (
+        representative_gate.run_gate(service, manifest, emit=output.append)
+        == "preflight_only"
+    )
+    receipt = next(row for row in output if row["stage"] == "preflight")
+
+    def emit(row):
+        output.append(row)
+        if row["stage"] == "preflight":
+            sealed_database.rename(sealed_database.with_suffix(".moved"))
+
+    def unexpected(*args):
+        pytest.fail(
+            "The gate began a representative operation after the seal disappeared."
+        )
+
+    monkeypatch.setattr(representative_gate, "_lineup", unexpected)
+    assert (
+        representative_gate.run_gate(
+            service, manifest, accepted=receipt["acceptance_sha256"], emit=emit
+        )
+        == "rejected"
+    )
+    assert not any(row["stage"] == "observation" for row in output)
+
+
+def test_stopped_service_copy_is_verified_without_writes(sealed_database):
+    path = sealed_database
     before = sha256(path.read_bytes()).hexdigest()
     reader = ReadOnlySnapshotStore(path)
     assert reader.load(ID_1).metadata.snapshot_id == ID_1

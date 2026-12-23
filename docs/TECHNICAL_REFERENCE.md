@@ -1025,7 +1025,11 @@ nor constructs a background coordinator.
 
 Preflight-only is the default. It reports per-workflow eligibility, the
 budget and resource observation capabilities. The acceptance digest binds
-the source, build, selectors, intended plan, suitability and limits.
+the source, build, selectors, intended plan, suitability and limits. Version 2
+includes `database_seal.resolved_path` and `database_seal.sha256` for the
+complete SQLite file. The executing read-only store hashes that file again
+before replay and checks its file identity and absence of journal sidecars
+throughout the session. Keep the sealed copy private and untouched.
 Explicit execution requires that digest from a separate preflight, and
 rechecks it in the supervised process. Admission rejects unsuitable saved
 sources. Sequential legality is checked in the replay; a blocked plan
