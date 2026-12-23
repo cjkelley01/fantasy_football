@@ -29,6 +29,29 @@ _CURRENT = ContextVar("decision_performance", default=None)
 _SINK = ContextVar("decision_performance_sink", default=None)
 
 
+_COOPERATIVE_STOP = ContextVar("decision_performance_stop", default=None)
+
+
+def cooperative_stop(check):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def scoped():
+        token = _COOPERATIVE_STOP.set(check)
+        try:
+            yield
+        finally:
+            _COOPERATIVE_STOP.reset(token)
+
+    return scoped()
+
+
+def checkpoint():
+    check = _COOPERATIVE_STOP.get()
+    if check is not None:
+        check()
+
+
 def enabled():
     return _SINK.get() is not None or os.getenv("FANTASYOS_DECISION_PERFORMANCE") == "1"
 
@@ -144,6 +167,7 @@ def measured(name):
 
 
 def measure_call(name, function, /, *args, **kwargs):
+    checkpoint()
     current = _CURRENT.get()
     if current is None:
         return function(*args, **kwargs)
@@ -154,6 +178,7 @@ def measure_call(name, function, /, *args, **kwargs):
     try:
         value = function(*args, **kwargs)
         completed = True
+        checkpoint()
         return value
     finally:
         elapsed = perf_counter_ns() - started

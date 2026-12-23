@@ -1012,6 +1012,49 @@ are unchanged.
 See [synthetic performance replay](VALIDATION.md#decision-workflow-performance-replay)
 for bounded evidence, gaps and the reproducible commands.
 
+### Operator no-draw performance gate
+
+The offline module `fantasy_football.app.representative_gate` constructs
+only the application read service over a sealed SQLite snapshot copy.
+SQLite connections use immutable, query-only, read-only mode and reject
+journal sidecars. Supply a copy created with the existing stopped-service
+backup procedure. The original store and run database are outside this
+workflow. An exact clean Git revision and verified saved-source digest
+bind the manifest. The module neither launches the application server
+nor constructs a background coordinator.
+
+Preflight-only is the default. It reports per-workflow eligibility, the
+budget and resource observation capabilities. The acceptance digest binds
+the source, build, selectors, intended plan, suitability and limits.
+Explicit execution requires that digest from a separate preflight, and
+rechecks it in the supervised process. Admission rejects unsuitable saved
+sources. Sequential legality is checked in the replay; a blocked plan
+stops the pair. The gate uses the existing pregame lineup, acquisition,
+trade and ordered-plan implementations. It requires the requested manager
+to have a supported regular pregame week and a remaining-season horizon.
+The manifest nominates a trade and acquisition in the same three-action
+plan. Mixed recommendation enumeration is disabled.
+
+One pair runs weekly lineup, acquisition discovery, trade discovery and
+mixed-plan checking in order. The first pass follows verified source
+preparation; the second repeats in the same process. Both pass labels
+disclose that they may benefit from OS or interpreter warming. A separate
+initial preflight source-load trace provides a fresh-process preparation
+observation. The gate compares complete emitted result identities for
+each bounded operation, including displayed scores and coverage.
+An attempt or valuation cap is valid bounded evidence. A cooperative time
+stop, cancellation, blocked step or mismatch ends the session. The existing
+per-workflow ceilings continue to apply. The separate parent terminates the
+single worker after 60 seconds; the cancellation sentinel file is checked
+at diagnostic phase boundaries. A hard termination can leave only the
+records transmitted before the stop.
+
+Process CPU covers the worker lifetime interval and phase diagnostics
+separately report calling-thread CPU. Windows and supported POSIX observers
+report the process-lifetime peak working set or RSS where available.
+Child-process peak is unavailable. The gate runs zero simulation engines
+and creates zero analytical jobs. See [operator commands and acceptance](VALIDATION.md#representative-no-draw-performance-gate).
+
 ### Wire schema registry
 
 Weekly lineup guidance is an on-demand read of one immutable snapshot and team. The service requires the current saved scoring week to be the verified unplayed boundary and uses current-week source reconciliation to verify changeable assignments and score evidence. It passes configured starter and bench slots, owned non-reserve players, eligibility and supported pregame projections to the existing deterministic roster-slot optimizer. Reserve assignments stay fixed. The complete roster assignment is checked with the existing proposed-lineup validator before returning starters. A missing boundary, unsupported scoring or permission evidence, or incomplete legal solution returns `weekly_lineup_unavailable`. There is no live refresh or transaction submission. `WeeklyLineupDecision` identifies snapshot, canonical SHA-256, team, scoring week and retrieval time, and returns each starter's player ID, slot ID and projected points for both lineups with their totals.
