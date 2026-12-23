@@ -643,6 +643,46 @@ class ActionSearchRequest(ContractModel):
     response_candidate_limit: Annotated[int, Field(strict=True, ge=1, le=500)] = 100
 
 
+class AcquisitionOutlookRequest(ContractModel):
+    snapshot: SnapshotSelector
+    canonical_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    requesting_team_id: PositiveInt
+    position_id: NonnegativeInt | None = None
+
+
+class AcquisitionOutlookMove(ContractModel):
+    candidate_id: str
+    acquired_player_id: int
+    dropped_player_id: int | None
+    destination_slot_id: NonnegativeInt
+    disposition: str
+    reason: str | None = None
+    assumptions: tuple[str, ...] = ()
+    current_week_delta: float | None = None
+    rest_of_season_delta: float | None = None
+
+
+class AcquisitionOutlookResult(ContractModel):
+    snapshot_id: str
+    canonical_sha256: str
+    requesting_team_id: PositiveInt
+    matchup_id: PositiveInt
+    opponent_team_id: PositiveInt
+    lineup: WeeklyLineupDecision
+    final_scoring_week: PositiveInt
+    pool_players: NonnegativeInt
+    attempted: NonnegativeInt
+    evaluated: NonnegativeInt
+    rejected: NonnegativeInt
+    stop_reason: Literal["complete", "attempt_limit", "valuation_limit", "time_limit"]
+    unresolved_current_week: NonnegativeInt
+    unresolved_rest_of_season: NonnegativeInt
+    current_week: tuple[AcquisitionOutlookMove, ...]
+    rest_of_season: tuple[AcquisitionOutlookMove, ...]
+    blocked: tuple[AcquisitionOutlookMove, ...]
+    unranked: tuple[AcquisitionOutlookMove, ...]
+
+
 class FocusedAcquisitionCheckRequest(ContractModel):
     canonical_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     analysis: ActionSearchRequest

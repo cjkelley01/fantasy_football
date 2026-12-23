@@ -25,6 +25,8 @@ from fantasy_football.app.contracts import (
     API_SCHEMA_VERSION,
     ActionSearchRequest,
     ActionSearchResult,
+    AcquisitionOutlookRequest,
+    AcquisitionOutlookResult,
     FocusedAcquisitionCheck,
     FocusedAcquisitionCheckRequest,
     FocusedAcquisitionSubmissionRequest,
@@ -484,6 +486,15 @@ def create_app(
         current: ApplicationService = Depends(dependency),
     ) -> ProjectedOpportunityResult:
         return current.run_projected_opportunities(body)
+
+    @app.post("/api/v1/analyses/acquisition-outlook", response_model=AcquisitionOutlookResult)
+    def acquisition_outlook(
+        body: AcquisitionOutlookRequest,
+        current: ApplicationService = Depends(dependency),
+    ) -> AcquisitionOutlookResult:
+        from .acquisition_outlook import discover_acquisitions
+
+        return discover_acquisitions(current, body)
 
     @app.post("/api/v1/analyses/acquisition-check", response_model=FocusedAcquisitionCheck)
     def focused_acquisition_check(

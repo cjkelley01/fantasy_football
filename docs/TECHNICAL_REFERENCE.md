@@ -622,6 +622,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
+| POST | `/api/v1/analyses/acquisition-outlook` | `AcquisitionOutlookRequest` | `AcquisitionOutlookResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
 | POST | `/api/v1/runs/focused-acquisition` | `FocusedAcquisitionSubmissionRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/analyses/action-search` | `ActionSearchRequest` | `ActionSearchResult` | 200 |
@@ -797,6 +798,27 @@ records without a destination report it as unavailable. Exact focused
 acquisition context identifies the checked add and optional drop even when
 no candidate was retained. These presentation fields do not change run or
 analytical identity. Freshness remains an explicit, read-only check.
+
+The acquisition outlook is an explicit read-only calculation on one latest
+verified, regular-week snapshot, manager and optional position. It reuses
+verified saved and optimized lineups and the standalone acquisition
+enumerator for known free agents and conditional waivers. The current-week
+delta compares owned optimal lineups with matching projection bases.
+Remaining-season value compares the existing conservative replacement-adjusted
+valuation from the following week through the snapshot horizon. Missing or
+incomplete estimates are unavailable. Observed roster overflow stays on
+the focused check route and is unsupported for discovery.
+
+Each objective displays at most 20 scored candidates ordered over the
+evaluated set. Exact ties use stable candidate identity. Coverage reports
+the player pool and counts checked, evaluated, rejected and unresolved.
+Work stops at 1,200 destination attempts, 64 legal candidate valuations,
+or a cooperative five-second deadline checked between attempts. An
+in-progress exact calculation can exceed that deadline. A bounded result
+does not resolve the global ordering. Discovery neither draws scenarios
+nor admits work. Staging carries the exact add/drop into the existing
+focused eligibility and analysis flow. Focused analysis rechecks source
+freshness and evaluates the legal destinations for that exact transaction.
 
 ### Wire schema registry
 

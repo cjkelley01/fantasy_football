@@ -236,6 +236,14 @@ operations** in the header opens monitoring and run history.
 
 ### Check and analyze a waiver or free-agent move
 
+In **Transactions > Waivers & Free Agents**, choose **Find acquisition
+options** to inspect the saved matchup, optimal lineup and legal
+hypothetical acquisitions. Review current-week projected points and
+remaining-season roster value separately. Narrow discovery by position
+when coverage is incomplete. Stage a move to populate the manual draft,
+then use **Check this move** before requesting analysis. Discovery does not
+submit simulations or report championship odds.
+
 Open **Transactions > Waivers & Free Agents**, stage a player, and choose
 a drop if needed. Select **Check this move** to inspect saved-roster
 eligibility and destinations for that exact add with the selected drop, if
