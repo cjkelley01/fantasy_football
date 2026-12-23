@@ -601,13 +601,19 @@ C13's accepted separation preserves ephemeral execution scratch, independently b
 ### July launch candidate evidence
 
 The [May 31 freeze and June milestones](MASTER_PLAN.md#delivery-sequence-and-release)
-add draft/preseason and multi-manager validation to the release checklist.
-Pin a candidate and complete two full draft rehearsals, with multi-manager
-and recovery exercises. Verify pick correction/replay, roster handoff,
-authenticated direct API isolation, private retained links, rollback and
-draft/forecast contention. Record independent, hybrid and ESPN dispositions.
-Beta invitations require accepted access and privacy. The release gates
-below remain binding.
+require draft/preseason and single-manager validation. Pin a candidate and
+complete two full live draft-board rehearsals, including a recovery exercise;
+automated mock simulations are not required. Verify pick correction/replay,
+roster handoff, applicable authenticated direct API isolation, private retained
+links, rollback and draft/forecast contention. Record scientific and operational
+dispositions for the considered provider modes. Verify security and privacy for
+the actual approved single-manager access scope. Any broader access requires
+the separately scoped multi-manager exercise, cross-manager/direct API privacy
+checks and contention acceptance before additional invitations. Record the
+explicit WR-030 applicability and release disposition; do not leave an applicable
+P1 finding unresolved. The release gates below remain binding; scope selection
+is not a release approval or a relaxation of the numerical, scientific, privacy
+or lifecycle gates.
 
 ### Release acceptance remains pending
 

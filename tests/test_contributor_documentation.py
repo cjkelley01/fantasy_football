@@ -44,6 +44,7 @@ def _validate_work_rows(rows: list[list[str]]) -> None:
             "Technical debt",
             "Enhancement",
             "Research",
+            "Security",
         }
         assert priority in {"P0", "P1", "P2", "P3"}
         assert row[3] in {"Backlog", "Ready", "In Progress", "In Review", "Blocked"}
