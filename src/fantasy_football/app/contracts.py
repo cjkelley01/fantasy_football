@@ -506,6 +506,7 @@ class ManualScenarioRequest(ContractModel):
     precision: PrecisionSettings
     outcome_model: NormalOutcomeModelConfiguration
     scenario: ManualScenarioInput
+    mixed_plan: MixedPlanEvidence | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PairedMetricResult(ContractModel):
@@ -564,6 +565,10 @@ class ManualScenarioResult(ContractModel):
     teams: tuple[TeamScenarioResult, ...]
     lineup_explanations: tuple[TeamLineupResult, ...]
     assumptions: tuple[str, ...]
+    mixed_plan: MixedPlanEvidence | None = Field(default=None, exclude_if=lambda value: value is None)
+    mixed_plan_impacts: tuple[JsonValue, ...] = Field(default=(), exclude_if=lambda value: not value)
+    mixed_plan_state_sha256: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+
 
 
 class TradeShapeInput(ContractModel):
@@ -699,6 +704,14 @@ class TradeDiscoveryOption(ContractModel):
     current_week_outlook: str
     rest_of_season_outlook: str
     conflicting_horizons: bool
+
+
+class MixedPlanEvidence(ContractModel):
+    plan: TransactionPlanRequest
+    failed_claim_index: NonnegativeInt | None = None
+    checked_plan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    ordered_state_sha256: tuple[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")], ...] = Field(min_length=1, max_length=3)
+    build: BuildProvenance
 
 
 class TradeDiscoveryResult(ContractModel):
@@ -975,6 +988,7 @@ class BackgroundRunRecord(ContractModel):
     error_code: str | None
     error_message: str | None
     result_available: bool
+    mixed_plan: Literal[True] | None = Field(default=None, exclude_if=lambda value: value is None)
     action_search_context: RetainedActionSearchContext | None = None
 
 

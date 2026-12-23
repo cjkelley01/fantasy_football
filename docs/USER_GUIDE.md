@@ -292,9 +292,12 @@ Expand a failed-claim branch to see how that failure affects later moves.
 
 **Explore nominated combinations** checks bounded alternatives around the
 players already in the draft. Selecting an alternative copies its actions
-into the editor. Mixed plans have a deterministic preview. Exact
-championship comparisons remain available through supported explicit
-analysis and the original result in **Saved Analyses**.
+into the editor. A verified full-week branch can be submitted explicitly
+with **Submit checked plan analysis**. Select all claims succeeding or
+one claim failing. Each branch has its own checked identity and results
+apply only to that outcome. Open the accepted run under **Saved Analyses**
+to inspect or cancel it. Achieved precision is unverified. Blocked branches
+and observed-lineup or partial-week plans remain preview-only.
 
 ### Search a finite set of alternatives
 

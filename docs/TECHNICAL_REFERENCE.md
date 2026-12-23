@@ -909,13 +909,38 @@ completion or temporary capacity violations. Displayed editable
 combinations are independently replayed at the selected destinations.
 They receive no resolved-rank claim.
 
-The endpoint neither draws paths nor submits jobs. Trade Lab still
-supports explicit exact single-trade analysis and retained reopening.
-Mixed sequences remain deterministic previews until an accepted analytical
-route preserves their actions, timing and failure semantics. Synthetic
-tests cover both action orders, transfers changing ownership, waiver
-failure, capacity and editable handoff. Authentic performance and
-operational acceptance remain open.
+The preview endpoint draws zero paths and submits zero jobs. Separate weekly
+and remaining-season recommendation views order complete requester values
+using exact score units from the same evaluations; unresolved values stay
+available in the all-options view. Coverage and ranking resolution remain
+distinct.
+
+Exact mixed-plan analysis uses the existing explicit manual-scenario
+background route and retention contract. It accepts the saved full-week
+pregame projected-optimal policy only. The observed-lineup and partial-week
+executors continue to reject edited initial rosters. A versioned digest
+binds the selected plan, source, boundary, failed-claim index, initial
+state and ordered post-action state and ledger digests. Admission requires an identified
+build and checks its ordered state trace, replays the chosen branch against the latest source under
+the source write fence and retains the existing complete model, seed and
+simulation request. It rejects blocked or incomplete branches. A failed
+claim preserves the linked player and original priority and replays the
+remaining actions. Other claims in that branch are conditional successes.
+
+The worker revalidates the same plan and compares the unchanged and
+checked completed states with the existing paired full-week engine. It
+requires complete matching path and scenario identities. It performs zero
+automatic transaction completions at the initial boundary; ordinary
+simulated management continues under the existing policy. The initial
+scope uses one worker, at most 100 paired paths, and a cooperative 30-second
+limit or the smaller existing coordinator limit. Cancellation or timeout
+discards unpublished comparison results. The retained response verifies
+the original request, build, source, branch and state trace before providing
+the conditional result. Freshness can check the saved source; cross-snapshot
+mixed-plan compatibility remains unsupported. Coverage, achieved precision
+and predictive calibration remain distinct. Synthetic checks establish
+this workflow; authentic latency, coverage and operational acceptance remain
+open.
 
 ### Wire schema registry
 

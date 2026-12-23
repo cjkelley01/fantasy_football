@@ -979,6 +979,9 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
     def run_manual_scenario(
         self, request: ManualScenarioRequest
     ) -> ManualScenarioResult:
+        if request.mixed_plan is not None:
+            raise ApplicationServiceError("mixed_plan_background_required", "invalid_request",
+                                          "Mixed plan analysis requires explicit background admission.")
         loaded = self._load(request.snapshot)
         if not request.scenario.effective_trades:
             state = initialize_evolving_state(
@@ -1064,6 +1067,9 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
                 self._model(request.outcome_model),
                 precision,
             )
+        return self._manual_scenario_result(loaded, request, result)
+
+    def _manual_scenario_result(self, loaded, request, result) -> ManualScenarioResult:
         teams = tuple(
             TeamScenarioResult(
                 team_id=team.team_id,
@@ -1114,9 +1120,10 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             ),
             teams=teams,
             lineup_explanations=lineup_explanations,
+            mixed_plan=request.mixed_plan,
             assumptions=(
                 result.assumptions + result.scenario.assumptions
-                if request.scenario.effective_trades
+                if request.scenario.effective_trades or request.mixed_plan is not None
                 else result.assumptions
             ),
         )

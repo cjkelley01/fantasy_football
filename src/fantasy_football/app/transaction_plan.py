@@ -1,7 +1,9 @@
 """Deterministic ordered transaction planning at one saved full-week boundary."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
+from hashlib import sha256
 from time import monotonic
 
 from ..acquisition_candidates import (
@@ -11,6 +13,7 @@ from ..acquisition_candidates import (
     iter_immediate_acquisition_candidates,
 )
 from ..canonical.model import SlotKind
+from ..canonical.validation import authoritative_current_matchup_period_scoring_weeks
 from ..current_week import CurrentWeekEvidenceError, build_current_week_input
 from ..effective_trades import (
     EffectiveTradeError,
@@ -24,8 +27,10 @@ from ..evolving_state import (
     TransactionStateError,
     drop_player,
     initialize_evolving_state,
+    state_to_json,
 )
 from ..lineup_optimizer import prepare_lineup_optimization
+from ..live_scoring import has_safe_v1_boundary
 from ..observed_overflow import observed_bench_overflow_teams
 from ..roster_value import value_roster_for_ordering
 from ..trade_candidates import TradeShape
@@ -195,6 +200,7 @@ def _replay(
         if index == failed_index:
             steps.append(
                 {
+                    "state_sha256": _state_digest(snapshot, state),
                     "index": index,
                     "status": "claim_failed",
                     "roster": _rosters(state, teams),
@@ -213,6 +219,7 @@ def _replay(
         ) as exc:
             steps.append(
                 {
+                    "state_sha256": _state_digest(snapshot, state),
                     "index": index,
                     "status": "blocked",
                     "roster": _rosters(state, teams),
@@ -222,6 +229,7 @@ def _replay(
             break
         steps.append(
             {
+                "state_sha256": _state_digest(snapshot, state),
                 "index": index,
                 "status": "conditional" if action.kind == "waiver" else "applied",
                 "roster": _rosters(state, teams),
@@ -232,7 +240,17 @@ def _replay(
     return state, teams, steps, complete
 
 
-def _impact(snapshot, initial, final, teams, projections, deadline, weekly_teams):
+def _impact(
+    snapshot,
+    initial,
+    final,
+    teams,
+    projections,
+    deadline,
+    weekly_teams,
+    *,
+    exact_scores=None,
+):
     week = initial.scoring_week
     reserve = {
         slot.slot_id
@@ -266,16 +284,21 @@ def _impact(snapshot, initial, final, teams, projections, deadline, weekly_teams
 
     for team in sorted(teams):
         weekly, ros = None, None
+        weekly_exact, ros_exact = None, None
         if team in weekly_teams and monotonic() < deadline:
             before = _current_value(snapshot, initial.roster_entries, team, projections)
             after = _current_value(snapshot, final.roster_entries, team, projections)
             if before is not None and after is not None:
                 weekly = after[0] - before[0]
+                weekly_exact = after[1] - before[1]
         if week < snapshot.final_simulation_week and monotonic() < deadline:
-            before, _ = future(initial, team)
-            after, _ = future(final, team)
+            before, before_exact = future(initial, team)
+            after, after_exact = future(final, team)
             if before is not None and after is not None:
                 ros = after - before
+                ros_exact = after_exact - before_exact
+        if exact_scores is not None:
+            exact_scores[team] = (weekly_exact, ros_exact)
         yield {
             "team_id": team,
             "current_week_delta": weekly,
@@ -355,6 +378,7 @@ def _recommend(
     ) as exc:
         return {"options": [], "complete": False, "detail": str(exc)}
     options, seen = [], set()
+    requester_scores = []
     withheld_completion = blocked_replay = examined = 0
     for candidate in result.candidates:
         if monotonic() >= deadline:
@@ -391,26 +415,38 @@ def _recommend(
         )
         if complete:
             seen.add(key)
-            options.append(
-                {
-                    "actions": draft,
-                    "impacts": list(
-                        _impact(
-                            snapshot,
-                            state,
-                            final,
-                            teams,
-                            projections,
-                            deadline,
-                            weekly_teams,
-                        )
-                    ),
-                }
+            exact_scores = {}
+            impacts = list(
+                _impact(
+                    snapshot,
+                    state,
+                    final,
+                    teams,
+                    projections,
+                    deadline,
+                    weekly_teams,
+                    exact_scores=exact_scores,
+                )
             )
+            requester_scores.append(exact_scores[team])
+            options.append({"actions": draft, "impacts": impacts})
         else:
             blocked_replay += 1
+
+    def order(objective):
+        scored = [
+            index
+            for index, scores in enumerate(requester_scores)
+            if scores[objective] is not None
+        ]
+        return sorted(
+            scored, key=lambda index: (-requester_scores[index][objective], index)
+        )
+
     return {
         "options": options,
+        "current_week_order": order(0),
+        "remaining_season_order": order(1),
         "complete": result.coverage.complete and monotonic() < deadline,
         "generated": result.coverage.generated_path_count,
         "examined": examined,
@@ -420,9 +456,7 @@ def _recommend(
     }
 
 
-def inspect_plan(service, request):
-    deadline = monotonic() + COOPERATIVE_SECONDS
-    loaded = service._load(request.snapshot)
+def _prepare_plan(service, request, loaded):
     snapshot, digest = loaded.snapshot, loaded.metadata.canonical_sha256
     team = request.requesting_team_id
 
@@ -471,30 +505,79 @@ def inspect_plan(service, request):
         scoring_week=snapshot.first_simulation_week,
         ir_policy=IRPolicy.PROJECTION_BASED,
     )
+    return state, partial, timing, projections, verify_source
+
+
+def _state_digest(snapshot, state):
+    return sha256(state_to_json(state, snapshot).encode()).hexdigest()
+
+
+def _supports_analysis(snapshot):
+    live = snapshot.live_scoring
+    return (
+        live is not None
+        and not live.partial_week_simulation_required
+        and has_safe_v1_boundary(
+            live,
+            authoritative_current_matchup_period_scoring_weeks=authoritative_current_matchup_period_scoring_weeks(
+                snapshot
+            ),
+        )
+    )
+
+
+def _checked_digest(loaded, request, initial, steps, failed_index):
+    payload = {
+        "contract": "ordered-plan-pregame-optimal-v1",
+        "canonical_sha256": loaded.metadata.canonical_sha256,
+        "request": request.model_dump(mode="json", exclude={"discover"}),
+        "failed_claim_index": failed_index,
+        "boundary": initial.scoring_week,
+        "initial_state_sha256": _state_digest(loaded.snapshot, initial),
+        "ordered_states": [(step["status"], step["state_sha256"]) for step in steps],
+    }
+    return sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def inspect_plan(service, request):
+    deadline = monotonic() + COOPERATIVE_SECONDS
+    loaded = service._load(request.snapshot)
+    snapshot, digest = loaded.snapshot, loaded.metadata.canonical_sha256
+    team = request.requesting_team_id
+    state, partial, timing, projections, verify_source = _prepare_plan(
+        service, request, loaded
+    )
     final, teams, steps, complete = _replay(
         snapshot, state, team, request.actions, timing, partial.evidence, projections
     )
-    failures = (
-        [
+    supported = bool(service.build.build_revision) and _supports_analysis(snapshot)
+    failures = []
+    for i, action in enumerate(request.actions):
+        if action.kind != "waiver":
+            continue
+        _, _, branch_steps, branch_complete = _replay(
+            snapshot,
+            state,
+            team,
+            request.actions,
+            timing,
+            partial.evidence,
+            projections,
+            failed_index=i,
+        )
+        failures.append(
             {
                 "index": i,
-                "steps": _replay(
-                    snapshot,
-                    state,
-                    team,
-                    request.actions,
-                    timing,
-                    partial.evidence,
-                    projections,
-                    failed_index=i,
-                )[2],
+                "steps": branch_steps,
+                "analysis_sha256": _checked_digest(
+                    loaded, request, state, branch_steps, i
+                )
+                if supported and branch_complete
+                else None,
             }
-            for i, action in enumerate(request.actions)
-            if action.kind == "waiver"
-        ]
-        if complete
-        else []
-    )
+        )
     weekly_teams = {team}
     for partner in sorted(teams - {team}):
         if monotonic() >= deadline:
@@ -546,6 +629,11 @@ def inspect_plan(service, request):
         "complete": complete,
         "initial_roster": _rosters(state, teams),
         "impacts": impacts,
+        "analysis_sha256": _checked_digest(loaded, request, state, steps, None)
+        if supported and complete
+        else None,
+        "analysis_lineup_policy": "projected_optimal_full_week" if supported else None,
+        "analysis_build": service.build,
         "claim_failure_cases": failures,
         "recommendations": recommendations,
     }

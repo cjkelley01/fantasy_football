@@ -278,12 +278,20 @@ function SavedTradeDecision({snapshot,summary}:{snapshot:SnapshotSummary;summary
   const teams=[...new Set(steps.flatMap(step=>step.transfers.flatMap(move=>
     [move.from_team_id,move.to_team_id].filter(id=>id!==null))))];
   const participants=teams.length?teams:result.affected_team_ids;
+  const mixed=result.mixed_plan;
   const name=(id:number)=>snapshot.teams.find(team=>team.team_id===id)?.display_name ?? `Team ${id}`;
   const players=new Map(snapshot.players.map(player=>[player.player_id,player]));
   const coverage=result.matched_path_count===result.provenance.requested_path_count;
   return <>
     <SavedDecisionSummary
-      move={steps.length?<ol aria-label="Manager-selected transfers">{steps.map((step,index)=><li key={index}>
+      move={mixed?<><p>Week {snapshot.first_simulation_week}. {mixed.failed_claim_index===null?
+        "All nominated claims succeed in this branch.":`Claim ${mixed.failed_claim_index+1} fails in this branch. Other claims succeed conditionally.`}</p>
+        <ol aria-label="Exact ordered plan">{mixed.plan.actions.map((action,index)=><li key={index}>
+        <strong>Action {index+1}: {action.kind}</strong>
+        {index===mixed.failed_claim_index && " (claim failed; linked drop skipped)"}
+        {action.kind==="trade" ? ` / ${name(action.partner_id!)} / Send ${(action.outgoing??[]).map(id=>playerName(players,id)).join(", ")} / Receive ${(action.incoming??[]).map(id=>playerName(players,id)).join(", ")}` :
+          ` / ${playerName(players,action.player_id!)}${action.drop_id!=null?` / Drop ${playerName(players,action.drop_id)}`:""}${action.slot_id!=null?` / Slot ${action.slot_id}`:""}`}
+      </li>)}</ol></>:steps.length?<ol aria-label="Manager-selected transfers">{steps.map((step,index)=><li key={index}>
         <strong>{step.selected_week===null?`Step ${index+1}`:`Step ${index+1}, selected week ${step.selected_week}`}</strong>
         <ul>{step.transfers.map(move=><li key={move.player_id}>
           {playerName(players,move.player_id)}: {move.from_team_id===null?"Free-agent pool":name(move.from_team_id)}
@@ -298,24 +306,29 @@ function SavedTradeDecision({snapshot,summary}:{snapshot:SnapshotSummary;summary
           const lineup=result.lineup_explanations.find(row=>row.team_id===id);
           return <section key={id} aria-label={`${name(id)} consequences`}>
             <SavedTeamImpact name={name(id)} impact={result.matched_path_count>0?result.teams.find(row=>row.team_id===id):undefined}/>
+            {mixed && result.mixed_plan_impacts?.filter(row=>row.team_id===id).map(row=><p key={id}>
+              Current-week lineup points {row.current_week_delta?.toFixed(2)??"unavailable"} /
+              Remaining-season roster value {row.remaining_season_delta?.toFixed(2)??"unavailable"}.
+            </p>)}
             <p>{name(id)} projected lineup: {lineup?lineup.changed_scoring_weeks.length
               ?`Changes in weeks ${lineup.changed_scoring_weeks.join(", ")}. See the weekly breakdown below.`
               :"No changes in the retained lineup comparison.":"Evidence unavailable."}</p>
           </section>;
         })}
       </>}
-      interpretation={<p>Before uses the unchanged roster. After uses the completed hypothetical roster.
+      interpretation={<p>{mixed && "Projected-optimal full-week lineups. Results apply only to the selected claim outcome. "}Before uses the unchanged roster. After uses the completed hypothetical roster.
         This paired comparison estimates directional impact for this exchange. Comparative ranking was not performed.</p>}
       trust={<>
         <p>Evaluation coverage: {result.matched_path_count.toLocaleString()} of {result.provenance.requested_path_count.toLocaleString()}
           {" "}requested paths matched ({coverage?"complete":"incomplete"}). Candidate search coverage: not applicable.</p>
-        <p>Achieved manual-trade precision: unverified. Paired intervals describe Monte Carlo sampling uncertainty.</p>
+        <p>Achieved {mixed?"mixed-plan":"manual-trade"} precision: unverified. Paired intervals describe Monte Carlo sampling uncertainty.</p>
         <RetainedTransactionFreshness runId={run.run_id} requestSha={run.request_sha256}
           snapshotId={snapshot.snapshot_id} canonicalSha={snapshot.canonical_sha256}/>
       </>}
       unresolved={<p>The provisional {result.provenance.model_id} outcome model does not establish predictive accuracy or trade acceptance.
         Engine-added moves are hypothetical. FantasyOS did not submit this trade to ESPN.</p>}/>
-    <details className="transaction-retained"><summary>Advanced trade and weekly lineup details</summary>
+    <details className="transaction-retained"><summary>{mixed?"Advanced plan and weekly lineup details":"Advanced trade and weekly lineup details"}</summary>
+      {mixed && <p>Checked branch {mixed.checked_plan_sha256}. {result.mixed_plan_state_sha256?.length??0} ordered state identities retained.</p>}
       <ScenarioAnalysis snapshot={snapshot} summary={summary}/>
     </details>
   </>;

@@ -819,3 +819,69 @@ test("stages a discovery trade in the editable plan and sends only the explicit 
   expect(plan.queryByText("The first drop is not owned.")).not.toBeInTheDocument();
   expect(fetch.mock.calls.filter(([url,init])=>String(url).includes("/runs") && init?.method==="POST")).toEqual([]);
 });
+
+test("submits only the selected exact mixed branch and passively reopens its retained evidence",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const detail={...live,first_simulation_week:9};
+  const option={candidate_id:"mixed-plan-trade",counterparty_team_id:2,outgoing_player_ids:[101],incoming_player_ids:[201],
+    eligibility:"verified_eligible",effective_week:9,analysis_compatible:true,eligibility_detail:"Verified placement.",
+    completion:[],assumptions:[],impacts:[],current_week_outlook:"mutual_gain",
+    rest_of_season_outlook:"one_sided",conflicting_horizons:true};
+  const run={...activeRun,run_id:"mixed-plan-run",run_type:"manual_scenario",snapshot_id:detail.snapshot_id,
+    status:"completed",result_available:true};
+  const failedHash="f".repeat(64), successHash="a".repeat(64), stateHash="1".repeat(64);
+  let intent:import("./types/api").ManualScenarioRequest|undefined;
+  fetch.mockImplementation((input,init)=>{
+    const path=String(input);
+    if(path.endsWith("/"+detail.snapshot_id))return reply(detail);
+    if(path.endsWith("/trade-discovery"))return reply({
+      snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,requesting_team_id:1,
+      scoring_week:9,combinations:1,attempted:1,structurally_rejected:0,current_week_scored:1,
+      rest_of_season_assessed:1,rest_of_season_scored:1,stop_reason:"complete",
+      current_week:[option],rest_of_season:[option],unresolved:[],rejection_examples:[],
+    });
+    if(path.endsWith("/transaction-plan")){
+      const steps=[{index:0,status:"applied",reason:null,roster:[],state_sha256:stateHash},
+        {index:1,status:"conditional",reason:null,roster:[],state_sha256:stateHash}];
+      return reply({snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,
+        requesting_team_id:1,week:9,ordinary_capacity:4,reserve_slot_ids:[],complete:true,initial_roster:[],
+        steps,impacts:[],analysis_sha256:successHash,analysis_build:run.build,
+        claim_failure_cases:[{index:1,steps,analysis_sha256:failedHash}],recommendations:null});
+    }
+    if(path.endsWith("/runs/manual-scenario")){intent=JSON.parse(String(init?.body));return reply(run)}
+    if(path.endsWith("/runs/"+run.run_id))return reply(run);
+    if(path.endsWith("/runs/"+run.run_id+"/result"))return reply({api_schema_version:"1.0",run,
+      result:{api_schema_version:"1.0",scenario_id:failedHash,scenario_sha256:failedHash,
+        provenance:{snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,model_id:"Normal",requested_path_count:32},
+        matched_path_count:32,affected_team_ids:[1,2],forced_drop_player_ids:[],automatic_addition_player_ids:[],
+        teams:savedImpact,lineup_explanations:[],assumptions:[],mixed_plan:intent?.mixed_plan,
+        mixed_plan_state_sha256:[stateHash,stateHash],mixed_plan_impacts:[{team_id:1,current_week_delta:1.25,remaining_season_delta:2.5}]}});
+    return fallback(input,init);
+  });
+  const writes=()=>fetch.mock.calls.filter(([url,init])=>String(url).includes("/runs/")&&init?.method==="POST");
+  window.history.replaceState(null,"","/transactions/discover");
+  const user=userEvent.setup(),view=render(<App/>);
+  await user.click(await screen.findByRole("button",{name:"Discover exchanges"}));
+  await user.click(await screen.findByRole("button",{name:"Add exchange to plan"}));
+  const plan=within(await screen.findByRole("region",{name:"Ordered transaction plan"}));
+  await user.click(plan.getByRole("button",{name:"Add plan action"}));
+  const waiver=within(plan.getByRole("group",{name:"Action 2"}));
+  await user.selectOptions(waiver.getByLabelText("Action type"),"waiver");
+  await user.selectOptions(waiver.getByLabelText("Player"),"401");
+  await user.click(plan.getByRole("button",{name:"Check ordered plan"}));
+  await user.selectOptions(await plan.findByLabelText("Claim outcome"),"1");
+  expect(plan.getByRole("button",{name:"Submit checked plan analysis"})).toBeDisabled();
+  await user.click(plan.getByRole("button",{name:"Check ordered plan"}));
+  await waitFor(()=>expect(plan.getByRole("button",{name:"Submit checked plan analysis"})).toBeEnabled());
+  expect(writes()).toHaveLength(0);
+  await user.click(plan.getByRole("button",{name:"Submit checked plan analysis"}));
+  expect(await plan.findByRole("link",{name:"Open saved plan analysis"})).toHaveAttribute("href","/transactions/evidence/"+run.run_id);
+  expect(intent?.mixed_plan).toMatchObject({checked_plan_sha256:failedHash,failed_claim_index:1,
+    ordered_state_sha256:[stateHash,stateHash],plan:{actions:[{kind:"trade",effective_week:9},{kind:"waiver",player_id:401}]}});
+  view.unmount();
+  window.history.replaceState(null,"","/transactions/evidence/"+run.run_id);
+  render(<App/>);
+  expect(await screen.findByRole("list",{name:"Exact ordered plan"})).toHaveTextContent(/claim failed; linked drop skipped/);
+  expect(screen.getByText(/Achieved mixed-plan precision: unverified/)).toBeVisible();
+  expect(writes()).toHaveLength(1);
+});
