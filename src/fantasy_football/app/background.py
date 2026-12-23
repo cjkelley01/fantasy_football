@@ -381,6 +381,7 @@ class BackgroundRunStore:
                     ),
                 )
         mixed_plan = None
+        plan_team = None
         if (row["run_type"] == "manual_scenario" and '"mixed_plan":' in row["request_json"]
                 and _digest(row["request_json"]) == row["request_sha256"]):
             try:
@@ -390,6 +391,7 @@ class BackgroundRunStore:
             else:
                 if manual.mixed_plan is not None and manual.snapshot.snapshot_id == row["snapshot_id"]:
                     mixed_plan = True
+                    plan_team = manual.mixed_plan.plan.requesting_team_id
         return BackgroundRunRecord(
             run_id=row["run_id"], run_type=row["run_type"], status=row["status"],
             request_sha256=row["request_sha256"], snapshot_id=row["snapshot_id"],
@@ -398,7 +400,7 @@ class BackgroundRunStore:
             finished_at_utc=_parse(row["finished_at"]), expires_at_utc=_parse(row["expires_at"]),
             stop_reason=row["stop_reason"], error_code=row["error_code"],
             error_message=row["error_message"], result_available=row["result_json"] is not None,
-            action_search_context=search_context, mixed_plan=mixed_plan,
+            action_search_context=search_context, mixed_plan=mixed_plan, plan_requesting_team_id=plan_team,
         )
 
     def get(self, run_id: str) -> BackgroundRunRecord:

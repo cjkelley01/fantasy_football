@@ -5,6 +5,13 @@ import {startupManagerChoice,type StartupManager} from "./startupDefaults";
 
 const perspectiveKey = (choice: ManagerPerspective) => JSON.stringify([choice.manager_id, choice.team_id]);
 
+export function managerKeyForTeam(choices:readonly ManagerPerspective[],teamId:number) {
+  const mapped=choices.filter(choice=>choice.team_id===teamId);
+  const primary=mapped.filter(choice=>choice.is_primary);
+  const choice=primary.length===1?primary[0]:mapped.length===1?mapped[0]:undefined;
+  return choice?perspectiveKey(choice):undefined;
+}
+
 export function useManagerPerspective(snapshot: SnapshotSummary | undefined,startup?:StartupManager) {
   const [response, setResponse] = useState<{ snapshot: SnapshotSummary; managers: ManagerPerspectives | null; error?: boolean }>();
   const [selected, setSelected] = useState("");

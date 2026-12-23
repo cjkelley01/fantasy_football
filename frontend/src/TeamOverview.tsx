@@ -201,11 +201,21 @@ function RosterIntelligence({snapshot,teamId}:{snapshot:SnapshotSummary;teamId:n
   </section>;
 }
 
-export function WeeklyLineup({snapshot, teamId, compact=false, openTeam, enabled=true}: {
-  snapshot:SnapshotSummary; teamId:number; compact?:boolean; openTeam?:()=>void; enabled?:boolean;
+export function WeeklyLineup({snapshot, teamId, compact=false, openTeam, enabled=true, showLineups=false}: {
+  snapshot:SnapshotSummary; teamId:number; compact?:boolean; openTeam?:()=>void; enabled?:boolean; showLineups?:boolean;
 }) {
   const lineup=useWeeklyLineup(snapshot,teamId,enabled);
-  return <LineupFinding snapshot={snapshot} lineup={lineup} compact={compact} openTeam={openTeam}/>;
+  return <LineupFinding snapshot={snapshot} lineup={lineup} compact={compact} openTeam={openTeam} showLineups={showLineups}/>;
+}
+
+export function supportsCurrentLineup(snapshot:SnapshotSummary,periodId:number|undefined) {
+  const week=snapshot.first_simulation_week,live=snapshot.live_scoring;
+  const periods=snapshot.matchup_periods.filter(period=>period.scoring_weeks.includes(week));
+  return periods.length===1 && periods[0].matchup_period_id===periodId &&
+    periods[0].phase!=="postseason" && periods[0].scoring_weeks.length===1 &&
+    live?.current_scoring_period===week && live.supported_simulation_week===week &&
+    live.next_fully_unplayed_period===week && !live.partial_week_simulation_required &&
+    live.weeks?.some(row=>row.scoring_week===week && row.status==="unplayed")===true;
 }
 
 export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested:boolean) {
@@ -245,8 +255,8 @@ export function useWeeklyLineup(snapshot:SnapshotSummary,teamId:number,requested
   return {requested,result,error,blocked:current && "blocked" in current && current.blocked, retry:()=>{setOutcome(undefined);setAttempt(value=>value+1);}};
 }
 
-export function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
-  snapshot:SnapshotSummary; lineup:ReturnType<typeof useWeeklyLineup>; compact?:boolean;openTeam?:()=>void;
+export function LineupFinding({snapshot,lineup,compact=false,openTeam,showLineups=false}:{
+  snapshot:SnapshotSummary; lineup:ReturnType<typeof useWeeklyLineup>; compact?:boolean;openTeam?:()=>void;showLineups?:boolean;
 }) {
   const {requested,retry,result,error,blocked}=lineup;
   const headingId = useId();
@@ -318,8 +328,8 @@ export function LineupFinding({snapshot,lineup,compact=false,openTeam}:{
         </li>)}</ul>
       </>}
       {kickoffPassed && <p>A saved kickoff has passed. This is a historical pregame comparison. Check current ESPN permissions before making changes.</p>}
-      {compact && <p>Week {result.scoring_week} ? Saved {result.saved_projected_points.toFixed(2)} pts ? Legal optimal {result.optimized_projected_points.toFixed(2)} pts. Check current ESPN locks before acting.</p>}
-      {!compact && <details><summary>{gain>=0.005?"Legal lineup comparison and evidence":"Lineup evidence"}</summary>
+      {compact && <p>Week {result.scoring_week} / Saved {result.saved_projected_points.toFixed(2)} pts / Legal optimal {result.optimized_projected_points.toFixed(2)} pts. Check current ESPN locks before acting.</p>}
+      {(!compact || showLineups) && <details><summary>{gain>=0.005?"Legal lineup comparison and evidence":"Lineup evidence"}</summary>
         <p>Week {result.scoring_week} pregame. Check current locks in ESPN before acting.</p>
         {Number.isFinite(date.getTime()) && <p>Snapshot retrieved <time dateTime={date.toISOString()}>{snapshotTime.format(date)}</time></p>}
         {table("Saved starters", result.saved_starters, result.saved_projected_points)}

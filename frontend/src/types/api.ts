@@ -227,6 +227,7 @@ export interface BackgroundRunRecord {
   readonly error_message: string | null;
   readonly result_available: boolean;
   readonly mixed_plan?:true;
+  readonly plan_requesting_team_id?:number;
   readonly action_search_context?: {
     readonly requesting_team_id: number;
     readonly includes_acquisitions: boolean;

@@ -5,7 +5,7 @@ import {newestSavedSnapshot,readStartupDefaults,savedLeagueSeason as leagueSeaso
 import { LeagueDashboard } from "./LeagueDashboard";
 import { RecordsLeaderboards } from "./RecordsLeaderboards";
 import { SavedForecastEvidence } from "./SavedForecast";
-import { ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
+import { managerKeyForTeam, ManagerSelector, useManagerPerspective } from "./ManagerPerspective";
 import {useProjectedSeason} from "./useProjectedSeason";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, CalendarDays, Database, FlaskConical, History, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, ShieldCheck, Trophy, Users, X } from "lucide-react";
@@ -253,6 +253,8 @@ export function App() {
   const projection=useProjectedSeason(viewUsesProjection || destination==="playoffs" ? selected : undefined,
     false,projectionOpened);
   const [forecastMode,setForecastMode] = useState<{snapshotKey:string;mode:ForecastMode}>();
+  const newestInContext=selected?newestSavedSnapshot(snapshots,leagueSeason(selected)):undefined;
+  const earlierSource=Boolean(newestInContext && newestInContext.snapshot_id!==selected?.snapshot_id);
   const forecastSnapshotKey = selected ? JSON.stringify([selected.snapshot_id,selected.canonical_sha256]) : "";
   const homeRoute = destination === "home";
   const viewingKey = selected ? `gridironhq-week:${leagueSeason(selected)}` : "";
@@ -363,7 +365,7 @@ export function App() {
       openRefresh={()=>setRefreshOpen(true)} navigate={navigate}
       openTool={go}
       openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
-    :loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={selected.snapshot_id} snapshot={selected} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
+    :loading&&!selected?<LoadingState connected={Boolean(health)}/>:error&&!selected?<FailureState error={error} retry={retry} refresh={()=>setRefreshOpen(true)}/>:!selected?<EmptyState refresh={()=>setRefreshOpen(true)} openArchive={()=>navigate("history")}/>:homeRoute?<HomeDashboard key={forecastSnapshotKey} snapshot={selected} earlierSource={earlierSource} openDecision={navigate} profileUnavailable={profileUnavailable} managerState={managerState} viewingPeriod={viewingPeriod} reconciled={reconciled}
       projected={projection.state.status==="available"?projection.state.result:undefined}
       runs={runs} runListStatus={runListStatus} openTransaction={runId=>go({destination:"transactionEvidence",runId})}
       openSavedAnalyses={()=>navigate("priorAnalyses")}
@@ -375,7 +377,16 @@ export function App() {
     :destination==="league"?<div className="surface workspace-page">
       <header className="hero workspace-page-heading"><h1 id="league-overview-heading" tabIndex={-1}>League Overview</h1></header>
       <LeagueDashboard key={forecastSnapshotKey} snapshot={selected} managerId={managerState.team?.team_id}
-        periods={verifiedResults} invalidPeriods={matchupEvidence?.invalidPeriods}
+        periods={verifiedResults} invalidPeriods={matchupEvidence?.invalidPeriods} earlierSource={earlierSource}
+        managerTeams={new Set(selected.teams.filter(team=>managerKeyForTeam(managerState.choices,team.team_id)).map(team=>team.team_id))}
+        openManager={id=>{
+          const key=managerKeyForTeam(managerState.choices,id);
+          if(key){
+            managerState.choose(key);
+            if(defaultPeriod)selectViewingPeriod(defaultPeriod.matchup_period_id);
+            navigate("home");
+          }
+        }}
         openArchive={year=>go({destination:"history",year,view:"playoffs"},true)} openPlayoffRace={()=>navigate("playoffs")}
         openForecast={runId=>go({destination:"baselineEvidence",runId})}/>
       <div className="home-detail-links">

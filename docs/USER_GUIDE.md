@@ -201,7 +201,14 @@ work, and only the newest pending forecast starts after it stops. Explicit
 Simulation Center jobs keep their place. Use **Open run operations** to
 inspect the queued run, stop reason and result precision.
 
-War Room automatically prepares a projected season for the selected snapshot.
+Home and League Overview read the selected saved source and available
+retained evidence. Home links directly to lineup, waiver, trade and plan
+workflows with the same manager perspective. In League Overview, select
+**Check lineups** on a supported pregame pairing to inspect independently
+verified projected totals, or open a mapped team's manager outlook.
+Earlier retained forecasts have a separate historical link. The model,
+source and precision remain visible separately. Start new analysis through
+its explicit action.
 **Home** distinguishes observed standings from the projected regular-season
 outlook. Open **Playoff Race** for the full forecast. If preparation fails, retry there. When evidence is
 unsupported, review the reason and refresh or select a different saved snapshot.
