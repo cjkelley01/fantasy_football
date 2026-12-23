@@ -3,9 +3,12 @@ import {ArrowLeftRight, Search} from "lucide-react";
 import {SimulationCenter} from "./SimulationCenter";
 import {AcquisitionWorkspace} from "./AcquisitionWorkspace";
 import type {api} from "./lib/api";
+import {TransactionPlan} from "./TransactionPlan";
 import {OpportunityExplorer} from "./OpportunityExplorer";
 import {TradeLab, type DiscoveryDraft} from "./TradeLab";
-import type {BackgroundRunRecord, BackgroundManualScenarioResultSummary, SnapshotSummary} from "./types/api";
+import type {BackgroundRunRecord, BackgroundManualScenarioResultSummary, SnapshotSummary, TransactionPlanAction} from "./types/api";
+
+const EMPTY_PLAN:readonly TransactionPlanAction[]=[];
 
 const snapshotTime = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
 
@@ -28,6 +31,21 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
   const rememberTrade = ({run,result}: BackgroundManualScenarioResultSummary) =>
     setTradeTeams(current=>new Map(current).set(run.run_id,result.affected_team_ids));
   const [offer, setOffer] = useState<DiscoveryDraft>();
+  const planScope=`${snapshot.snapshot_id}:${snapshot.canonical_sha256}:${managerTeamId??snapshot.teams[0]?.team_id}`;
+  const planTeam=managerTeamId??snapshot.teams[0]?.team_id;
+  const [draftPlan,setDraftPlan]=useState<{scope:string;actions:readonly TransactionPlanAction[]}>();
+  const [planNotice,setPlanNotice]=useState<string>();
+  const actions=draftPlan?.scope===planScope?draftPlan.actions:EMPTY_PLAN;
+  const setActions=(next:readonly TransactionPlanAction[])=>{
+    setDraftPlan({scope:planScope,actions:next});
+    setPlanNotice(undefined);
+  };
+  const appendAction=(action:TransactionPlanAction,sourceTeam=planTeam)=>{
+    if(sourceTeam!==planTeam){setPlanNotice("Select the same manager before adding this exchange to the plan.");return}
+    if(actions.length>=3){setPlanNotice("The plan is full. Remove an action before adding another.");return}
+    setActions([...actions,action]);
+    navigate("evaluate");
+  };
   const advanced = useRef<HTMLDetailsElement>(null);
   const reviewLink = useRef<HTMLButtonElement>(null);
   const discoveryTrigger = useRef<HTMLButtonElement>(null);
@@ -94,10 +112,11 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
       <button type="button" onClick={()=>navigate("discover")}>Find a trade</button>
       <button type="button" onClick={()=>navigate("evaluate")}>Build a trade</button>
     </section>}
-    {view==="waivers" && <AcquisitionWorkspace snapshot={snapshot} team={managerTeamId} openResult={openResult}/>}
+    {planNotice && <p role="status">{planNotice}</p>}
+    {view==="waivers" && <AcquisitionWorkspace snapshot={snapshot} team={managerTeamId} openResult={openResult} onPlan={appendAction}/>}
     <div hidden={view!=="discover"}>
       <OpportunityExplorer snapshot={snapshot} runs={runs} runListStatus={runListStatus} embedded
-        managerTeamId={managerTeamId} onHandoff={handoff}
+        managerTeamId={managerTeamId} onHandoff={handoff} onPlan={appendAction}
         advancedSearch={<details className="transaction-search-disclosure" ref={advanced} open={advancedInitially || undefined}>
           <summary>Advanced action searches</summary>
           <p>Search selected trades, acquisitions, and supported sequences. A supported full-week start is required.</p>
@@ -149,6 +168,18 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
           </li>;
         })}</ul>}
     </section>}
+    {view==="evaluate" && planTeam!==undefined && <TransactionPlan key={planScope} snapshot={snapshot}
+      team={planTeam} actions={actions} setActions={setActions} openTrade={action=>{
+        if(action.partner_id===undefined)return;
+        const partner=action.partner_id;
+        setOffer({teamId:planTeam,counterpartyId:partner,step:{
+          step_id:"checked-plan-trade",timing:"selected",selectedWeek:action.effective_week??snapshot.first_simulation_week,
+          transfers:[
+            ...(action.outgoing??[]).map(player_id=>({player_id,from_team_id:planTeam,to_team_id:partner})),
+            ...(action.incoming??[]).map(player_id=>({player_id,from_team_id:partner,to_team_id:planTeam})),
+          ],
+        }});
+      }}/>}
     <div hidden={view!=="evaluate"}>
       <TradeLab onValidatedResult={rememberTrade} snapshot={snapshot} embedded managerTeamId={managerTeamId}
         discoveryDraft={offer}

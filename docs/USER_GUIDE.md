@@ -280,6 +280,22 @@ saved snapshot and check again.
 
 Review [interpretation](#interpret-and-compare-results) before acting outside War Room. No counterparty acceptance, waiver-claim success or ESPN submission is predicted. Backend legality/evidence validation remains authoritative and can reject the scenario. Manual completion and ordinary future-week transactions have different roles; [MANUAL_SCENARIOS](METHODOLOGY.md#explicit-scenarios-and-one-time-completion) owns the exact analytical rules.
 
+### Check an ordered transaction plan
+
+In **Transactions > Trade Analyzer**, use **Ordered transaction plan**
+to edit or reorder up to three actions on the selected saved roster.
+Use **Add acquisition to plan** or **Add exchange to plan** to carry a
+discovered move into the same draft. For acquisitions, select the exact
+destination and optionally an explicit linked drop. **Check ordered plan**
+shows the roster after each action and stops at the first blocked step.
+Expand a failed-claim branch to see how that failure affects later moves.
+
+**Explore nominated combinations** checks bounded alternatives around the
+players already in the draft. Selecting an alternative copies its actions
+into the editor. Mixed plans have a deterministic preview. Exact
+championship comparisons remain available through supported explicit
+analysis and the original result in **Saved Analyses**.
+
 ### Search a finite set of alternatives
 
 In **Transactions > Trade Finder**, use **Discover exchanges** to look across

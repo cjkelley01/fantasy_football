@@ -11,7 +11,7 @@ import {AlertTriangle,ArrowDown,ArrowRight,GitCompare,RefreshCw,Search,ShieldAle
 import {api,ApiError} from "./lib/api";
 import type {ActionOrdering,BackgroundActionSearchResultSummary,BackgroundRunRecord,CandidateDetail,CandidateQueryPage,CandidateSummary,CompletedStateDetail,SnapshotSummary} from "./types/api";
 
-type Props={readonly retainedOnly?:boolean;readonly reopenVersion?:number;readonly advancedSearch?:React.ReactNode;readonly snapshot:SnapshotSummary;readonly runs:readonly BackgroundRunRecord[];readonly runListStatus?:"loading"|"loaded"|"unavailable";readonly preferredRunId?:string|null;readonly embedded?:boolean;readonly managerTeamId?:number;readonly onHandoff?:(draft:DiscoveryDraft,trigger:HTMLButtonElement)=>void};
+type Props={readonly onPlan?:React.ComponentProps<typeof TradeDiscovery>["onPlan"];readonly retainedOnly?:boolean;readonly reopenVersion?:number;readonly advancedSearch?:React.ReactNode;readonly snapshot:SnapshotSummary;readonly runs:readonly BackgroundRunRecord[];readonly runListStatus?:"loading"|"loaded"|"unavailable";readonly preferredRunId?:string|null;readonly embedded?:boolean;readonly managerTeamId?:number;readonly onHandoff?:(draft:DiscoveryDraft,trigger:HTMLButtonElement)=>void};
 const PAGE_SIZE=25;
 
 function AcquisitionComparison({snapshot, runId, first, second}: {
@@ -121,7 +121,7 @@ function acquisitionEvidence(snapshot: SnapshotSummary, detail: CandidateDetail,
   </section>;
 }
 
-export function OpportunityExplorer({snapshot,runs,preferredRunId,reopenVersion,runListStatus="loaded",embedded,managerTeamId,onHandoff,advancedSearch,retainedOnly}:Props){
+export function OpportunityExplorer({snapshot,runs,preferredRunId,reopenVersion,runListStatus="loaded",embedded,managerTeamId,onHandoff,advancedSearch,retainedOnly,onPlan}:Props){
   const usable=useMemo(()=>runs.filter(run=>run.snapshot_id===snapshot.snapshot_id&&run.run_type==="action_search"&&run.status==="completed"&&run.result_available).sort((a,b)=>(b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc)||a.run_id.localeCompare(b.run_id)),[runs,snapshot.snapshot_id]);
   const [runId,setRunId]=useState<string|null>(usable[0]?.run_id??null),[summary,setSummary]=useState<BackgroundActionSearchResultSummary|null>(null),[summaryError,setSummaryError]=useState<string|null>(null);const summaryRequest=useRef(0);
   useEffect(()=>setRunId(current=>usable.some(run=>run.run_id===current)?current:usable[0]?.run_id??null),[usable]);
@@ -144,7 +144,7 @@ export function OpportunityExplorer({snapshot,runs,preferredRunId,reopenVersion,
       <p>Explore projected exchanges or inspect a retained probability search.</p></div>{chooser}</header>}
     {!hasObservedBenchOverflow(snapshot) && <TradeDiscovery
       key={`${snapshot.snapshot_id}:${snapshot.canonical_sha256}:${managerTeamId}`}
-      snapshot={snapshot} managerTeamId={managerTeamId} onHandoff={onHandoff}/>}
+      snapshot={snapshot} managerTeamId={managerTeamId} onHandoff={onHandoff} onPlan={onPlan}/>}
     {hasObservedBenchOverflow(snapshot) ? <p role="status">Trade Finder is unavailable for this overflow snapshot. The verified overflow exception supports standalone acquisitions only in action search.</p> : <ProjectedOpportunities key={`${snapshot.snapshot_id}:${snapshot.canonical_sha256}`} snapshot={snapshot}
       managerTeamId={managerTeamId} onHandoff={onHandoff}/> }
     {advancedSearch}

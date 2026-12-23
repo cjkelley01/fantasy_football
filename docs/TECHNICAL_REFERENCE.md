@@ -622,6 +622,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
+| POST | `/api/v1/analyses/transaction-plan` | `TransactionPlanRequest` | Ordered plan inspection | 200 |
 | POST | `/api/v1/analyses/trade-discovery` | `TradeDiscoveryRequest` | `TradeDiscoveryResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-outlook` | `AcquisitionOutlookRequest` | `AcquisitionOutlookResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
@@ -879,6 +880,42 @@ week and only the agreed transfers into Trade Lab. Discovery generates zero
 paths and admits zero work. Synthetic verification covers timing, scoring
 independence, structural completion and exact preparation. Authentic latency
 and coverage remain unmeasured.
+
+Ordered plan inspection uses the latest saved snapshot, canonical digest,
+manager and one supported full-week pregame boundary. The request supplies
+one to three ordered free-agent adds, conditional waiver claims, explicit
+drops or atomic trades. Acquisitions specify the exact slot and optional
+linked drop. Trade legs preserve participant, player identity and staged
+effective week. Each action consumes the preceding state through existing
+acquisition, drop or atomic trade rules. Unknown timing, an unsupported
+later boundary, conflicts, stale source and unsupported roster evidence
+withhold the corresponding result. Each checked prefix returns its roster,
+slot usage, disposition and reason. A conditional failure branch skips
+the claim and its linked drop and preserves priority before rechecking
+the rest of the plan. Single-claim failure branches assume other claims
+are conditional successes.
+
+Combined impact compares the final legal roster directly against the
+unchanged roster for each affected team. Current-week optimal lineup
+points use verified changeable projections and legal placement. The
+remaining-season comparison uses the existing replacement-adjusted roster
+value from the following week. Coverage or timing limits leave values
+unavailable. No automatic roster completion is applied by the strict plan
+replay. The optional M5 exploration uses the manually nominated trade
+and acquisitions, a four-player trade pool, up to two acquisition
+targets, a 20-candidate cap and the existing five-second cooperative
+budget. It discloses coverage and withholds structural paths needing
+completion or temporary capacity violations. Displayed editable
+combinations are independently replayed at the selected destinations.
+They receive no resolved-rank claim.
+
+The endpoint neither draws paths nor submits jobs. Trade Lab still
+supports explicit exact single-trade analysis and retained reopening.
+Mixed sequences remain deterministic previews until an accepted analytical
+route preserves their actions, timing and failure semantics. Synthetic
+tests cover both action orders, transfers changing ownership, waiver
+failure, capacity and editable handoff. Authentic performance and
+operational acceptance remain open.
 
 ### Wire schema registry
 

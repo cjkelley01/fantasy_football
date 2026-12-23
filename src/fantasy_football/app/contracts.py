@@ -643,6 +643,25 @@ class ActionSearchRequest(ContractModel):
     response_candidate_limit: Annotated[int, Field(strict=True, ge=1, le=500)] = 100
 
 
+class TransactionPlanAction(ContractModel):
+    kind: Literal["add", "waiver", "drop", "trade"]
+    player_id: int | None = Field(default=None, strict=True)
+    drop_id: int | None = Field(default=None, strict=True)
+    slot_id: int | None = Field(default=None, strict=True)
+    partner_id: int | None = Field(default=None, strict=True)
+    outgoing: tuple[Annotated[int, Field(strict=True)], ...] = Field(default=(), max_length=2)
+    incoming: tuple[Annotated[int, Field(strict=True)], ...] = Field(default=(), max_length=2)
+    effective_week: int | None = Field(default=None, strict=True)
+
+
+class TransactionPlanRequest(ContractModel):
+    snapshot: SnapshotSelector
+    canonical_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    requesting_team_id: int = Field(strict=True)
+    actions: tuple[TransactionPlanAction, ...] = Field(min_length=1, max_length=3)
+    discover: bool = False
+
+
 class TradeDiscoveryRequest(ContractModel):
     snapshot: SnapshotSelector
     canonical_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")

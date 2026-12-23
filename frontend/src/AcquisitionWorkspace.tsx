@@ -1,3 +1,4 @@
+import type {TransactionPlanAction} from "./types/api";
 import {AcquisitionOutlook} from "./AcquisitionOutlook";
 import {useEffect, useRef, useState} from "react";
 import {PlayerIdentity} from "./PlayerIdentity";
@@ -34,7 +35,7 @@ function recovery(key: string): AcceptedIdentity | undefined {
 const finished = new Set(["completed","failed","cancelled","interrupted"]);
 
 type AcquisitionProps = {
-  snapshot:SnapshotSummary; team?:number; openResult:(record:BackgroundRunRecord)=>void;
+  snapshot:SnapshotSummary; team?:number; openResult:(record:BackgroundRunRecord)=>void; onPlan?:(action:TransactionPlanAction)=>void;
 };
 
 export function AcquisitionWorkspace(props:AcquisitionProps) {
@@ -44,7 +45,7 @@ export function AcquisitionWorkspace(props:AcquisitionProps) {
   ])} {...props}/>;
 }
 
-function AcquisitionDraft({snapshot,team,openResult}:AcquisitionProps) {
+function AcquisitionDraft({snapshot,team,openResult,onPlan}:AcquisitionProps) {
   const [query,setQuery] = useState("");
   const [position,setPosition] = useState("");
   const [limit,setLimit] = useState(20);
@@ -174,7 +175,10 @@ function AcquisitionDraft({snapshot,team,openResult}:AcquisitionProps) {
   }
 
   return <>
-    <AcquisitionOutlook snapshot={snapshot} team={team} disabled={draftBusy || Boolean(blocked)}
+    <AcquisitionOutlook onPlan={onPlan && (move=>onPlan({
+      kind:move.disposition==="conditional_waiver"?"waiver":"add",player_id:move.acquired_player_id,
+      drop_id:move.dropped_player_id??undefined,slot_id:move.destination_slot_id,
+    }))} snapshot={snapshot} team={team} disabled={draftBusy || Boolean(blocked)}
       stage={move=>{setPicked(move.acquired_player_id);setDrop(move.dropped_player_id===null?"":String(move.dropped_player_id));clearResult();}}/>
     <div className="acquisition-layout">
     <section className="card acquisition-browser" aria-labelledby="available-player-heading">

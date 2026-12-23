@@ -5,8 +5,8 @@ import type {AcquisitionOutlookMove,AcquisitionOutlookResult,SnapshotSummary} fr
 
 const points=(value:number|null)=>value===null?"Unavailable":`${value>0?"+":""}${value.toFixed(2)} pts`;
 
-export function AcquisitionOutlook({snapshot,team,disabled,stage}:{
-  snapshot:SnapshotSummary;team?:number;disabled:boolean;stage:(move:AcquisitionOutlookMove)=>void;
+export function AcquisitionOutlook({snapshot,team,disabled,stage,onPlan}:{
+  snapshot:SnapshotSummary;team?:number;disabled:boolean;stage:(move:AcquisitionOutlookMove)=>void;onPlan?:(move:AcquisitionOutlookMove)=>void;
 }) {
   const [scope,setScope]=useState("");
   const [result,setResult]=useState<AcquisitionOutlookResult>();
@@ -54,6 +54,7 @@ export function AcquisitionOutlook({snapshot,team,disabled,stage}:{
         aria-label={`Stage ${player(move.acquired_player_id)} ${move.dropped_player_id===null?"add only":`and drop ${player(move.dropped_player_id)}`}`}>
         Stage this move
       </button>}
+      {allowStage && onPlan && <button type="button" disabled={disabled} onClick={()=>onPlan(move)}>Add acquisition to plan</button>}
     </li>)}</ol>:<p>No evaluated options with evidence for this view.</p>;
   }
 
