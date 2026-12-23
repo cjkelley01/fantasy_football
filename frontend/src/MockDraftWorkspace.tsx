@@ -83,7 +83,7 @@ export function MockDraftWorkspace() {
       <section className="scenario-analysis" aria-label="Shortlist">
         <h2>My shortlist</h2>
         {session.shortlist.length ? <ol>{session.shortlist.map((id,index)=>{
-          const name=names.get(id) ?? id;
+          const name=`${names.get(id) ?? "Player"} (${id})`;
           const taken=drafted.has(id);
           return <li key={id}>
             <strong>{name}</strong> <span>{taken?"Drafted":"Available"}</span>
@@ -109,7 +109,7 @@ export function MockDraftWorkspace() {
           {current?<button type="button" aria-pressed={pick===player.id} onClick={()=>setPick(player.id)}>{player.name} ({player.id})</button>:
             `${player.name} (${player.id})`}
           {" "}<button type="button" disabled={session.shortlist.includes(player.id)}
-            aria-label={`Pin ${player.name} to shortlist`}
+            aria-label={`Pin ${player.name} (${player.id}) to shortlist`}
             onClick={()=>updateShortlist([...session.shortlist,player.id])}>
             {session.shortlist.includes(player.id)?"Pinned":"Pin"}
           </button>

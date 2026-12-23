@@ -119,25 +119,25 @@ test("preserves manager shortlist order across reload, picks, undo and backup re
   const view=render(<MockDraftWorkspace/>);
   await user.click(screen.getByRole("button",{name:"Load sample configuration"}));
   await user.click(screen.getByRole("button",{name:"Start mock draft"}));
-  await user.click(screen.getByRole("button",{name:"Pin Player One to shortlist"}));
-  await user.click(screen.getByRole("button",{name:"Pin Player Two to shortlist"}));
-  await user.click(screen.getByRole("button",{name:"Pin Player Three to shortlist"}));
-  await user.click(screen.getByRole("button",{name:"Move Player Two up"}));
-  await user.click(screen.getByRole("button",{name:"Remove Player Three from shortlist"}));
+  await user.click(screen.getByRole("button",{name:"Pin Player One (p1) to shortlist"}));
+  await user.click(screen.getByRole("button",{name:"Pin Player Two (p2) to shortlist"}));
+  await user.click(screen.getByRole("button",{name:"Pin Player Three (p3) to shortlist"}));
+  await user.click(screen.getByRole("button",{name:"Move Player Two (p2) up"}));
+  await user.click(screen.getByRole("button",{name:"Remove Player Three (p3) from shortlist"}));
   view.unmount();
   render(<MockDraftWorkspace/>);
   const shortlist=within(screen.getByRole("region",{name:"Shortlist"}));
   expect(shortlist.getAllByRole("listitem").map(row=>row.querySelector("strong")?.textContent))
-    .toEqual(["Player Two","Player One"]);
+    .toEqual(["Player Two (p2)","Player One (p1)"]);
   const ledger=within(screen.getByRole("region",{name:"Pick ledger"}));
-  await user.click(shortlist.getByRole("button",{name:"Stage Player Two"}));
+  await user.click(shortlist.getByRole("button",{name:"Stage Player Two (p2)"}));
   expect(ledger.getByText("No picks recorded.")).toBeVisible();
   await user.click(screen.getByRole("button",{name:"Record pick"}));
-  expect(shortlist.getByRole("button",{name:"Stage Player Two"})).toBeDisabled();
+  expect(shortlist.getByRole("button",{name:"Stage Player Two (p2)"})).toBeDisabled();
   expect(shortlist.getByText("Drafted",{exact:true})).toBeVisible();
   await user.click(screen.getByRole("button",{name:"Undo last pick"}));
-  expect(shortlist.getByRole("button",{name:"Stage Player Two"})).toBeEnabled();
-  await user.click(shortlist.getByRole("button",{name:"Stage Player One"}));
+  expect(shortlist.getByRole("button",{name:"Stage Player Two (p2)"})).toBeEnabled();
+  await user.click(shortlist.getByRole("button",{name:"Stage Player One (p1)"}));
   await user.click(screen.getByRole("button",{name:"Record pick"}));
   await user.click(screen.getByText("Back up or restore a mock session"));
   const href=screen.getByRole("link",{name:"Download mock session"}).getAttribute("href")!;
@@ -158,8 +158,8 @@ test("preserves manager shortlist order across reload, picks, undo and backup re
   expect(localStorage.getItem(key)).toBe(prior);
   await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
   expect(shortlist.getAllByRole("listitem").map(row=>row.querySelector("strong")?.textContent))
-    .toEqual(["Player One","Player Two"]);
-  expect(shortlist.getByRole("button",{name:"Stage Player Two"})).toBeDisabled();
+    .toEqual(["Player One (p1)","Player Two (p2)"]);
+  expect(shortlist.getByRole("button",{name:"Stage Player Two (p2)"})).toBeDisabled();
   expect(ledger.getByText(/North .* Player Two/)).toBeVisible();
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -170,4 +170,27 @@ test("restores old version-1 backups with an empty shortlist and rejects unknown
   expect(restoreMockDraft(legacy)).toEqual(makeMockPick(configured,"x"));
   expect(()=>restoreMockDraft({...legacy,shortlist:["absent"]})).toThrow("configured pool");
   expect(()=>restoreMockDraft({...legacy,shortlist:null})).toThrow("Invalid mock draft shortlist");
+});
+
+test("disambiguates same-name shortlist entries and restore previews by player ID",async()=>{
+  const user=userEvent.setup();
+  const key="fantasyos-offline-mock-draft-v1";
+  const configured=configureMockDraft({...config,players:[{id:"x",name:"Alex Smith"},{id:"y",name:"Alex Smith"}]});
+  const saved={...configured,shortlist:["x","y"]};
+  localStorage.setItem(key,JSON.stringify(saved));
+  render(<MockDraftWorkspace/>);
+  const shortlist=within(screen.getByRole("region",{name:"Shortlist"}));
+  expect(shortlist.getByText("Alex Smith (x)",{exact:true})).toBeVisible();
+  expect(shortlist.getByText("Alex Smith (y)",{exact:true})).toBeVisible();
+  await user.click(shortlist.getByRole("button",{name:"Move Alex Smith (y) up"}));
+  expect(JSON.parse(localStorage.getItem(key)!).shortlist).toEqual(["y","x"]);
+  await user.click(shortlist.getByRole("button",{name:"Stage Alex Smith (x)"}));
+  expect(screen.getByLabelText("Player ID")).toHaveValue("x");
+  expect(JSON.parse(localStorage.getItem(key)!).picks).toEqual([]);
+  await user.click(screen.getByText("Back up or restore a mock session"));
+  await user.click(screen.getByLabelText("Saved mock session JSON"));
+  await user.paste(JSON.stringify(saved));
+  await user.click(screen.getByRole("button",{name:"Preview session backup"}));
+  expect(within(screen.getByRole("region",{name:"Session restore preview"}))
+    .getByText("Shortlist: Alex Smith (x), Alex Smith (y).")).toBeVisible();
 });

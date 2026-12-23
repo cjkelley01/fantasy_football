@@ -34,7 +34,7 @@ export function MockDraftTransfer({session,restore}:{
       <h2>Session restore preview</h2>
       <p>{preview.picks.length} of {preview.config.pickOrder.length} picks recorded. {nextTeam
         ?`Next pick: ${preview.config.teams.find(team=>team.id===nextTeam)?.name}.`:"Mock draft complete."}</p>
-      <p>Shortlist: {preview.shortlist.length?preview.shortlist.map(id=>preview.config.players.find(player=>player.id===id)?.name ?? id).join(", "):"Empty"}.</p>
+      <p>Shortlist: {preview.shortlist.length?preview.shortlist.map(id=>`${preview.config.players.find(player=>player.id===id)?.name ?? "Player"} (${id})`).join(", "):"Empty"}.</p>
       <p>{session?"Restoring replaces the current browser-local draft. Download it first if you want to keep it.":"Restoring saves the previewed draft to this browser."}</p>
       <button type="button" onClick={()=>{
         if (restore(preview)) {
