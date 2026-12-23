@@ -671,8 +671,12 @@ class AcquisitionOutlookResult(ContractModel):
     lineup: WeeklyLineupDecision
     final_scoring_week: PositiveInt
     pool_players: NonnegativeInt
+    scope_destinations: NonnegativeInt
     attempted: NonnegativeInt
     evaluated: NonnegativeInt
+    evaluated_rest_of_season: NonnegativeInt
+    unevaluated_current_week: NonnegativeInt
+    unevaluated_rest_of_season: NonnegativeInt
     rejected: NonnegativeInt
     stop_reason: Literal["complete", "attempt_limit", "valuation_limit", "time_limit"]
     unresolved_current_week: NonnegativeInt

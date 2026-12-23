@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import dataclass
-from enum import StrEnum
 import hashlib
 import json
-from typing import Iterator
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
 
 from fantasy_football.canonical.model import LeagueSnapshot, SlotKind
 from fantasy_football.canonical.validation import validate_snapshot
 from fantasy_football.evolving_state import (
     AcquisitionAvailability,
     EvolvingLeagueState,
-    TransactionPhase,
     TransactionErrorCode,
+    TransactionPhase,
     TransactionStateError,
     add_player,
     apply_successful_waiver_priority,
@@ -556,3 +556,36 @@ def iter_immediate_acquisition_candidates(
     search = _validate_search(snapshot, state, configuration)
     yield from _candidate_attempts(snapshot, state, search)
 
+
+
+def breadth_first_immediate_acquisition_candidates(
+    snapshot: LeagueSnapshot,
+    state: EvolvingLeagueState,
+    configuration: ImmediateAcquisitionSearchConfiguration,
+) -> tuple[int, Iterator[ImmediateAcquisitionCandidate]]:
+    """Return exact scope size and cross-player traversal using the same attempt oracle."""
+    search = _validate_search(snapshot, state, configuration)
+    drops: tuple[int | None, ...] = (None,) if search.include_add_only else ()
+    if search.include_drop_and_add:
+        drops += search.drop_ids
+    destination_layers = max((len(slots) for _, slots in search.destinations), default=0)
+
+    def plans(selected_drops):
+        for drop_id in selected_drops:
+            for index in range(destination_layers):
+                for player_id, slots in search.destinations:
+                    if index < len(slots):
+                        yield player_id, drop_id, slots[index]
+
+    def candidates():
+        # Interleave add-only and replacement plans. A full roster can block
+        # every add-only attempt, so check replacements from the first round.
+        from itertools import zip_longest
+
+        for pair in zip_longest(plans((None,) if search.include_add_only else ()),
+                                plans(search.drop_ids if search.include_drop_and_add else ())):
+            for plan in pair:
+                if plan is not None:
+                    yield _attempt(snapshot, state, search, *plan)
+
+    return len(drops) * sum(len(slots) for _, slots in search.destinations), candidates()

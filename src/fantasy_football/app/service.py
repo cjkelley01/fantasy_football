@@ -335,7 +335,7 @@ class ApplicationService:
     def weekly_lineup(self, selector: SnapshotSelector, team_id: int) -> WeeklyLineupDecision:
         return self._weekly_lineup_from_loaded(self._load(selector), team_id)
 
-    def _weekly_lineup_from_loaded(self, loaded: LoadedSnapshot, team_id: int) -> WeeklyLineupDecision:
+    def _weekly_lineup_from_loaded(self, loaded: LoadedSnapshot, team_id: int, *, partial=None) -> WeeklyLineupDecision:
         from fantasy_football.current_week import CurrentWeekEvidenceError, build_current_week_input
         from fantasy_football.lineup_optimizer import optimize_roster_slots
         from fantasy_football.partial_week import (
@@ -368,10 +368,11 @@ class ApplicationService:
             )
         ):
             raise unavailable("Lineup guidance requires a verified pregame start for the saved scoring week.")
-        try:
-            partial = build_current_week_input(snapshot, tuple(item.response for item in loaded.raw_sources))
-        except CurrentWeekEvidenceError as exc:
-            raise unavailable(str(exc)) from exc
+        if partial is None:
+            try:
+                partial = build_current_week_input(snapshot, tuple(item.response for item in loaded.raw_sources))
+            except CurrentWeekEvidenceError as exc:
+                raise unavailable(str(exc)) from exc
 
         evidence = partial.evidence
         roster = tuple(row for row in evidence.lineups if row.team_id == team_id)

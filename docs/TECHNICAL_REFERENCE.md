@@ -803,18 +803,28 @@ The acquisition outlook is an explicit read-only calculation on one latest
 verified, regular-week snapshot, manager and optional position. It reuses
 verified saved and optimized lineups and the standalone acquisition
 enumerator for known free agents and conditional waivers. The current-week
-delta compares owned optimal lineups with matching projection bases.
-Remaining-season value compares the existing conservative replacement-adjusted
-valuation from the following week through the snapshot horizon. Missing or
-incomplete estimates are unavailable. Observed roster overflow stays on
-the focused check route and is unsupported for discovery.
+delta compares complete legal starter and bench assignments using the same
+optimizer and unchanged reserve assignments. A proposed acquisition needs
+verified same-period unlocked pregame evidence before its current-week
+value is available. Remaining-season value uses the existing conservative
+replacement-adjusted valuation from the following week. The outlook also
+checks projection evidence for relevant starters and, when replacement
+access matters, the replacement market. Missing evidence remains unavailable,
+while explicitly projected zeros and verified byes remain distinct. Observed
+roster overflow stays on the focused check route.
 
-Each objective displays at most 20 scored candidates ordered over the
-evaluated set. Exact ties use stable candidate identity. Coverage reports
-the player pool and counts checked, evaluated, rejected and unresolved.
-Work stops at 1,200 destination attempts, 64 legal candidate valuations,
-or a cooperative five-second deadline checked between attempts. An
-in-progress exact calculation can exceed that deadline. A bounded result
+Each objective displays at most 20 scored destinations, ordered by exact
+value before display rounding, with stable candidate identity breaking exact
+ties. Legality checks cycle across players before revisiting additional
+destinations for the same player. Equivalent ordinary-slot destinations reuse
+valuation for the exact add/drop. Coverage counts checked, rejected and
+unchecked destinations and separately reports assessed, unresolved and
+unevaluated legal destinations for each objective. The limits are 1,200
+destination attempts, 64 distinct moves per objective and a shared
+cooperative five-second deadline. When future weeks exist, the legality and
+current-week phase uses at most half the time remaining after preparation,
+leaving the remainder for remaining-season valuation. An in-progress exact
+calculation can exceed its phase deadline. A bounded result
 does not resolve the global ordering. Discovery neither draws scenarios
 nor admits work. Staging carries the exact add/drop into the existing
 focused eligibility and analysis flow. Focused analysis rechecks source

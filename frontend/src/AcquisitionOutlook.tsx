@@ -42,8 +42,8 @@ export function AcquisitionOutlook({snapshot,team,disabled,stage}:{
   function moves(rows:readonly AcquisitionOutlookMove[],allowStage:boolean) {
     return rows.length?<ol>{rows.map(move=><li key={move.candidate_id}>
       <p><strong>Add {player(move.acquired_player_id)}</strong>
-        {move.dropped_player_id===null?" ? Add only":` ? Drop ${player(move.dropped_player_id)}`}
-        {` ? Destination slot ${move.destination_slot_id}`}</p>
+        {move.dropped_player_id===null?" / Add only":` / Drop ${player(move.dropped_player_id)}`}
+        {` / Destination slot ${move.destination_slot_id}`}</p>
       {move.disposition==="conditional_waiver" && <p>Conditional on winning the waiver claim. Claim success is unknown.</p>}
       <p>Current week: {points(move.current_week_delta)}. Remaining weeks: {points(move.rest_of_season_delta)}.</p>
       {move.reason && <p>{move.reason}</p>}
@@ -74,11 +74,14 @@ export function AcquisitionOutlook({snapshot,team,disabled,stage}:{
       <p>Saved lineup: {result.lineup.saved_projected_points.toFixed(2)} projected points.
         {" "}Optimal legal lineup: {result.lineup.optimized_projected_points.toFixed(2)} projected points.</p>
       <details><summary>Optimal starters</summary><ul>{result.lineup.projected_starters.map(row=>
-        <li key={row.player_id}>{player(row.player_id)} ? Slot {row.lineup_slot_id} ? {row.projected_points.toFixed(2)} pts</li>)}</ul></details>
-      <p>{result.pool_players} players in scope ? {result.attempted} destinations checked ? {result.evaluated} evaluated ? {result.rejected} blocked or unresolved.</p>
+        <li key={row.player_id}>{player(row.player_id)} / Slot {row.lineup_slot_id} / {row.projected_points.toFixed(2)} pts</li>)}</ul></details>
+      <p>{result.pool_players} players in scope. Checked {result.attempted} of {result.scope_destinations} destinations.
+        {" "}{result.rejected} checked destinations were blocked or lacked transaction evidence.</p>
       {result.stop_reason!=="complete" && <p role="status">Coverage is incomplete ({result.stop_reason.replaceAll("_"," ")}). A global ranking is unresolved.</p>}
-      {(result.unresolved_current_week>0 || result.unresolved_rest_of_season>0) &&
-        <p>Unresolved projections: {result.unresolved_current_week} current-week and {result.unresolved_rest_of_season} remaining-season evaluations.</p>}
+      <p>Current week: {result.evaluated} assessed, {result.unresolved_current_week} unresolved, {result.unevaluated_current_week} legal destinations unevaluated.</p>
+      <p>Remaining season: {result.evaluated_rest_of_season} assessed, {result.unresolved_rest_of_season} unresolved, {result.unevaluated_rest_of_season} legal destinations unevaluated.</p>
+      {(result.unevaluated_current_week>0 || result.unresolved_current_week>0) && <p>Current-week ranking is unresolved beyond the scored subset.</p>}
+      {(result.unevaluated_rest_of_season>0 || result.unresolved_rest_of_season>0) && <p>Remaining-season ranking is unresolved beyond the scored subset.</p>}
       <p>Each list shows up to 20 destinations with available evidence for its objective. Remaining-season value begins after the selected week.
         Championship impact and simulation precision are unavailable from discovery.</p>
       <h3>Current-week projected lineup change</h3>{moves(result.current_week,true)}

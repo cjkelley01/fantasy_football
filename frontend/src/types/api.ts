@@ -538,8 +538,12 @@ export interface AcquisitionOutlookResult {
   lineup:WeeklyLineupDecision;
   final_scoring_week:number;
   pool_players:number;
+  scope_destinations:number;
   attempted:number;
   evaluated:number;
+  evaluated_rest_of_season:number;
+  unevaluated_current_week:number;
+  unevaluated_rest_of_season:number;
   rejected:number;
   stop_reason:"complete"|"attempt_limit"|"valuation_limit"|"time_limit";
   unresolved_current_week:number;
