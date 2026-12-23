@@ -4,6 +4,7 @@ import {hasObservedBenchOverflow} from "./lib/rosterCapacity";
 import {RetainedTransactionFreshness} from "./RetainedTransactionFreshness";
 import {formatPairedProbabilityPoints} from "./lib/pairedProbability";
 import type {DiscoveryDraft} from "./TradeLab";
+import {TradeDiscovery} from "./TradeDiscovery";
 import {ProjectedOpportunities} from "./ProjectedOpportunities";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import {AlertTriangle,ArrowDown,ArrowRight,GitCompare,RefreshCw,Search,ShieldAlert} from "lucide-react";
@@ -141,6 +142,9 @@ export function OpportunityExplorer({snapshot,runs,preferredRunId,reopenVersion,
   return <div className="opportunity">
     {!embedded && <header className="opportunity-mast"><div><h1>Find the moves that change the league</h1>
       <p>Explore projected exchanges or inspect a retained probability search.</p></div>{chooser}</header>}
+    {!hasObservedBenchOverflow(snapshot) && <TradeDiscovery
+      key={`${snapshot.snapshot_id}:${snapshot.canonical_sha256}:${managerTeamId}`}
+      snapshot={snapshot} managerTeamId={managerTeamId} onHandoff={onHandoff}/>}
     {hasObservedBenchOverflow(snapshot) ? <p role="status">Trade Finder is unavailable for this overflow snapshot. The verified overflow exception supports standalone acquisitions only in action search.</p> : <ProjectedOpportunities key={`${snapshot.snapshot_id}:${snapshot.canonical_sha256}`} snapshot={snapshot}
       managerTeamId={managerTeamId} onHandoff={onHandoff}/> }
     {advancedSearch}

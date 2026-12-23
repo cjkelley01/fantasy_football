@@ -4,7 +4,7 @@ import type {
   BackgroundRunSubmission, BackgroundManualScenarioResultSummary, ManualScenarioRequest,
   BackgroundBaselineResultSummary,
   BackgroundActionSearchResultSummary, CandidateDetail, CandidateQueryPage, CompletedStateDetail,
-  HealthResponse, FocusedAcquisitionCheck, AcquisitionOutlookResult,
+  HealthResponse, FocusedAcquisitionCheck, AcquisitionOutlookResult, TradeDiscoveryResult,
   ManagerPerspectives,
   RecentLeagueResults,
   CglHistory,
@@ -114,6 +114,13 @@ export const api = {
     postJson<FocusedAcquisitionCheck>("/api/v1/analyses/acquisition-check", {
       canonical_sha256: snapshot.canonical_sha256, analysis,
     }, signal),
+  tradeDiscovery:(snapshot:SnapshotSummary,filters:{
+    requesting_team_id:number; counterparty_team_id:number|null; target_player_id:number|null;
+    position_id:number|null; include_multi_player:boolean;
+  },signal?:AbortSignal)=>postJson<TradeDiscoveryResult>("/api/v1/analyses/trade-discovery",{
+    snapshot:{snapshot_id:snapshot.snapshot_id,league_id:snapshot.league_id,season:snapshot.season},
+    canonical_sha256:snapshot.canonical_sha256,...filters,
+  },signal),
   acquisitionOutlook:(snapshot:SnapshotSummary,team:number,positionId:number|null,signal?:AbortSignal)=>
     postJson<AcquisitionOutlookResult>("/api/v1/analyses/acquisition-outlook",{
       snapshot:{snapshot_id:snapshot.snapshot_id,league_id:snapshot.league_id,season:snapshot.season},

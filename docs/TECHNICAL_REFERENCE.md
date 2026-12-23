@@ -622,6 +622,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
+| POST | `/api/v1/analyses/trade-discovery` | `TradeDiscoveryRequest` | `TradeDiscoveryResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-outlook` | `AcquisitionOutlookRequest` | `AcquisitionOutlookResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
 | POST | `/api/v1/runs/focused-acquisition` | `FocusedAcquisitionSubmissionRequest` | `BackgroundRunSubmission` | 202 |
@@ -829,6 +830,55 @@ does not resolve the global ordering. Discovery neither draws scenarios
 nor admits work. Staging carries the exact add/drop into the existing
 focused eligibility and analysis flow. Focused analysis rechecks source
 freshness and evaluates the legal destinations for that exact transaction.
+
+Trade discovery is a synchronous read of the latest saved snapshot and
+canonical digest, verified again at response. Requests select a team, an
+optional partner and an optional player or position target. When both target
+filters are set, at least one transferred player must satisfy both. Reserve
+players are outside the discovery transfer pool. The search visits partners
+and shapes in rounds, ranging across outgoing and incoming bundles, and
+reuses the [M5.1 trade enumerator](METHODOLOGY.md#finite-action-grammar-and-chronology)
+and M4 structural completion. One-for-one is the default. The optional
+multi-player universe adds one-for-two, two-for-one and two-for-two.
+Configured vetoes, trade limits and review remain caveats where unverified.
+Overflow is unsupported.
+
+The response accounts for all filtered combinations, attempts, structural
+rejections and both-team scoring separately by horizon. It attempts at most
+64 exchanges with a shared cooperative five-second deadline. When future
+weeks exist, the initial phase takes at most half of the time remaining after
+preparation. One in-flight completion or paired valuation can run past a
+cooperative deadline. Weekly values are differences from each verified
+pregame optimal legal lineup, conditional on completion before lineup
+locks. The remaining-season comparison uses conservative replacement-adjusted
+roster value beginning the next week. Missing projection or permission
+evidence leaves the relevant impact unresolved. Exact integer score units
+order scored options by the lesser team delta, then by the sum and stable
+candidate identity. Each objective displays at most 20 options. The separate
+incomplete-evidence list is a bounded sample. No ranking is asserted outside
+the scored set.
+
+Discovery applies the existing lock and ownership timing resolver independently
+of current-week scoring evidence. Disabled leagues and passed trade deadlines
+block discovery. Missing trade timing leaves the proposal unresolved. Verified
+later exchanges accrue no current-week effect, and the remaining-season value
+comparison starts at the later of the trade boundary and the next week on
+frozen saved rosters. It does not forecast intervening roster moves. An
+exchange effective this week needs verified current-week evidence for both
+lineup valuation and exact analysis preparation.
+
+The response distinguishes explicit transfers from modeled automatic drops
+and additions. Completion moves outside the atomic timed Trade Lab contract
+are labeled structural hypotheticals, with their completion ledger visible
+and forecast and staging withheld. A compatible candidate uses atomic roster
+placement for the preview and passes the existing timed manual-transaction
+preparation with the exact transfers as its declared changes. Scoring-evidence
+failure can leave later timing and the frozen-roster future preview available
+while exact timed analysis is unavailable. The handoff carries the verified
+week and only the agreed transfers into Trade Lab. Discovery generates zero
+paths and admits zero work. Synthetic verification covers timing, scoring
+independence, structural completion and exact preparation. Authentic latency
+and coverage remain unmeasured.
 
 ### Wire schema registry
 

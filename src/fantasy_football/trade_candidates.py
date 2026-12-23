@@ -372,59 +372,141 @@ def _candidate_attempts(
     search: _ValidatedSearch,
 ) -> Iterator[SingleTradeCandidate | _RejectedCandidate]:
     incoming_by_counterparty = dict(search.incoming_by_counterparty)
-    requester = search.requester
     for counterparty in search.counterparties:
         for shape in search.shapes:
             for outgoing in itertools.combinations(search.outgoing, shape.outgoing_count):
                 for incoming in itertools.combinations(
                     incoming_by_counterparty[counterparty], shape.incoming_count
                 ):
-                    candidate_id = _candidate_identity(
-                        snapshot, search, counterparty, shape, outgoing, incoming
-                    )
-                    changes = tuple(
-                        sorted(
-                            (
-                                *(
-                                    ExplicitRosterChange(player_id, requester, counterparty)
-                                    for player_id in outgoing
-                                ),
-                                *(
-                                    ExplicitRosterChange(player_id, counterparty, requester)
-                                    for player_id in incoming
-                                ),
-                            ),
-                            key=lambda item: item.player_id,
-                        )
-                    )
-                    try:
-                        completed = complete_manual_scenario(
-                            snapshot,
-                            state,
-                            ManualScenario(
-                                f"m5.1-{candidate_id[:20]}", changes, search.pins
-                            ),
-                        )
-                    except ScenarioEvaluationError as exc:
-                        yield _RejectedCandidate(str(exc))
-                        continue
-                    yield SingleTradeCandidate(
-                        candidate_id,
-                        snapshot.snapshot_id or "",
-                        snapshot.schema_version,
-                        search.baseline_state_sha256,
-                        search.configuration_sha256,
-                        requester,
-                        counterparty,
-                        shape,
-                        outgoing,
-                        incoming,
-                        changes,
-                        True,
-                        TradeExecutionStatus.STRUCTURAL_HYPOTHETICAL_ONLY,
-                        search.caveats,
-                        completed,
-                    )
+                    yield _complete_candidate(snapshot, state, search, counterparty, shape, outgoing, incoming)
+
+
+def _complete_candidate(snapshot, state, search, counterparty, shape, outgoing, incoming):
+    requester = search.requester
+    candidate_id = _candidate_identity(
+        snapshot, search, counterparty, shape, outgoing, incoming
+    )
+    changes = tuple(
+        sorted(
+            (
+                *(
+                    ExplicitRosterChange(player_id, requester, counterparty)
+                    for player_id in outgoing
+                ),
+                *(
+                    ExplicitRosterChange(player_id, counterparty, requester)
+                    for player_id in incoming
+                ),
+            ),
+            key=lambda item: item.player_id,
+        )
+    )
+    try:
+        completed = complete_manual_scenario(
+            snapshot,
+            state,
+            ManualScenario(
+                f"m5.1-{candidate_id[:20]}", changes, search.pins
+            ),
+        )
+    except ScenarioEvaluationError as exc:
+        return _RejectedCandidate(str(exc))
+    return SingleTradeCandidate(
+        candidate_id,
+        snapshot.snapshot_id or "",
+        snapshot.schema_version,
+        search.baseline_state_sha256,
+        search.configuration_sha256,
+        requester,
+        counterparty,
+        shape,
+        outgoing,
+        incoming,
+        changes,
+        True,
+        TradeExecutionStatus.STRUCTURAL_HYPOTHETICAL_ONLY,
+        search.caveats,
+        completed,
+    )
+
+def breadth_first_trade_candidates(snapshot, state, configuration, *, targets=frozenset()):
+    """Count the filtered universe and attempt it across teams and shapes lazily."""
+    search = _validate_search(snapshot, state, configuration)
+    incoming_by_team = dict(search.incoming_by_counterparty)
+    streams = []
+    total = 0
+
+    def count(pool, size):
+        return math.comb(len(pool), size) if len(pool) >= size else 0
+
+    def plans(left, right):
+        # Expand the two bundle lists by one layer at a time. The early
+        # prefix samples both sides without scanning a Cartesian product.
+        first_left, first_right = next(left, None), next(right, None)
+        if first_left is None or first_right is None:
+            return
+        sides = [[first_left], [first_right]]
+        yield first_left, first_right
+        for new_left, new_right in itertools.zip_longest(left, right):
+            if new_left is not None:
+                sides[0].append(new_left)
+                for old_right in sides[1]:
+                    yield new_left, old_right
+            if new_right is not None:
+                sides[1].append(new_right)
+                for old_left in sides[0]:
+                    yield old_left, new_right
+
+    def matching_plans(outgoing, incoming, shape):
+        if not targets:
+            yield from plans(itertools.combinations(outgoing, shape.outgoing_count),
+                             itertools.combinations(incoming, shape.incoming_count))
+            return
+        # Split the filtered universe into disjoint branches. This
+        # avoids scanning rejected combinations for a late target.
+        left_targets = set(outgoing) & targets
+        target_free = tuple(pid for pid in outgoing if pid not in targets)
+
+        def targeted_bundles(pool, size, wanted):
+            for index, first in enumerate(pool):
+                if first in wanted:
+                    yield from ((first, *tail) for tail in itertools.combinations(pool[index + 1:], size - 1))
+                elif size == 2:
+                    yield from ((first, other) for other in pool[index + 1:] if other in wanted)
+
+        for pair in itertools.zip_longest(
+            plans(targeted_bundles(outgoing, shape.outgoing_count, left_targets),
+                  itertools.combinations(incoming, shape.incoming_count)),
+            plans(itertools.combinations(target_free, shape.outgoing_count),
+                  targeted_bundles(incoming, shape.incoming_count, targets)),
+        ):
+            yield from (item for item in pair if item is not None)
+
+    for shape in search.shapes:
+        for partner in search.counterparties:
+            incoming = incoming_by_team[partner]
+            size = count(search.outgoing, shape.outgoing_count) * count(incoming, shape.incoming_count)
+            if targets:
+                size -= (
+                    count(tuple(pid for pid in search.outgoing if pid not in targets), shape.outgoing_count)
+                    * count(tuple(pid for pid in incoming if pid not in targets), shape.incoming_count)
+                )
+            if size:
+                streams.append((partner, shape, matching_plans(search.outgoing, incoming, shape)))
+                total += size
+
+    def attempts():
+        active = streams
+        while active:
+            next_round = []
+            for partner, shape, stream in active:
+                plan = next(stream, None)
+                if plan is not None:
+                    yield _complete_candidate(snapshot, state, search, partner, shape, *plan)
+                    next_round.append((partner, shape, stream))
+            active = next_round
+
+    return total, attempts()
 
 
 def enumerate_single_trade_candidates(

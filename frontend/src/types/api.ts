@@ -529,6 +529,40 @@ export interface AcquisitionOutlookMove {
   current_week_delta:number|null;
   rest_of_season_delta:number|null;
 }
+export interface TradeDiscoveryOption {
+  candidate_id: string;
+  counterparty_team_id: number;
+  outgoing_player_ids: readonly number[];
+  incoming_player_ids: readonly number[];
+  eligibility: "verified_eligible"|"later_eligible"|"structural_hypothetical"|"blocked"|"unresolved";
+  effective_week: number|null;
+  analysis_compatible: boolean;
+  eligibility_detail: string;
+  completion: readonly {team_id:number; player_id:number; action:"drop"|"add"}[];
+  impacts: readonly {team_id:number; current_week_delta:number|null; rest_of_season_delta:number|null}[];
+  assumptions: readonly string[];
+  current_week_outlook: string;
+  rest_of_season_outlook: string;
+  conflicting_horizons: boolean;
+}
+export interface TradeDiscoveryResult {
+  snapshot_id: string;
+  canonical_sha256: string;
+  requesting_team_id: number;
+  scoring_week: number;
+  combinations: number;
+  attempted: number;
+  structurally_rejected: number;
+  current_week_scored: number;
+  rest_of_season_assessed: number;
+  rest_of_season_scored: number;
+  stop_reason: "complete"|"attempt_limit"|"time_limit";
+  current_week: readonly TradeDiscoveryOption[];
+  rest_of_season: readonly TradeDiscoveryOption[];
+  unresolved: readonly TradeDiscoveryOption[];
+  rejection_examples: readonly string[];
+}
+
 export interface AcquisitionOutlookResult {
   snapshot_id:string;
   canonical_sha256:string;

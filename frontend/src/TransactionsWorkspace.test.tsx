@@ -698,3 +698,71 @@ test("outlook is explicit, preserves separate horizons, and stages the exact add
   });
   expect(fetch.mock.calls.filter(([url])=>String(url).includes("/runs/"))).toHaveLength(0);
 });
+
+test("discovers both-team trade impacts, stages exact transfers and reopens one explicitly submitted run",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const detail={...live,first_simulation_week:9};
+  const run={...activeRun,run_id:"discovered-trade",run_type:"manual_scenario",snapshot_id:detail.snapshot_id,
+    status:"completed",result_available:true};
+  const option={candidate_id:"bounded-1",counterparty_team_id:2,outgoing_player_ids:[101],incoming_player_ids:[201],
+    eligibility:"later_eligible",effective_week:10,analysis_compatible:true,eligibility_detail:"Verified placement.",
+    completion:[],assumptions:["counterparty_acceptance_not_modeled"],
+    impacts:[{team_id:1,current_week_delta:6,rest_of_season_delta:9},{team_id:2,current_week_delta:2,rest_of_season_delta:-3}],
+    current_week_outlook:"mutual_gain",rest_of_season_outlook:"one_sided",conflicting_horizons:true};
+  let intent:{scenario_id:string}|undefined;
+  fetch.mockImplementation((input,init)=>{
+    const path=String(input);
+    if(path.endsWith("/"+detail.snapshot_id))return reply(detail);
+    if(path.endsWith("/analyses/trade-discovery"))return reply({
+      snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,requesting_team_id:1,
+      scoring_week:9,combinations:20,attempted:6,structurally_rejected:2,current_week_scored:4,
+      rest_of_season_assessed:1,rest_of_season_scored:1,stop_reason:"time_limit",
+      current_week:[{...option,eligibility:"verified_eligible",effective_week:9}],rest_of_season:[option],
+      unresolved:[{...option,eligibility:"structural_hypothetical",analysis_compatible:false,
+        completion:[{team_id:2,player_id:401,action:"add"}]}],rejection_examples:[],
+    });
+    if(path.endsWith("/runs/manual-scenario")){
+      intent=JSON.parse(String(init?.body)).scenario;
+      return reply(run);
+    }
+    if(path.endsWith("/runs/"+run.run_id))return reply(run);
+    if(path.endsWith("/runs/"+run.run_id+"/result"))return reply({
+      api_schema_version:"1.0",run,proposed_scenario:intent,
+      result:{api_schema_version:"1.0",scenario_id:intent?.scenario_id,scenario_sha256:"exact-discovered-trade",
+        provenance:{snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,model_id:"Normal",requested_path_count:100},
+        matched_path_count:100,affected_team_ids:[1,2],forced_drop_player_ids:[],automatic_addition_player_ids:[],
+        teams:savedImpact,lineup_explanations:[],assumptions:[]},
+    });
+    return fallback(input,init);
+  });
+  const writes=()=>fetch.mock.calls.filter(([url,init])=>String(url).includes("/runs") && init?.method==="POST");
+  window.history.replaceState(null,"","/transactions/discover");
+  const user=userEvent.setup();
+  const app=render(<App/>);
+  const discover=within(await screen.findByRole("region",{name:"Trade discovery"}));
+  expect(fetch.mock.calls.some(([url])=>String(url).endsWith("/trade-discovery"))).toBe(false);
+  await user.selectOptions(discover.getByLabelText("Trade partner"),"2");
+  await user.selectOptions(discover.getByLabelText("Target player"),"201");
+  await user.click(discover.getByRole("checkbox",{name:/Include two-player/}));
+  await user.click(discover.getByRole("button",{name:"Discover exchanges"}));
+  await discover.findByText(/Both teams improve/);
+  await user.selectOptions(discover.getByLabelText("Sort by"),"unresolved");
+  expect(discover.getByText(/Modeled roster completion/)).toHaveTextContent(/adds Available Receiver/);
+  expect(discover.queryByRole("button",{name:"Stage exchange in Trade Lab"})).not.toBeInTheDocument();
+  await user.selectOptions(discover.getByLabelText("Sort by"),"rest_of_season");
+  expect(discover.getByText(/Both teams improve/)).toHaveTextContent(/One team improves at the other's expense/);
+  expect(discover.getByText(/Rankings cover the scored subset/)).toBeVisible();
+  expect(discover.getByText(/Eligible at a later boundary/)).toHaveTextContent(/Week 10/);
+  expect(JSON.parse(String(fetch.mock.calls.find(([url])=>String(url).endsWith("/trade-discovery"))?.[1]?.body)))
+    .toMatchObject({counterparty_team_id:2,target_player_id:201,include_multi_player:true,canonical_sha256:detail.canonical_sha256});
+  await user.click(discover.getByRole("button",{name:"Stage exchange in Trade Lab"}));
+  expect(writes()).toHaveLength(0);
+  await user.click(screen.getByRole("button",{name:"Explore probabilities"}));
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  expect(intent).toMatchObject({effective_trades:[{selected_week:10,transfers}]});
+  app.unmount();
+  window.history.replaceState(null,"","/transactions/evidence/"+run.run_id);
+  render(<App/>);
+  expect(await screen.findByRole("region",{name:"Decision summary"})).toBeVisible();
+  expect(writes()).toHaveLength(1);
+});
