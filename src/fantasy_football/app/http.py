@@ -48,6 +48,8 @@ from fantasy_football.app.contracts import (
     ManualScenarioResult,
     ProjectedBaselineRequest,
     ProjectedBaselineResult,
+    TradeDiscoveryRequest,
+    TradeDiscoveryResult,
     ProjectedOpportunityRequest,
     ProjectedOpportunityResult,
     ProjectedScenarioRequest,
@@ -486,6 +488,15 @@ def create_app(
         current: ApplicationService = Depends(dependency),
     ) -> ProjectedOpportunityResult:
         return current.run_projected_opportunities(body)
+
+    @app.post("/api/v1/analyses/trade-discovery", response_model=TradeDiscoveryResult)
+    def trade_discovery(
+        body: TradeDiscoveryRequest,
+        current: ApplicationService = Depends(dependency),
+    ) -> TradeDiscoveryResult:
+        from .trade_discovery import discover_trades
+
+        return discover_trades(current, body)
 
     @app.post("/api/v1/analyses/acquisition-outlook", response_model=AcquisitionOutlookResult)
     def acquisition_outlook(

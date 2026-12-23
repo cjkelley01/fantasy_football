@@ -282,6 +282,17 @@ Review [interpretation](#interpret-and-compare-results) before acting outside Wa
 
 ### Search a finite set of alternatives
 
+In **Transactions > Trade Finder**, use **Discover exchanges** to look across
+the league or select a partner, player, or position. Enable two-player
+packages to include uneven exchanges. Compare the two teams' weekly lineup
+points and remaining-season roster value separately. Inspect automatic drops
+and additions under modeled roster completion. A gain for both rosters is
+conditional on the modeled exchange and says nothing about acceptance.
+Coverage shows how much of the saved player pool could be evaluated.
+
+Use **Stage exchange in Trade Lab** to edit the exact transfers or submit an
+explicit comparison. The ranked tables and staging do not start a run.
+
 In **Transactions → Discover**, choose a requesting team and counterparty, then
 select **Find projected trades** for a bounded one-for-one preview. Expand
 a candidate to inspect the exchange, timing and participating teams' projected

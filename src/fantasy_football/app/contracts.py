@@ -643,6 +643,59 @@ class ActionSearchRequest(ContractModel):
     response_candidate_limit: Annotated[int, Field(strict=True, ge=1, le=500)] = 100
 
 
+class TradeDiscoveryRequest(ContractModel):
+    snapshot: SnapshotSelector
+    canonical_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    requesting_team_id: int = Field(strict=True)
+    counterparty_team_id: int | None = Field(default=None, strict=True)
+    target_player_id: int | None = Field(default=None, strict=True)
+    position_id: int | None = Field(default=None, strict=True)
+    include_multi_player: bool = False
+
+
+class TradeDiscoveryImpact(ContractModel):
+    team_id: int
+    current_week_delta: float | None
+    rest_of_season_delta: float | None
+
+
+class TradeDiscoveryCompletion(ContractModel):
+    team_id: int
+    player_id: int
+    action: Literal["drop", "add"]
+
+
+class TradeDiscoveryOption(ContractModel):
+    candidate_id: str
+    counterparty_team_id: int
+    outgoing_player_ids: tuple[int, ...]
+    incoming_player_ids: tuple[int, ...]
+    completion: tuple[TradeDiscoveryCompletion, ...]
+    assumptions: tuple[str, ...]
+    impacts: tuple[TradeDiscoveryImpact, ...]
+    current_week_outlook: str
+    rest_of_season_outlook: str
+    conflicting_horizons: bool
+
+
+class TradeDiscoveryResult(ContractModel):
+    snapshot_id: str
+    canonical_sha256: str
+    requesting_team_id: int
+    scoring_week: int
+    combinations: int
+    attempted: int
+    structurally_rejected: int
+    current_week_scored: int
+    rest_of_season_assessed: int
+    rest_of_season_scored: int
+    stop_reason: Literal["complete", "attempt_limit", "time_limit"]
+    current_week: tuple[TradeDiscoveryOption, ...]
+    rest_of_season: tuple[TradeDiscoveryOption, ...]
+    unresolved: tuple[TradeDiscoveryOption, ...]
+    rejection_examples: tuple[str, ...]
+
+
 class AcquisitionOutlookRequest(ContractModel):
     snapshot: SnapshotSelector
     canonical_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
