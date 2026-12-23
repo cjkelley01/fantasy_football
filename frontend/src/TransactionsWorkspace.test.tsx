@@ -659,3 +659,42 @@ test.each(["trade-only","mixed","legacy"])("reopens an exact %s search without p
   expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/runs/"+run.run_id+"/result"))).toHaveLength(2);
   expect(fetch.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
 });
+
+test("outlook is explicit, preserves separate horizons, and stages the exact add/drop",async()=>{
+  const eligible={...live,live_scoring:undefined};
+  const fetch=vi.spyOn(globalThis,"fetch").mockImplementation((input)=>{
+    const path=String(input);
+    if(path.endsWith("/acquisition-outlook"))return reply({
+      snapshot_id:eligible.snapshot_id,canonical_sha256:eligible.canonical_sha256,requesting_team_id:2,
+      matchup_id:4,opponent_team_id:1,final_scoring_week:12,pool_players:4,
+      lineup:{snapshot_id:eligible.snapshot_id,canonical_sha256:eligible.canonical_sha256,team_id:2,
+        scoring_week:eligible.first_simulation_week,saved_projected_points:30,optimized_projected_points:35,
+        projected_starters:[{player_id:201,lineup_slot_id:2,projected_points:35}]},
+      scope_destinations:13,attempted:12,evaluated:2,evaluated_rest_of_season:1,rejected:9,stop_reason:"attempt_limit",
+      unevaluated_current_week:1,unevaluated_rest_of_season:2,
+      unresolved_current_week:0,unresolved_rest_of_season:1,current_week:[],blocked:[],unranked:[],
+      rest_of_season:[{candidate_id:"future",acquired_player_id:401,dropped_player_id:201,destination_slot_id:2,
+        disposition:"conditional_waiver",reason:null,assumptions:[],current_week_delta:0,rest_of_season_delta:4}],
+    });
+    if(path.endsWith("/acquisition-check"))return reply(checkedMove(eligible,"conditional_waiver"));
+    throw new Error("Unexpected request "+path);
+  });
+  const user=userEvent.setup();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={vi.fn()}/>);
+  expect(fetch).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"Find acquisition options"}));
+  expect(await screen.findByText(/A global ranking is unresolved/)).toBeVisible();
+  expect(screen.getByText(/Optimal legal lineup: 35.00/)).toBeVisible();
+  await user.click(screen.getByText("Remaining-season roster value",{selector:"summary"}));
+  expect(screen.getByText(/Conditional on winning the waiver claim/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Stage Available Receiver and drop Harbor Receiver"}));
+  expect(screen.getByLabelText("Player to drop")).toHaveValue("201");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button",{name:"Check this move"}));
+  expect(await screen.findByText(/Legal if claim succeeds/)).toBeVisible();
+  const payload=JSON.parse(String(fetch.mock.calls[1][1]?.body));
+  expect(payload.analysis.candidate_search).toMatchObject({
+    requesting_team_id:2,exact_standalone_acquisition:true,acquisition_player_ids:[401],eligible_drop_player_ids:[201],
+  });
+  expect(fetch.mock.calls.filter(([url])=>String(url).includes("/runs/"))).toHaveLength(0);
+});

@@ -516,3 +516,40 @@ export type TransactionFreshness = {
   freshness:"current"|"earlier"|"latest_unverified";
   original_assessment:Assessment; latest_assessment:Assessment|null;
 };
+
+
+export interface AcquisitionOutlookMove {
+  candidate_id:string;
+  acquired_player_id:number;
+  dropped_player_id:number|null;
+  destination_slot_id:number;
+  disposition:string;
+  reason:string|null;
+  assumptions:readonly string[];
+  current_week_delta:number|null;
+  rest_of_season_delta:number|null;
+}
+export interface AcquisitionOutlookResult {
+  snapshot_id:string;
+  canonical_sha256:string;
+  requesting_team_id:number;
+  matchup_id:number;
+  opponent_team_id:number;
+  lineup:WeeklyLineupDecision;
+  final_scoring_week:number;
+  pool_players:number;
+  scope_destinations:number;
+  attempted:number;
+  evaluated:number;
+  evaluated_rest_of_season:number;
+  unevaluated_current_week:number;
+  unevaluated_rest_of_season:number;
+  rejected:number;
+  stop_reason:"complete"|"attempt_limit"|"valuation_limit"|"time_limit";
+  unresolved_current_week:number;
+  unresolved_rest_of_season:number;
+  current_week:readonly AcquisitionOutlookMove[];
+  rest_of_season:readonly AcquisitionOutlookMove[];
+  blocked:readonly AcquisitionOutlookMove[];
+  unranked:readonly AcquisitionOutlookMove[];
+}

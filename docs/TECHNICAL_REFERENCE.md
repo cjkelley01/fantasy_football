@@ -622,6 +622,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
+| POST | `/api/v1/analyses/acquisition-outlook` | `AcquisitionOutlookRequest` | `AcquisitionOutlookResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
 | POST | `/api/v1/runs/focused-acquisition` | `FocusedAcquisitionSubmissionRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/analyses/action-search` | `ActionSearchRequest` | `ActionSearchResult` | 200 |
@@ -797,6 +798,37 @@ records without a destination report it as unavailable. Exact focused
 acquisition context identifies the checked add and optional drop even when
 no candidate was retained. These presentation fields do not change run or
 analytical identity. Freshness remains an explicit, read-only check.
+
+The acquisition outlook is an explicit read-only calculation on one latest
+verified, regular-week snapshot, manager and optional position. It reuses
+verified saved and optimized lineups and the standalone acquisition
+enumerator for known free agents and conditional waivers. The current-week
+delta compares complete legal starter and bench assignments using the same
+optimizer and unchanged reserve assignments. A proposed acquisition needs
+verified same-period unlocked pregame evidence before its current-week
+value is available. Remaining-season value uses the existing conservative
+replacement-adjusted valuation from the following week. The outlook also
+checks projection evidence for relevant starters and, when replacement
+access matters, the replacement market. Missing evidence remains unavailable,
+while explicitly projected zeros and verified byes remain distinct. Observed
+roster overflow stays on the focused check route.
+
+Each objective displays at most 20 scored destinations, ordered by exact
+value before display rounding, with stable candidate identity breaking exact
+ties. Legality checks cycle across players before revisiting additional
+destinations for the same player. Equivalent ordinary-slot destinations reuse
+valuation for the exact add/drop. Coverage counts checked, rejected and
+unchecked destinations and separately reports assessed, unresolved and
+unevaluated legal destinations for each objective. The limits are 1,200
+destination attempts, 64 distinct moves per objective and a shared
+cooperative five-second deadline. When future weeks exist, the legality and
+current-week phase uses at most half the time remaining after preparation,
+leaving the remainder for remaining-season valuation. An in-progress exact
+calculation can exceed its phase deadline. A bounded result
+does not resolve the global ordering. Discovery neither draws scenarios
+nor admits work. Staging carries the exact add/drop into the existing
+focused eligibility and analysis flow. Focused analysis rechecks source
+freshness and evaluates the legal destinations for that exact transaction.
 
 ### Wire schema registry
 

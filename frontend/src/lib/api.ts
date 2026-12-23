@@ -4,7 +4,7 @@ import type {
   BackgroundRunSubmission, BackgroundManualScenarioResultSummary, ManualScenarioRequest,
   BackgroundBaselineResultSummary,
   BackgroundActionSearchResultSummary, CandidateDetail, CandidateQueryPage, CompletedStateDetail,
-  HealthResponse, FocusedAcquisitionCheck,
+  HealthResponse, FocusedAcquisitionCheck, AcquisitionOutlookResult,
   ManagerPerspectives,
   RecentLeagueResults,
   CglHistory,
@@ -114,6 +114,11 @@ export const api = {
     postJson<FocusedAcquisitionCheck>("/api/v1/analyses/acquisition-check", {
       canonical_sha256: snapshot.canonical_sha256, analysis,
     }, signal),
+  acquisitionOutlook:(snapshot:SnapshotSummary,team:number,positionId:number|null,signal?:AbortSignal)=>
+    postJson<AcquisitionOutlookResult>("/api/v1/analyses/acquisition-outlook",{
+      snapshot:{snapshot_id:snapshot.snapshot_id,league_id:snapshot.league_id,season:snapshot.season},
+      canonical_sha256:snapshot.canonical_sha256,requesting_team_id:team,position_id:positionId,
+    },signal),
   submitFocusedAcquisition:(analysis:ActionSearchRequest,evidence:FocusedAcquisitionCheck,signal?:AbortSignal)=>
     postJson<BackgroundRunSubmission>("/api/v1/runs/focused-acquisition",{
       analysis,canonical_sha256:evidence.canonical_sha256,request_sha256:evidence.request_sha256,build:evidence.build,

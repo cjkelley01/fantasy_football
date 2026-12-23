@@ -1,3 +1,4 @@
+import {AcquisitionOutlook} from "./AcquisitionOutlook";
 import {useEffect, useRef, useState} from "react";
 import {PlayerIdentity} from "./PlayerIdentity";
 import {workspacePath} from "./workspaceRoutes";
@@ -172,7 +173,10 @@ function AcquisitionDraft({snapshot,team,openResult}:AcquisitionProps) {
     setRunId(undefined);setRun(undefined);setError(undefined);setLookupError(undefined);setCheck(undefined);
   }
 
-  return <div className="acquisition-layout">
+  return <>
+    <AcquisitionOutlook snapshot={snapshot} team={team} disabled={draftBusy || Boolean(blocked)}
+      stage={move=>{setPicked(move.acquired_player_id);setDrop(move.dropped_player_id===null?"":String(move.dropped_player_id));clearResult();}}/>
+    <div className="acquisition-layout">
     <section className="card acquisition-browser" aria-labelledby="available-player-heading">
       <h2 id="available-player-heading">Available players</h2>
       <div className="transaction-search acquisition-filters">
@@ -247,7 +251,7 @@ function AcquisitionDraft({snapshot,team,openResult}:AcquisitionProps) {
         onClick={()=>void analyze()}>Analyze this move</button>
       {add?.acquisition_status===statuses.waivers && <p className="acquisition-muted">Waiver impact is conditional on winning the claim. Claim success is unknown.</p>}
       {drop!=="" && <details className="acquisition-evidence"><summary>Analysis scope</summary>
-        <p>The existing search may include a legal add-only path as well as the selected add/drop.</p>
+        <p>Focused analysis compares legal destinations for this exact add/drop.</p>
       </details>}
     {pending && !lookupError && <p role="status">Acquisition analysis {run?.status==="running"?"running":"pending"}.</p>}
     {runId && (!run || !finished.has(run.status)) && <a className="workspace-action"
@@ -267,5 +271,5 @@ function AcquisitionDraft({snapshot,team,openResult}:AcquisitionProps) {
       ? <button type="button" onClick={()=>openResult(run)}>View saved acquisition analysis</button>
       : <p role="status">{run.error_message ?? `Analysis ${run.status}. No result is available.`}</p>)}
     </aside>
-  </div>;
+  </div></>;
 }
