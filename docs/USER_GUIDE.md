@@ -491,9 +491,12 @@ team ID for each pick. Enter the order directly or append picks from the
 supplied teams, then preview it. Load the sample to see the format, or
 import an explicit configuration as JSON. Search the available pool,
 select a player, and choose **Record pick**. The ledger and team rosters
-reflect confirmed picks, and you can undo the latest pick. The browser restores the session by replaying the saved ledger.
+reflect confirmed picks, and you can undo the latest pick. Pin targets
+from the pool, arrange them in your own order, and stage an available
+target from your shortlist. Drafted targets stay visible, and undo returns
+them to available status. Staging still requires **Record pick**. The browser restores the session by replaying the saved ledger.
 Use **Back up or restore a mock session** to download the current
-configuration and pick ledger. Paste a saved backup to preview it before
+configuration, pick ledger, and shortlist order. Paste a saved backup to preview it before
 restoring. Confirming the preview replaces this browser's current mock
 session. Clearing browser storage removes the session. This workspace does not
 apply league rules, update ESPN or hand off official rosters.

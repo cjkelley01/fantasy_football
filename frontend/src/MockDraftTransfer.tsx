@@ -21,7 +21,7 @@ export function MockDraftTransfer({session,restore}:{
   const nextTeam=preview?.config.pickOrder[preview.picks.length];
   return <details className="scenario-analysis">
     <summary>Back up or restore a mock session</summary>
-    <p>A backup includes the supplied configuration and confirmed picks. Keep it if you need to recover the rehearsal outside this browser.</p>
+    <p>A backup includes the supplied configuration, confirmed picks, and shortlist order. Keep it if you need to recover the rehearsal outside this browser.</p>
     {download && <p><a download="fantasyos-mock-draft.json"
       href={`data:application/json;charset=utf-8,${encodeURIComponent(download)}`}>Download mock session</a></p>}
     <label htmlFor="mock-session-backup">Saved mock session JSON</label>
@@ -34,6 +34,7 @@ export function MockDraftTransfer({session,restore}:{
       <h2>Session restore preview</h2>
       <p>{preview.picks.length} of {preview.config.pickOrder.length} picks recorded. {nextTeam
         ?`Next pick: ${preview.config.teams.find(team=>team.id===nextTeam)?.name}.`:"Mock draft complete."}</p>
+      <p>Shortlist: {preview.shortlist.length?preview.shortlist.map(id=>`${preview.config.players.find(player=>player.id===id)?.name ?? "Player"} (${id})`).join(", "):"Empty"}.</p>
       <p>{session?"Restoring replaces the current browser-local draft. Download it first if you want to keep it.":"Restoring saves the previewed draft to this browser."}</p>
       <button type="button" onClick={()=>{
         if (restore(preview)) {
