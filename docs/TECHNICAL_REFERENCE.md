@@ -858,14 +858,27 @@ candidate identity. Each objective displays at most 20 options. The separate
 incomplete-evidence list is a bounded sample. No ranking is asserted outside
 the scored set.
 
+Discovery applies the existing lock and ownership timing resolver independently
+of current-week scoring evidence. Disabled leagues and passed trade deadlines
+block discovery. Missing trade timing leaves the proposal unresolved. Verified
+later exchanges accrue no current-week effect, and the remaining-season value
+comparison starts at the later of the trade boundary and the next week on
+frozen saved rosters. It does not forecast intervening roster moves. An
+exchange effective this week needs verified current-week evidence for both
+lineup valuation and exact analysis preparation.
+
 The response distinguishes explicit transfers from modeled automatic drops
-and additions. The Trade Lab handoff stages only the exact transfers, checks
-ownership and saved effective-week evidence, and keeps the existing manual
-editor and explicit analytical submission. Discovery does not generate
-scenarios, admit work, or estimate acceptance or championship odds. Synthetic
-verification covers surplus, opposing objectives, roster completion,
-incomplete projections, coverage and the retained-run handoff. Authentic
-latency and completeness remain unmeasured.
+and additions. Completion moves outside the atomic timed Trade Lab contract
+are labeled structural hypotheticals, with their completion ledger visible
+and forecast and staging withheld. A compatible candidate uses atomic roster
+placement for the preview and passes the existing timed manual-transaction
+preparation with the exact transfers as its declared changes. Scoring-evidence
+failure can leave later timing and the frozen-roster future preview available
+while exact timed analysis is unavailable. The handoff carries the verified
+week and only the agreed transfers into Trade Lab. Discovery generates zero
+paths and admits zero work. Synthetic verification covers timing, scoring
+independence, structural completion and exact preparation. Authentic latency
+and coverage remain unmeasured.
 
 ### Wire schema registry
 

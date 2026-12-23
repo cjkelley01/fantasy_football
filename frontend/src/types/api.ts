@@ -534,6 +534,10 @@ export interface TradeDiscoveryOption {
   counterparty_team_id: number;
   outgoing_player_ids: readonly number[];
   incoming_player_ids: readonly number[];
+  eligibility: "verified_eligible"|"later_eligible"|"structural_hypothetical"|"blocked"|"unresolved";
+  effective_week: number|null;
+  analysis_compatible: boolean;
+  eligibility_detail: string;
   completion: readonly {team_id:number; player_id:number; action:"drop"|"add"}[];
   impacts: readonly {team_id:number; current_week_delta:number|null; rest_of_season_delta:number|null}[];
   assumptions: readonly string[];

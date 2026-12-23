@@ -670,6 +670,10 @@ class TradeDiscoveryOption(ContractModel):
     counterparty_team_id: int
     outgoing_player_ids: tuple[int, ...]
     incoming_player_ids: tuple[int, ...]
+    eligibility: Literal["verified_eligible", "later_eligible", "structural_hypothetical", "blocked", "unresolved"]
+    effective_week: int | None
+    analysis_compatible: bool
+    eligibility_detail: str
     completion: tuple[TradeDiscoveryCompletion, ...]
     assumptions: tuple[str, ...]
     impacts: tuple[TradeDiscoveryImpact, ...]

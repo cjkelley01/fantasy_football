@@ -1,14 +1,28 @@
 """Read-only, bounded two-team trade discovery using saved roster evidence."""
 
+from dataclasses import replace
+from datetime import UTC, datetime
 from time import monotonic
 
 from ..canonical.model import SlotKind
 from ..current_week import CurrentWeekEvidenceError, build_current_week_input
-from ..effective_trades import EffectiveTradeError, inspect_trade_timing
-from ..evolving_state import IRPolicy, TransactionStateError, initialize_evolving_state
+from ..effective_trades import (
+    EffectiveTradeError,
+    TradeTransfer,
+    inspect_trade_timing,
+    resolve_effective_trades,
+    traded_roster,
+)
+from ..evolving_state import (
+    IRPolicy,
+    TransactionStateError,
+    initialize_evolving_state,
+    validate_evolving_state,
+)
 from ..lineup_optimizer import LineupOptimizationError, prepare_lineup_optimization
 from ..observed_overflow import observed_bench_overflow_teams
 from ..roster_value import RosterValuationError, value_roster_for_ordering
+from ..scenario_evaluator import ManualScenario, prepare_manual_transaction
 from ..trade_candidates import (
     SingleTradeCandidate,
     SingleTradeSearchConfiguration,
@@ -74,6 +88,23 @@ def discover_trades(service, request: TradeDiscoveryRequest) -> TradeDiscoveryRe
             )
 
     verify_source()
+    rules = snapshot.rules.trades
+    if not rules.enabled or rules.trade_limit == 0:
+        raise ApplicationServiceError(
+            "trade_discovery_blocked",
+            "unsupported_configuration",
+            "League rules prohibit trades.",
+        )
+    if (
+        rules.deadline_utc is not None
+        and max(datetime.now(UTC), snapshot.retrieval_finished_at_utc)
+        > rules.deadline_utc
+    ):
+        raise ApplicationServiceError(
+            "trade_discovery_blocked",
+            "unsupported_configuration",
+            "The league trade deadline has passed.",
+        )
     if observed_bench_overflow_teams(snapshot):
         raise ApplicationServiceError(
             "trade_discovery_overflow",
@@ -170,16 +201,17 @@ def _evaluate(service, loaded, request, partners, deadline):
             else frozenset(),
         )
     partial = None
-    player_weeks = {}
+    supported_weeks, player_weeks = (), {}
+    timing_issue = "Trade timing was not verified within the discovery budget."
     if total and monotonic() < deadline:
+        responses = tuple(item.response for item in loaded.raw_sources)
         try:
-            responses = tuple(item.response for item in loaded.raw_sources)
-            supported_weeks, earliest = inspect_trade_timing(snapshot, responses)
-            if week in supported_weeks:
-                partial = build_current_week_input(snapshot, responses)
-                player_weeks = earliest
-        except (CurrentWeekEvidenceError, EffectiveTradeError):
-            # Structural and future evidence have independent admission rules.
+            supported_weeks, player_weeks = inspect_trade_timing(snapshot, responses)
+        except EffectiveTradeError as exc:
+            timing_issue = str(exc)
+        try:
+            partial = build_current_week_input(snapshot, responses)
+        except CurrentWeekEvidenceError:
             pass
     projections = (
         _pregame_projections(loaded, partial, week) if partial is not None else {}
@@ -230,19 +262,33 @@ def _evaluate(service, loaded, request, partners, deadline):
                 examples.append(item.reason)
             continue
         participants = (requester, item.counterparty_team_id)
+        eligibility, effective_week, compatible, detail, variant = _prepare_exchange(
+            snapshot,
+            state,
+            item,
+            supported_weeks,
+            player_weeks,
+            partial,
+            timing_issue,
+        )
         weekly = ((None, None), (None, None))
-        if all(
-            player_weeks.get(move.player_id, week + 1) <= week
-            for move in item.explicit_changes
-        ):
+        if variant is not None and effective_week == week:
             weekly = tuple(
-                _difference(
-                    weekly_value(item.completed_scenario.state, team),
-                    weekly_value(state, team),
-                )
+                _difference(weekly_value(variant, team), weekly_value(state, team))
                 for team in participants
             )
-        admitted.append((item, participants, weekly))
+        admitted.append(
+            (
+                item,
+                participants,
+                weekly,
+                eligibility,
+                effective_week,
+                compatible,
+                detail,
+                variant,
+            )
+        )
 
     assessed = 0
     rows = []
@@ -253,9 +299,10 @@ def _evaluate(service, loaded, request, partners, deadline):
     else:
         workspace = None
 
-    def future_value(variant, team):
+    def future_value(variant, team, first_week):
         key = (
             team,
+            first_week,
             variant.roster_entries,
             variant.availability,
             variant.current_waiver_priority,
@@ -265,7 +312,7 @@ def _evaluate(service, loaded, request, partners, deadline):
                 snapshot,
                 variant,
                 team,
-                first_scoring_week=week + 1,
+                first_scoring_week=first_week,
                 lineup_workspace=workspace,
             )
             ros_cache[key] = (
@@ -282,18 +329,39 @@ def _evaluate(service, loaded, request, partners, deadline):
             )
         return ros_cache[key]
 
-    for item, participants, weekly in admitted:
+    for (
+        item,
+        participants,
+        weekly,
+        eligibility,
+        effective_week,
+        compatible,
+        detail,
+        variant,
+    ) in admitted:
         ros = ((None, None), (None, None))
-        if workspace is not None and monotonic() < deadline:
+        if variant is not None and workspace is not None and monotonic() < deadline:
+            first_week = max(week + 1, effective_week)
             ros = tuple(
                 _difference(
-                    future_value(item.completed_scenario.state, team),
-                    future_value(state, team),
+                    future_value(variant, team, first_week),
+                    future_value(state, team, first_week),
                 )
                 for team in participants
             )
             assessed += 1
-        rows.append(_option(item, participants, weekly, ros))
+        rows.append(
+            _option(
+                item,
+                participants,
+                weekly,
+                ros,
+                eligibility,
+                effective_week,
+                compatible,
+                detail,
+            )
+        )
     unresolved = tuple(
         option
         for option, week_values, future_values in rows
@@ -314,13 +382,86 @@ def _evaluate(service, loaded, request, partners, deadline):
     }
 
 
+def _prepare_exchange(snapshot, state, item, weeks, earliest, partial, timing_issue):
+    scenario = item.completed_scenario
+    if not weeks:
+        return "unresolved", None, False, timing_issue, None
+    transfers = tuple(
+        TradeTransfer(move.player_id, move.from_team_id, move.to_team_id)
+        for move in item.explicit_changes
+    )
+    try:
+        (trade,) = resolve_effective_trades(
+            snapshot, ((None, transfers),), weeks, earliest
+        )
+    except EffectiveTradeError as exc:
+        return "unresolved", None, False, str(exc), None
+    week = trade.scoring_week
+    current = week == snapshot.first_simulation_week
+    eligibility = "verified_eligible" if current else "later_eligible"
+    if scenario.forced_drops or scenario.automatic_additions:
+        return (
+            "structural_hypothetical",
+            week,
+            False,
+            "Structural completion requires extra moves that timed Trade Lab cannot reproduce.",
+            None,
+        )
+    if current and partial is None:
+        return (
+            eligibility,
+            week,
+            False,
+            "Trade timing is verified. Current-week analysis evidence is unavailable.",
+            None,
+        )
+
+    evidence = partial.evidence if partial is not None else None
+    try:
+        entries = traded_roster(
+            snapshot,
+            state.roster_entries,
+            trade,
+            evidence=evidence if current else None,
+        )
+        variant = replace(state, roster_entries=entries)
+        validate_evolving_state(variant, snapshot)
+        if partial is not None:
+            prepare_manual_transaction(
+                snapshot,
+                state,
+                ManualScenario(scenario.scenario_id, item.explicit_changes),
+                trades=(trade,),
+                observed_evidence=evidence,
+            )
+    except (EffectiveTradeError, TransactionStateError) as exc:
+        return "blocked", week, False, str(exc), None
+    if partial is None:
+        return (
+            eligibility,
+            week,
+            False,
+            "Later timing is verified. Timed analysis needs current-week evidence.",
+            variant,
+        )
+    return (
+        eligibility,
+        week,
+        True,
+        "Saved timing and atomic roster placement verified.",
+        variant,
+    )
+
+
 def _difference(value, baseline):
     if value is None or baseline is None:
         return None, None
     return value[0] - baseline[0], value[1] - baseline[1]
 
 
-def _option(item, participants, weekly, ros):
+def _option(
+    item, participants, weekly, ros, eligibility, effective_week, compatible, detail
+):
     scenario = item.completed_scenario
     week_values, future_values = (
         tuple(pair[1] for pair in horizon) for horizon in (weekly, ros)
@@ -330,6 +471,10 @@ def _option(item, participants, weekly, ros):
         counterparty_team_id=item.counterparty_team_id,
         outgoing_player_ids=item.outgoing_player_ids,
         incoming_player_ids=item.incoming_player_ids,
+        eligibility=eligibility,
+        effective_week=effective_week,
+        analysis_compatible=compatible,
+        eligibility_detail=detail,
         completion=tuple(
             {"action": action, "team_id": row.team_id, "player_id": row.player_id}
             for action, events in (

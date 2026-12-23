@@ -289,6 +289,10 @@ points and remaining-season roster value separately. Inspect automatic drops
 and additions under modeled roster completion. A gain for both rosters is
 conditional on the modeled exchange and says nothing about acceptance.
 Coverage shows how much of the saved player pool could be evaluated.
+Later trades show the verified effective week. Their remaining-season
+comparison starts at that boundary and assumes the saved rosters persist
+until then. Exchanges requiring extra moves unavailable to timed analysis
+appear under **Incomplete evidence** as structural hypotheticals.
 
 Use **Stage exchange in Trade Lab** to edit the exact transfers or submit an
 explicit comparison. The ranked tables and staging do not start a run.

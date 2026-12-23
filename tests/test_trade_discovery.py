@@ -1,4 +1,6 @@
 from dataclasses import replace
+from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -154,6 +156,11 @@ def _rosters():
 @pytest.fixture
 def trade_fixture(monkeypatch, tmp_path):
     snapshot = _rosters()
+    monkeypatch.setattr(
+        trade_discovery,
+        "datetime",
+        SimpleNamespace(now=lambda _: snapshot.retrieval_finished_at_utc),
+    )
     store = FixtureStore(snapshot)
     monkeypatch.setattr(
         store, "newest_metadata", lambda *_: store.loaded.metadata, raising=False
@@ -172,8 +179,22 @@ def trade_fixture(monkeypatch, tmp_path):
     monkeypatch.setattr(
         service, "_weekly_lineup_from_loaded", lambda *_, **__: object()
     )
+    from fantasy_football.partial_week import PlayerScoreState
+
+    evidence = SimpleNamespace(
+        lineups=(),
+        players=tuple(
+            SimpleNamespace(
+                player_id=row.player_id, score_state=PlayerScoreState.UNSTARTED
+            )
+            for row in snapshot.player_weeks
+            if row.scoring_week == snapshot.first_simulation_week
+        ),
+    )
     monkeypatch.setattr(
-        trade_discovery, "build_current_week_input", lambda *_: object()
+        trade_discovery,
+        "build_current_week_input",
+        lambda *_: SimpleNamespace(evidence=evidence),
     )
     monkeypatch.setattr(
         trade_discovery,
@@ -329,7 +350,7 @@ def test_later_eligible_transfer_has_no_current_week_comparison(
         trade_discovery,
         "inspect_trade_timing",
         lambda *_: (
-            (week,),
+            (week, week + 1),
             {row.player_id: week + (row.player_id == 15) for row in snapshot.players},
         ),
     )
@@ -337,3 +358,109 @@ def test_later_eligible_transfer_has_no_current_week_comparison(
     assert result["current_week_scored"] == 0
     assert not result["current_week"]
     assert result["rest_of_season_scored"] > 0
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_passed_deadline_or_disabled_rules_block_discovery(trade_fixture, disabled):
+    client, store, request = trade_fixture
+    source = store.loaded.snapshot
+    trade_rules = replace(
+        source.rules.trades,
+        enabled=not disabled,
+        deadline_utc=source.retrieval_finished_at_utc - timedelta(seconds=1),
+    )
+    store.loaded = replace(
+        store.loaded,
+        snapshot=replace(source, rules=replace(source.rules, trades=trade_rules)),
+    )
+    response = client.post("/api/v1/analyses/trade-discovery", json=request)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "trade_discovery_blocked"
+    assert (
+        "prohibit trades" if disabled else "deadline has passed"
+    ) in response.json()["error"]["message"]
+
+
+def test_unresolved_trade_permissions_are_hypothetical_only(trade_fixture, monkeypatch):
+    client, store, request = trade_fixture
+    week = store.loaded.snapshot.first_simulation_week
+    monkeypatch.setattr(
+        trade_discovery, "inspect_trade_timing", lambda *_: ((week,), {})
+    )
+    result = _search(client, request)
+    assert not result["current_week"] and not result["rest_of_season"]
+    assert result["unresolved"]
+    assert all(
+        row["eligibility"] == "unresolved" and not row["analysis_compatible"]
+        for row in result["unresolved"]
+    )
+
+
+def test_later_timing_survives_scoring_failure_and_valuation_starts_at_boundary(
+    trade_fixture, monkeypatch
+):
+    client, store, request = trade_fixture
+    snapshot = store.loaded.snapshot
+    week = snapshot.first_simulation_week
+    effective = week + 2
+    monkeypatch.setattr(
+        trade_discovery,
+        "inspect_trade_timing",
+        lambda *_: (
+            (week, week + 1, effective),
+            {row.player_id: effective for row in snapshot.players},
+        ),
+    )
+
+    def unavailable(*_):
+        raise trade_discovery.CurrentWeekEvidenceError("Missing scoring evidence")
+
+    monkeypatch.setattr(trade_discovery, "build_current_week_input", unavailable)
+    observed = []
+    original = trade_discovery.value_roster_for_ordering
+
+    def track(*args, **kwargs):
+        observed.append(kwargs["first_scoring_week"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(trade_discovery, "value_roster_for_ordering", track)
+    result = _search(client, request, target_player_id=15)
+    assert result["rest_of_season"]
+    assert set(observed) == {effective}
+    assert all(
+        row["eligibility"] == "later_eligible"
+        and row["effective_week"] == effective
+        and not row["analysis_compatible"]
+        for row in result["rest_of_season"]
+    )
+
+
+def test_admitted_exchange_passes_exact_trade_lab_preparation(
+    trade_fixture, monkeypatch
+):
+    client, _, request = trade_fixture
+    checks = []
+    original = trade_discovery.prepare_manual_transaction
+
+    def observe(snapshot, state, scenario, **kwargs):
+        result = original(snapshot, state, scenario, **kwargs)
+        checks.append((kwargs["trades"][0], scenario.changes))
+        return result
+
+    monkeypatch.setattr(trade_discovery, "prepare_manual_transaction", observe)
+    result = _search(client, request, include_multi_player=True)
+    best = result["current_week"][0]
+    assert best["analysis_compatible"] is True and not best["completion"]
+    assert any(
+        trade.scoring_week == best["effective_week"]
+        and {move.player_id for move in changes}
+        == set(best["outgoing_player_ids"] + best["incoming_player_ids"])
+        for trade, changes in checks
+    )
+    structural = [row for row in result["unresolved"] if row["completion"]]
+    assert structural
+    assert all(
+        row["eligibility"] == "structural_hypothetical"
+        and not row["analysis_compatible"]
+        for row in structural
+    )

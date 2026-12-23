@@ -4,21 +4,23 @@ import {positionName} from "./SimulationCenter";
 import {replayDraft, type DiscoveryDraft} from "./TradeLab";
 import type {SnapshotSummary, TradeDiscoveryOption, TradeDiscoveryResult} from "./types/api";
 
-function stageDraft(snapshot: SnapshotSummary, option: TradeDiscoveryOption, team: number, week: number) {
+function stageDraft(snapshot: SnapshotSummary, option: TradeDiscoveryOption, team: number) {
+  const week = option.effective_week;
+  if (option.analysis_compatible!==true || typeof week!=="number" || option.completion.length!==0 ||
+      !["verified_eligible","later_eligible"].includes(option.eligibility)) return undefined;
   const partner = option.counterparty_team_id;
   const transfers = [
     ...option.outgoing_player_ids.map(player_id=>({player_id,from_team_id:team,to_team_id:partner})),
     ...option.incoming_player_ids.map(player_id=>({player_id,from_team_id:partner,to_team_id:team})),
   ];
   const live = snapshot.live_scoring;
-  if (live) {
-    const earliest = new Map(live.player_earliest_trade_weeks);
-    if (!live.supported_trade_weeks?.includes(week) ||
-        transfers.some(move=>(earliest.get(move.player_id) ?? Infinity)>week)) return undefined;
-  }
+  if (!live) return undefined;
+  const earliest = new Map(live.player_earliest_trade_weeks);
+  if (!live.supported_trade_weeks?.includes(week) ||
+      transfers.some(move=>(earliest.get(move.player_id) ?? Infinity)>week)) return undefined;
   const step = {
     step_id:`trade-discovery-${option.candidate_id}`, transfers,
-    ...(live && {timing:"selected" as const, selectedWeek:week}),
+    timing:"selected" as const, selectedWeek:week,
   };
   try {
     replayDraft(snapshot,[step]);
@@ -32,6 +34,10 @@ const labels: Record<string,string> = {
   mutual_gain:"Both teams improve", one_sided:"One team improves at the other's expense",
   gain_and_neutral:"One team improves, other unchanged", no_modeled_gain:"No modeled gain",
   unresolved:"Impact unresolved",
+};
+const eligibilityLabels: Record<TradeDiscoveryOption["eligibility"],string> = {
+  verified_eligible:"Verified eligible in saved evidence", later_eligible:"Eligible at a later boundary",
+  structural_hypothetical:"Structural hypothetical", blocked:"Blocked", unresolved:"Trade permissions unresolved",
 };
 const value = (delta:number|null) => delta===null ? "Unavailable" : `${delta>0?"+":""}${delta.toFixed(2)}`;
 
@@ -131,11 +137,13 @@ export function TradeDiscovery({snapshot, managerTeamId, onHandoff}: {
         <ul>{result.rejection_examples.map(reason=><li key={reason}>{reason}</li>)}</ul></details>}
       {result[objective].length===0 && <p>No exchanges with this evidence in the checked scope.</p>}
       {result[objective].map(option=>{
-        const draft=stageDraft(snapshot,option,team,result.scoring_week);
+        const draft=stageDraft(snapshot,option,team);
         return <article className="transaction-candidate trade-exchange-card" key={option.candidate_id}>
           <h3>{teamName(team)} and {teamName(option.counterparty_team_id)}</h3>
           <p>{teamName(team)} sends {option.outgoing_player_ids.map(playerName).join(", ")}.
             {" "}{teamName(option.counterparty_team_id)} sends {option.incoming_player_ids.map(playerName).join(", ")}.</p>
+          <p>{eligibilityLabels[option.eligibility]}{option.effective_week!==null && ` / Week ${option.effective_week}`}. {option.eligibility_detail}</p>
+          {option.effective_week!==null && <p>Remaining-season comparison begins in week {Math.max(result.scoring_week+1,option.effective_week)}.</p>}
           <p>{teamName(option.counterparty_team_id)} roster: {depth(option.counterparty_team_id) || "Unavailable"}</p>
           <div className="table-wrap"><table>
             <caption>Changes versus each unchanged roster</caption>
@@ -150,7 +158,7 @@ export function TradeDiscovery({snapshot, managerTeamId, onHandoff}: {
           <details><summary>Transaction assumptions</summary><ul>{[...new Set(option.assumptions)].map(assumption=>
             <li key={assumption}>{assumption.replaceAll("_"," ")}</li>)}</ul></details>
           {onHandoff && (draft ? <button type="button" onClick={event=>onHandoff(draft,event.currentTarget)}>Stage exchange in Trade Lab</button> :
-            <p>Trade Lab cannot verify this exchange for the saved week.</p>)}
+            <p>Exact timed Trade Lab analysis is unavailable for this exchange.</p>)}
         </article>;
       })}
     </>}
