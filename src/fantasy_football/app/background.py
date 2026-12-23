@@ -380,6 +380,16 @@ class BackgroundRunStore:
                         and any("acquisition" in order for order in candidate_search.action_orderings)
                     ),
                 )
+        mixed_plan = None
+        if (row["run_type"] == "manual_scenario" and '"mixed_plan":' in row["request_json"]
+                and _digest(row["request_json"]) == row["request_sha256"]):
+            try:
+                manual = ManualScenarioRequest.model_validate_json(row["request_json"])
+            except ValidationError:
+                pass
+            else:
+                if manual.mixed_plan is not None and manual.snapshot.snapshot_id == row["snapshot_id"]:
+                    mixed_plan = True
         return BackgroundRunRecord(
             run_id=row["run_id"], run_type=row["run_type"], status=row["status"],
             request_sha256=row["request_sha256"], snapshot_id=row["snapshot_id"],
@@ -388,7 +398,7 @@ class BackgroundRunStore:
             finished_at_utc=_parse(row["finished_at"]), expires_at_utc=_parse(row["expires_at"]),
             stop_reason=row["stop_reason"], error_code=row["error_code"],
             error_message=row["error_message"], result_available=row["result_json"] is not None,
-            action_search_context=search_context,
+            action_search_context=search_context, mixed_plan=mixed_plan,
         )
 
     def get(self, run_id: str) -> BackgroundRunRecord:
@@ -618,6 +628,15 @@ class BackgroundRunStore:
                     "retained_request_unverified", "invalid_request",
                     "The saved scenario does not match the retained result.", run_id=run_id,
                 )
+            if request.mixed_plan is not None and (
+                result.get("mixed_plan") != request.mixed_plan.model_dump(mode="json")
+                or result.get("scenario_sha256") != request.mixed_plan.checked_plan_sha256
+                or result.get("mixed_plan_state_sha256") != list(request.mixed_plan.ordered_state_sha256)
+                or provenance.get("canonical_sha256") != request.mixed_plan.plan.canonical_sha256
+                or request.mixed_plan.build != run.build
+            ):
+                raise ApplicationServiceError("retained_request_unverified", "invalid_request",
+                                              "The retained mixed plan evidence differs from its exact request.")
             scenario = request.scenario
         return BackgroundResultSummary(run=run, result=result, proposed_scenario=scenario)
 
@@ -1095,6 +1114,17 @@ class BackgroundRunCoordinator:
                         ), True
             if self.store.active_count() >= self.policy.maximum_active_runs + self.policy.maximum_pending_runs:
                 raise ApplicationServiceError("background_queue_full", "resource_exhausted", "The bounded background run queue is full.")
+            if run_type == "manual_scenario" and getattr(request, "mixed_plan", None) is not None:
+                from .mixed_plan_analysis import prepare_exact_plan
+
+                snapshot_store = self.service.dependencies.store
+                if Path(self.store.path).resolve() == snapshot_store.path.resolve():
+                    raise ApplicationServiceError("mixed_plan_store_unsupported", "unsupported_configuration",
+                                                  "Mixed plan admission requires separate source and run stores.")
+                with closing(snapshot_store._connect()) as connection, connection:
+                    connection.execute("BEGIN IMMEDIATE")
+                    prepare_exact_plan(self.service, request, loaded)
+                    return self._enqueue_locked(run_type, request, automatic=automatic), False
             if checked_acquisition is not None:
                 snapshot_store = self.service.dependencies.store
                 if Path(self.store.path).resolve() == snapshot_store.path.resolve():
@@ -1211,6 +1241,13 @@ class BackgroundRunCoordinator:
                     self.service, request, now=_now, stop_requested=event.is_set,
                     time_budget=min(MAX_WEEKLY_SECONDS, self.policy.maximum_wall_clock_seconds),
                 )
+            elif run_type == "manual_scenario" and getattr(request, "mixed_plan", None) is not None:
+                from .mixed_plan_analysis import execute_exact_plan
+
+                result = execute_exact_plan(
+                    self.service, request, stop_requested=event.is_set,
+                    time_budget=self.policy.maximum_wall_clock_seconds,
+                )
             else:
                 result = self.service.run_manual_scenario(request)
             if event.is_set() or self.store.get(run_id).status == "cancel_requested":
@@ -1240,6 +1277,8 @@ class BackgroundRunCoordinator:
                 if (
                     isinstance(exc, ApplicationServiceError)
                     and exc.code in {
+                        "mixed_plan_time_budget", "mixed_plan_boundary_unsupported",
+                        "mixed_plan_check_mismatch", "transaction_plan_stale",
                         "partial_week_trade_timing_unresolved",
                         "partial_week_action_search_unsupported",
                         "action_search_observed_overflow_unsupported",

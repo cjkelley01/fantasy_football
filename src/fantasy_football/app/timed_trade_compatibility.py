@@ -199,6 +199,8 @@ def assess_timed_trade(
             return finish(
                 CompatibilityDisposition.INSUFFICIENT, "retained_request_unverified"
             )
+    if requested.mixed_plan is not None or reference.mixed_plan is not None:
+        return finish(CompatibilityDisposition.UNSUPPORTED, "mixed_plan_compatibility_unverified")
     old_move, new_move = _timed_trade(reference), _timed_trade(requested)
     if old_move is None or new_move is None:
         return finish(

@@ -147,7 +147,7 @@ export function TransactionsWorkspace({snapshot, view, managerTeamId, runs, runL
           : "No transaction analyses in the available history."}</p> :
         <ul>{visiblePrior.map(run=>{
           const context=run.action_search_context;
-          const title=run.run_type==="manual_scenario"?"Trade comparison":
+          const title=run.run_type==="manual_scenario"?(run.mixed_plan?"Mixed plan comparison":"Trade comparison"):
             context?.includes_acquisitions?"Acquisition search":"Opportunity search";
           const currentSnapshot=run.snapshot_id===snapshot.snapshot_id;
           const requester=context && currentSnapshot && (snapshot.teams.find(team=>team.team_id===context.requesting_team_id)?.display_name
