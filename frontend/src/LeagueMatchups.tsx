@@ -13,7 +13,7 @@ const periodLabel=(weeks:readonly number[])=>weeks.length>1 ? "Weeks "+weeks[0]+
 const outcomeLabel={W:"Win",L:"Loss",T:"Tie"};
 const involves=(pair:Pairing,id?:number)=>id!==undefined && (pair.home===id || pair.away===id);
 
-function pairings(snapshot:SnapshotSummary,period:number,weeks:readonly number[],results:readonly Score[],invalid:boolean):Pairing[]{
+export function pairings(snapshot:SnapshotSummary,period:number,weeks:readonly number[],results:readonly Score[],invalid:boolean):Pairing[]{
   const saved=snapshot.matchups.filter(row=>row.matchup_period_id===period);
   const known=new Set(snapshot.teams.map(team=>team.team_id));
   const seen=new Set<number>();
@@ -25,10 +25,9 @@ function pairings(snapshot:SnapshotSummary,period:number,weeks:readonly number[]
       row.home_team_id!==row.away_team_id && known.has(row.home_team_id) && known.has(row.away_team_id);
     const status=invalid ? "Pairing evidence unavailable" : row.entry_status==="bye" ? "Bye" : score ? "Final · reconciled" :
       !confirmed ? "Pairing evidence unavailable" :
-      isRemainingPeriod(snapshot,weeks) ? "Scheduled" :
       current!==undefined && weeks.includes(current) && (snapshot.live_scoring?.weeks?.some(week=>week.scoring_week===current && week.status==="partial") ||
         snapshot.live_scoring?.partial_week_simulation_required)
-        ? "Partial · final score pending" : "Final score unavailable";
+        ? "Partial · final score pending" : isRemainingPeriod(snapshot,weeks) ? "Scheduled" : "Final score unavailable";
     return {id:row.matchup_id,away:row.away_team_id,home:row.home_team_id,status,score};
   };
   return saved.filter(row=>{

@@ -277,6 +277,7 @@ def test_exact_mixed_branch_retains_paired_result_and_states(fixture, monkeypatc
     run_id = response.json()["run_id"]
     run = _completed(client, run_id)
     assert run["status"] == "completed", run
+    assert run["plan_requesting_team_id"] == 1
     first = client.get(f"/api/v1/runs/{run_id}/result")
     assert first.status_code == 200, first.text
     payload = first.json()

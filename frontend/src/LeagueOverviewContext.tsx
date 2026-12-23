@@ -55,9 +55,8 @@ export function ObservedScoresTable({ snapshot, result, label }: {
 
 export function currentMatchupPeriod(snapshot: SnapshotSummary) {
   const week = snapshot.live_scoring?.current_scoring_period;
-  return snapshot.matchup_periods.find(item =>
-    week !== undefined && item.scoring_weeks.includes(week),
-  );
+  const periods=snapshot.matchup_periods.filter(item=>week!==undefined && item.scoring_weeks.includes(week));
+  return periods.length===1?periods[0]:undefined;
 }
 
 export function CurrentMatchups({ snapshot }: { snapshot: SnapshotSummary }) {

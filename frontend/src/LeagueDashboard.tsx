@@ -1,6 +1,7 @@
 import {comparableRecentWindow,isRemainingPeriod,reconciledPeriods} from "./leagueMatchupEvidence";
 import {useState} from "react";
 import {Activity, BarChart3, GitCompare, Trophy} from "lucide-react";
+import {LeagueWeeklyOutlook} from "./LeagueWeeklyOutlook";
 import {CurrentMatchups, ObservedScoresTable, PreviousChampionship} from "./LeagueOverviewContext";
 import {MatchupScoreChart} from "./MatchupScoreChart";
 import {formatProbability} from "./SavedForecast";
@@ -16,6 +17,7 @@ const record = (team:TeamSummary) => [team.wins,team.losses,team.ties].join("-")
 const periodLabel = (weeks:readonly number[]) => `${weeks.length===1?"Week":"Weeks"} ${weeks.join("/")}`;
 type Props = {
   snapshot:SnapshotSummary; managerId?:number; periods?:readonly RecentLeagueResults[]|null; invalidPeriods?:ReadonlySet<number>;
+  earlierSource?:boolean; managerTeams?:ReadonlySet<number>; openManager?:(team:number)=>void;
   openArchive:(year:number)=>void; openForecast:(run:string)=>void; openPlayoffRace:()=>void;
 };
 
@@ -39,7 +41,7 @@ function observed(snapshot:SnapshotSummary, periods:readonly RecentLeagueResults
 
 const sum=(values:readonly number[])=>values.reduce((total,value)=>total+value,0);
 
-export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openArchive,openForecast,openPlayoffRace}:Props) {
+export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openArchive,openForecast,openPlayoffRace,earlierSource=false,managerTeams,openManager}:Props) {
   const [tab,setTab]=useState<typeof tabs[number]>(()=>
     globalThis.history.state?.warRoomFocus==="home-previous-championship"?"League Activity":"Standings");
   const [ranking,setRanking]=useState<"season"|"recent">("season");
@@ -47,7 +49,7 @@ export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openA
   const [left,setLeft]=useState<number>();
   const [right,setRight]=useState<number>();
   const lookup=useSharedForecast(snapshot);
-  const forecast=lookup.forecast?.snapshot.snapshot_id===snapshot.snapshot_id ? lookup.forecast : null;
+  const forecast=!earlierSource && !lookup.failed && lookup.forecast?.snapshot.snapshot_id===snapshot.snapshot_id ? lookup.forecast : null;
   const manager=snapshot.teams.find(team=>team.team_id===managerId);
   const teams=[...snapshot.teams].sort((a,b)=>
     (a.standing ?? Infinity)-(b.standing ?? Infinity) || a.display_name.localeCompare(b.display_name) || a.team_id-b.team_id);
@@ -142,6 +144,8 @@ export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openA
       const Icon=[Trophy,BarChart3,GitCompare,Activity][index];
       return <button key={name} type="button" aria-current={tab===name?"page":undefined} onClick={()=>setTab(name)}><Icon aria-hidden="true"/>{name}</button>;
     })}</nav>
+    {tab==="Standings" && <LeagueWeeklyOutlook snapshot={snapshot} results={periods??[]} earlier={earlierSource}
+      managerTeams={managerTeams} openManager={openManager}/>}
     {tab==="Standings" && <div className="league-dashboard-grid">
       <section className="card" aria-label="Current league standings">
         <header className="league-card-heading"><h3>Current league standings</h3>
@@ -167,9 +171,12 @@ export function LeagueDashboard({snapshot,managerId,periods,invalidPeriods,openA
         </table></div>
         {sort==="official" && (boundary!==undefined ? <p className="home-freshness">Line after #{boundary} marks the championship field in this ordering.</p> :
           <p className="home-freshness">Championship cutoff unavailable in this ordering.</p>)}
+        {forecast&&<p className="home-freshness">Playoff column uses the retained {forecast.result.provenance.model_id} model.
+          Precision and predictive validation are separate.</p>}
         <details><summary>Standings and forecast evidence</summary>
           <p>Rank, record and points for come from the active snapshot. Points against and streak require a reconciled record matching the saved standings. A bye cutoff requires verified bye rules and an unambiguous boundary.</p>
-          {forecast ? <button type="button" className="workspace-action" onClick={()=>openForecast(forecast.run.run_id)}>Open exact playoff forecast</button> :
+          {forecast ? <><p>Retained model: {forecast.result.provenance.model_id}. Predictive calibration is unverified.</p>
+            <button type="button" className="workspace-action" onClick={()=>openForecast(forecast.run.run_id)}>Open exact playoff forecast</button></> :
             <p>{lookup.loading?"Checking saved forecast.":lookup.failed?"Forecast lookup unavailable.":lookup.forecast?"Earlier forecast available in Playoff Race.":"No eligible active-snapshot forecast available."}</p>}
         </details>
       </section>

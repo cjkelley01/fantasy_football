@@ -35,6 +35,7 @@ export function SavedForecastSummary({snapshot,team,openRun,lookup,heading="Save
     {loading ? <p role="status">Checking for a saved forecast…</p>
       : forecast ? <>
         <p>{forecast.snapshot.snapshot_id === snapshot.snapshot_id ? "Active snapshot forecast" : "Earlier snapshot forecast"} · Monte Carlo</p>
+        {compact && <p>Outcome model: {forecast.result.provenance.model_id}. Predictive calibration is unverified.</p>}
         {preliminary && <p className="forecast-qualification"><strong>Preliminary forecast.</strong> One or more precision targets remain unmet.</p>}
         {compact && estimates && <div className="home-probabilities">
           <ForecastMetric label="Championship" probability={estimates.championship.probability}/>
@@ -59,6 +60,7 @@ function RunFacts({forecast}:{forecast:NonNullable<ReturnType<typeof useSharedFo
   return <dl>
     <div><dt>Forecast completed</dt><dd>{dateTime.format(new Date(forecast.run.finished_at_utc!))}</dd></div>
     <div><dt>Forecast snapshot</dt><dd>{dateTime.format(new Date(forecast.snapshot.retrieval_finished_at_utc))}</dd></div>
+    <div><dt>Outcome model</dt><dd>{forecast.result.provenance.model_id}</dd></div>
     <div><dt>Completed paths</dt><dd>{forecast.result.completed_paths.toLocaleString()}</dd></div>
     <div><dt>Run precision target</dt><dd>{forecast.result.league_wide_precision_reached ? "Met" : "Unmet"}</dd></div>
   </dl>;

@@ -942,6 +942,43 @@ and predictive calibration remain distinct. Synthetic checks establish
 this workflow; authentic latency, coverage and operational acceptance remain
 open.
 
+### Manager and league outlook
+
+Home binds the manager perspective to the selected league and season and
+uses the snapshot retrieval time. It joins current or explicitly selected
+matchups by period, team and matchup identity. League Overview shows the
+current saved pairings, confirmed byes and teams with no verified pairing.
+Projected scoring is a pregame lineup read for the selected pairing. Each
+team's result independently checks snapshot, canonical digest, scoring
+week, matchup period, team and retrieval time before display. Failed
+validation leaves that side unavailable. Partially completed and
+unsupported periods retain observed context. The league links reuse the
+same persisted manager selector and preserve the active source.
+
+A compatible retained baseline can populate the outlook while the run is
+unexpired, its canonical source matches and its lookup is verified.
+Earlier-source results open as historical evidence. Forecast model,
+coverage, achieved sampling precision and predictive calibration are
+separate. Manager transaction links check the retained run, manager
+context, request, build and canonical lineage against one exact result.
+The ordered-plan requesting team is derived from the verified saved
+request. Overview reads and navigation invoke no discovery or simulation
+submissions. Private weekly probabilities remain outside the view.
+
+### Measuring the decision workflows
+
+| Workflow | Existing signals and remaining measurement gap |
+| --- | --- |
+| Manager and league outlook | Browser Navigation and Resource Timing can measure page and GET latency. The synthetic journey checks request counts and manager/source continuity. A representative pinned snapshot and end-to-end marks are needed to attribute time to source materialization, retained reads, render and visible readiness. |
+| Acquisition discovery | Coverage counters distinguish attempted and unresolved destinations and the cooperative deadline provides a stop reason. Separate source verification, weekly assignment and remaining-season valuation before attributing elapsed time. |
+| Trade discovery | Existing combination, feasibility and per-horizon counts and the cooperative stop reason bound the work. Exact timing verification, atomic placement and roster valuation still need separate timings on a representative pool. |
+| Mixed-plan checking | Ordered state traces and M5 generated/inspected counts expose the amount of work. Plan replay, failure branches, recommendation enumeration and valuation currently lack separate wall or CPU timings. |
+| Explicit paired analysis | Run creation, start, finish and expiry, plus matched path count and cancellation status, support queue and submit-to-retained measurements. Admission/preparation, baseline work, hypothetical work, and persistence require separate instrumentation to attribute cost. |
+| Baseline reuse and contention | The existing coordinator reports run identity and baseline reuse; earlier isolated diagnostics demonstrate measurement mechanisms. Representative cold/warm pairs and intended-host process-tree, worker and queue observations are still required to distinguish reuse from contention. |
+
+Synthetic verification checks the passive request boundary. It establishes
+neither authentic manager-facing latency nor mini-PC capacity.
+
 ### Wire schema registry
 
 Weekly lineup guidance is an on-demand read of one immutable snapshot and team. The service requires the current saved scoring week to be the verified unplayed boundary and uses current-week source reconciliation to verify changeable assignments and score evidence. It passes configured starter and bench slots, owned non-reserve players, eligibility and supported pregame projections to the existing deterministic roster-slot optimizer. Reserve assignments stay fixed. The complete roster assignment is checked with the existing proposed-lineup validator before returning starters. A missing boundary, unsupported scoring or permission evidence, or incomplete legal solution returns `weekly_lineup_unavailable`. There is no live refresh or transaction submission. `WeeklyLineupDecision` identifies snapshot, canonical SHA-256, team, scoring week and retrieval time, and returns each starter's player ID, slot ID and projected points for both lineups with their totals.

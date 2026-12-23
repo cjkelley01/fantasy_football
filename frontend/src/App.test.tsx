@@ -6,7 +6,7 @@ import { activeRun, health, snapshot } from "./test/fixtures";
 
 function response(body: unknown, status=200) { return Promise.resolve(new Response(JSON.stringify(body), { status, headers:{"Content-Type":"application/json"} })); }
 function mockApi(options: { snapshots?: unknown; detail?: unknown; runs?: unknown; history?: unknown; managers?: unknown; recentResults?: unknown; leagueResults?: unknown } = {}) {
-  vi.spyOn(globalThis,"fetch").mockImplementation((input) => {
+  return vi.spyOn(globalThis,"fetch").mockImplementation((input) => {
     const url=String(input);
     if(url.includes("/health")) return response(health);
     if(url.endsWith("/analyses/projected-baseline")) return response(outlook(snapshot));
@@ -1179,4 +1179,26 @@ test("Home distinguishes saved-snapshot metrics from past and upcoming matchups"
   expect(vi.mocked(fetch).mock.calls.slice(checks).some(([url,init])=>
     String(url).includes("weekly-lineup") || init?.method==="POST")).toBe(false);
   localStorage.removeItem(`gridironhq-week:${snapshot.league_id}:${snapshot.season}`);
+});
+
+test("league outlook opens a manager perspective and preserves it on reload without analytical writes",async()=>{
+  window.history.replaceState(null,"","/league/overview");
+  const detail={...snapshot,live_scoring:{...snapshot.live_scoring,current_scoring_period:8}};
+  const fetch=mockApi({detail,managers:{snapshot_id:detail.snapshot_id,default_team_id:1,choices:[
+    {manager_id:"first",display_name:"Avery",team_id:1,is_primary:true},
+    {manager_id:"third",display_name:"Casey",team_id:3,is_primary:true},
+  ]}});
+  const user=userEvent.setup();
+  const app=render(<App/>);
+  const weekly=within(await screen.findByRole("region",{name:"Weekly league outlook"}));
+  await user.click(await weekly.findByRole("button",{name:"Fourth & Long outlook"}));
+  expect(await screen.findByRole("heading",{name:"Fourth & Long"})).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Build a transaction plan"}));
+  expect(await screen.findByRole("heading",{name:"Ordered transaction plan"})).toBeVisible();
+  const current=window.location.pathname;
+  app.unmount();
+  window.history.replaceState(null,"",current);
+  render(<App/>);
+  expect(await screen.findByRole("combobox",{name:"Manager perspective"})).toHaveValue(JSON.stringify(["third",3]));
+  expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && /analyses|\/runs/.test(String(url)))).toEqual([]);
 });

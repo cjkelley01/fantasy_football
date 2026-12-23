@@ -1,7 +1,8 @@
-import { Archive, SearchX } from "lucide-react";
 import { WeeklyLineup } from "./TeamOverview";
 import { SavedForecastSummary, formatProbability } from "./SavedForecast";
 import {useSharedForecast} from "./useSharedForecast";
+import {joinMatchupResults} from "./leagueMatchupEvidence";
+import {ManagerSavedDecision} from "./ManagerSavedDecision";
 import { currentMatchupPeriod } from "./LeagueOverviewContext";
 import type { useManagerPerspective } from "./ManagerPerspective";
 import type { BackgroundRunRecord, RecentLeagueResults, ProjectedBaselineResult, SnapshotSummary, TeamSummary } from "./types/api";
@@ -11,7 +12,7 @@ const standing = (rank:number|null) => rank===null?"Unavailable":`#${rank}`;
 const record = (team:TeamSummary) => `${team.wins}-${team.losses}-${team.ties}`;
 const snapshotTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, managerState, openTeam, openMatchups, openLeague, openArchive, openSavedForecast, lastSuccessfulCheck, viewingPeriod,reconciled}: {
+export function HomeDashboard({snapshot, projected, runs, runListStatus, openTransaction, openSavedAnalyses, profileUnavailable, earlierSource=false, openDecision, managerState, openTeam, openMatchups, openLeague, openArchive, openSavedForecast, lastSuccessfulCheck, viewingPeriod,reconciled}: {
   snapshot: SnapshotSummary;
   projected?: ProjectedBaselineResult;
   runs: readonly BackgroundRunRecord[];
@@ -19,6 +20,8 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   openTransaction: (runId:string)=>void;
   openSavedAnalyses: ()=>void;
   profileUnavailable: boolean;
+  earlierSource?:boolean;
+  openDecision?:(target:"waivers"|"opportunities"|"trades")=>void;
   managerState: ReturnType<typeof useManagerPerspective>;
   openTeam: () => void;
   openMatchups: () => void;
@@ -45,14 +48,12 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   const periodId=period?.matchup_period_id;
   const snapshotId=snapshot.snapshot_id;
   const scores=reconciled.find(row=>row.matchup_period_id===periodId && row.snapshot_id===snapshotId);
-  const schedule=snapshot.matchups.filter(item=>item.matchup_period_id===periodId);
+  const invalidPeriod=periodId!==undefined && joinMatchupResults(snapshot,reconciled).invalidPeriods.has(periodId);
+  const schedule=invalidPeriod?[]:snapshot.matchups.filter(item=>item.matchup_period_id===periodId &&
+    (item.entry_status==="scheduled" || item.entry_status==="bye"));
   const pairings=schedule.length ? schedule : (scores?.results ?? []).map(row=>({...row,entry_status:"reconciled"}));
   const matchups=period && team ? pairings.filter(item=>item.home_team_id===team.team_id || item.away_team_id===team.team_id) : [];
-  const analyses = runs.filter(run=>run.snapshot_id===snapshotId && run.run_type==="action_search" &&
-    run.status==="completed" && run.result_available && run.action_search_context?.includes_acquisitions &&
-    run.action_search_context.requesting_team_id===team?.team_id)
-    .sort((a,b)=>(b.finished_at_utc??b.created_at_utc).localeCompare(a.finished_at_utc??a.created_at_utc)).slice(0,1);
-  const projectedMatchups = currentView && period?.scoring_weeks.length===1 && projected?.status==="complete" &&
+  const projectedMatchups = !earlierSource && currentView && period?.scoring_weeks.length===1 && projected?.status==="complete" &&
     projected.missing_projection_count===0 && projected.snapshot_id===snapshotId &&
     projected.canonical_sha256===snapshot.canonical_sha256 &&
     snapshot.live_scoring?.supported_simulation_week===scoringWeek &&
@@ -61,10 +62,11 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
   const checked = lastSuccessfulCheck ? new Date(lastSuccessfulCheck) : null;
 
   const lookup=useSharedForecast(snapshot);
-  const forecast=lookup.forecast;
+  const saved=lookup.forecast;
+  const forecast=!earlierSource&&!lookup.failed&&saved?.snapshot.snapshot_id===snapshotId?saved:null;
   const title=forecast?.result.teams.find(row=>row.team_id===team?.team_id)?.championship;
   const titlePreliminary=title?.probability!=null && (!title.precision_reached || !forecast?.result.league_wide_precision_reached);
-  const titleEarlier=forecast && forecast.snapshot.snapshot_id!==snapshotId;
+
   const ranked=[...snapshot.teams].filter(row=>row.standing!==null)
     .sort((a,b)=>(a.standing ?? Infinity)-(b.standing ?? Infinity));
   const leaders=ranked.filter(row=>row.standing===1);
@@ -87,6 +89,8 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         </div>}
       </div>
       <div className="home-identity-source">
+        <p className="home-freshness">{earlierSource?"Earlier saved source":"Selected saved source"} /
+          {" "}{snapshotTime.format(new Date(snapshot.retrieval_finished_at_utc))}</p>
         {!profileUnavailable && <p className="home-freshness">Last successful ESPN check: {checked && Number.isFinite(checked.getTime())
           ? <time dateTime={checked.toISOString()}>{snapshotTime.format(checked)}</time>
           : "No verified check since service startup"}</p>}
@@ -95,7 +99,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
     </section>
     {period && !currentView && <p className="home-freshness">
       Matchup shows Week {period.scoring_weeks.join("/")}. Standings and points reflect the {savedSnapshot}.
-      {" "}Championship outlook uses eligible saved forecast evidence for that snapshot context.
+      {" "}Championship outlook uses eligible saved forecast evidence for the latest saved source.
     </p>}
     {team ? <>
       <dl className="home-headline-metrics" role="region" aria-label="Headline metrics">
@@ -105,7 +109,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         <div className={titlePreliminary?"home-title-preliminary":undefined}><dt>Title odds</dt>
           <dd>{lookup.loading?"Checking...":formatProbability(title?.probability ?? null)}</dd>
           <small>{title?.probability!=null
-            ? [titleEarlier?"Earlier snapshot":null,titlePreliminary?"Preliminary":null].filter(Boolean).join(" / ") || "Shared forecast"
+            ? titlePreliminary?"Preliminary retained estimate":"Retained model estimate"
             : lookup.failed?"Forecast lookup failed":"No estimate for this team"}</small>
         </div>
       </dl>
@@ -137,29 +141,29 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
               <p className="home-freshness">{score?"Reconciled score":estimate?"Pregame projection":"Verified matchup score or projection unavailable"}</p>
             </li>;
           })}</ul>
-        </> : <p>No confirmed pairing for this team in the viewing period.</p>}
+        </> : <p>{invalidPeriod?"Verified matchup score or projection unavailable. Saved pairing evidence conflicts.":"No confirmed pairing for this team in the viewing period."}</p>}
         <button id="home-current-matchup" className="workspace-action" type="button" onClick={openMatchups}>View my matchups</button>
       </section>
       <section className="card home-action-center" aria-labelledby="home-actions-title">
         <h2 id="home-actions-title">Manager action center</h2>
         <WeeklyLineup key={`${snapshotId}:${snapshot.canonical_sha256}:${team.team_id}`}
-          compact snapshot={snapshot} teamId={team.team_id} openTeam={openTeam} enabled={currentView}/>
-        <section aria-labelledby="home-transactions-title">
-          <h3 id="home-transactions-title" className="home-action-label">{analyses.length ? <Archive aria-hidden="true"/> : <SearchX aria-hidden="true"/>} Saved transaction evidence</h3>
-          {runListStatus!=="loaded" ? <p>{runListStatus==="loading"?"Checking saved analyses...":"Saved analyses are unavailable."}</p> :
-            analyses.length ? <><p>Review the saved analysis and its uncertainty.</p>
-              <ul>{analyses.map(run=><li key={run.run_id}>
-                <button type="button" className="workspace-action" onClick={()=>openTransaction(run.run_id)}>
-                  Open acquisition analysis {run.run_id.slice(0,8)}
-                </button>
-              </li>)}</ul></> : <p>No saved acquisition analysis for this team and snapshot.</p>}
-          <button type="button" className="workspace-action" onClick={openSavedAnalyses}>Browse saved analyses</button>
-        </section>
+          compact showLineups snapshot={snapshot} teamId={team.team_id} openTeam={openTeam} enabled={currentView&&!earlierSource}/>
+        {openDecision && <div className="home-detail-links" aria-label="Roster decisions">
+          <button type="button" onClick={()=>openDecision("waivers")}>Explore waivers and free agents</button>
+          <button type="button" onClick={()=>openDecision("opportunities")}>Find a trade</button>
+          <button type="button" onClick={()=>openDecision("trades")}>Build a transaction plan</button>
+        </div>}
+        <ManagerSavedDecision snapshot={snapshot} teamId={team.team_id} runs={runs} runListStatus={runListStatus}
+          openTransaction={openTransaction} openSavedAnalyses={openSavedAnalyses} earlierSource={earlierSource}/>
       </section>
       </div>
     </> : <p>Select a manager to see their matchup, lineup and transaction evidence.</p>}
     <div className="home-outlook-grid">
-      <SavedForecastSummary snapshot={snapshot} team={team} lookup={lookup} heading="Championship outlook" compact openRun={openSavedForecast}/>
+      <SavedForecastSummary snapshot={snapshot} team={team} lookup={{...lookup,forecast}} heading="Championship outlook" compact openRun={openSavedForecast}/>
+      {saved&&!forecast&&!lookup.failed&&<section className="card" aria-label="Historical forecast evidence">
+        <h2>Historical forecast evidence</h2><p>Earlier snapshot forecast. Separate from this manager outlook.</p>
+        <button type="button" onClick={()=>openSavedForecast(saved.run.run_id)}>Open earlier retained forecast</button>
+      </section>}
       <section className="card" aria-label="League snapshot">
         <h2>League snapshot</h2>
         <p>League leader: <strong>{leadership}</strong></p>

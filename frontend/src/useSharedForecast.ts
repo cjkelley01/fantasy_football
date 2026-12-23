@@ -79,6 +79,9 @@ export function useSharedForecast(snapshot?:SnapshotSummary) {
     : currentBaseline?.run?.status === "running" ? "Forecast running for this snapshot"
     : currentBaseline?.run?.status === "cancel_requested" ? "Forecast stopping for this snapshot"
     : currentBaseline?.run?.status === "failed" ? "The latest baseline for this snapshot failed"
+    : currentBaseline?.run?.status === "cancelled" ? "The latest baseline for this snapshot was cancelled"
+    : currentBaseline?.run?.status === "interrupted" ? "The latest baseline for this snapshot was interrupted"
+    : value && !forecast ? "The saved forecast expired"
     : forecast?.snapshot.snapshot_id === snapshotId ? "Saved forecast ready for this snapshot"
     : null;
   return {forecast, status, loading:!active, failed:active?.failed, incompatible:active?.incompatible, retry:()=>setLookup(current=>current+1)};

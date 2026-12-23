@@ -988,6 +988,7 @@ class BackgroundRunRecord(ContractModel):
     error_code: str | None
     error_message: str | None
     result_available: bool
+    plan_requesting_team_id: int | None = Field(default=None, exclude_if=lambda value: value is None)
     mixed_plan: Literal[True] | None = Field(default=None, exclude_if=lambda value: value is None)
     action_search_context: RetainedActionSearchContext | None = None
 
