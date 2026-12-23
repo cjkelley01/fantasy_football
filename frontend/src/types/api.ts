@@ -529,6 +529,34 @@ export interface AcquisitionOutlookMove {
   current_week_delta:number|null;
   rest_of_season_delta:number|null;
 }
+export interface TransactionPlanAction {
+  kind: "add"|"waiver"|"drop"|"trade";
+  player_id?: number;
+  drop_id?: number;
+  slot_id?: number;
+  partner_id?: number;
+  outgoing?: readonly number[];
+  incoming?: readonly number[];
+  effective_week?: number;
+}
+interface PlanRosterRow { team_id:number; player_id:number; slot_id:number }
+interface PlanStep { index:number; status:string; roster:readonly PlanRosterRow[]; reason:string|null }
+interface PlanImpact { team_id:number; current_week_delta:number|null; remaining_season_delta:number|null }
+export interface TransactionPlanResult {
+  snapshot_id:string;
+  canonical_sha256:string;
+  requesting_team_id:number;
+  week:number;
+  complete:boolean;
+  initial_roster:readonly PlanRosterRow[];
+  ordinary_capacity:number;
+  reserve_slot_ids:readonly number[];
+  steps:readonly PlanStep[];
+  impacts:readonly PlanImpact[];
+  claim_failure_cases:readonly {index:number; steps:readonly PlanStep[]}[];
+  recommendations:null|{ options:readonly {actions:readonly TransactionPlanAction[]; impacts:readonly PlanImpact[]}[];
+    complete:boolean; generated?:number; examined?:number; withheld_completion?:number; blocked_replay?:number; detail:string|null };
+}
 export interface TradeDiscoveryOption {
   candidate_id: string;
   counterparty_team_id: number;

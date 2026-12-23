@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {api} from "./lib/api";
 import {positionName} from "./SimulationCenter";
 import {replayDraft, type DiscoveryDraft} from "./TradeLab";
-import type {SnapshotSummary, TradeDiscoveryOption, TradeDiscoveryResult} from "./types/api";
+import type {SnapshotSummary, TradeDiscoveryOption, TradeDiscoveryResult, TransactionPlanAction} from "./types/api";
 
 function stageDraft(snapshot: SnapshotSummary, option: TradeDiscoveryOption, team: number) {
   const week = option.effective_week;
@@ -41,9 +41,10 @@ const eligibilityLabels: Record<TradeDiscoveryOption["eligibility"],string> = {
 };
 const value = (delta:number|null) => delta===null ? "Unavailable" : `${delta>0?"+":""}${delta.toFixed(2)}`;
 
-export function TradeDiscovery({snapshot, managerTeamId, onHandoff}: {
+export function TradeDiscovery({snapshot, managerTeamId, onHandoff, onPlan}: {
   snapshot:SnapshotSummary;
   managerTeamId?:number;
+  onPlan?:(action:TransactionPlanAction,team:number)=>void;
   onHandoff?:(draft:DiscoveryDraft,trigger:HTMLButtonElement)=>void;
 }) {
   const [team,setTeam]=useState(managerTeamId ?? snapshot.teams[0]?.team_id ?? 0);
@@ -157,6 +158,10 @@ export function TradeDiscovery({snapshot, managerTeamId, onHandoff}: {
             option.completion.map(move=>`${teamName(move.team_id)} ${move.action==="add"?"adds":"drops"} ${playerName(move.player_id)}`).join("; ")+ "."}</p>
           <details><summary>Transaction assumptions</summary><ul>{[...new Set(option.assumptions)].map(assumption=>
             <li key={assumption}>{assumption.replaceAll("_"," ")}</li>)}</ul></details>
+          {draft && onPlan && <button type="button" onClick={()=>onPlan({
+            kind:"trade",partner_id:option.counterparty_team_id,outgoing:option.outgoing_player_ids,
+            incoming:option.incoming_player_ids,effective_week:option.effective_week??undefined,
+          },team)}>Add exchange to plan</button>}
           {onHandoff && (draft ? <button type="button" onClick={event=>onHandoff(draft,event.currentTarget)}>Stage exchange in Trade Lab</button> :
             <p>Exact timed Trade Lab analysis is unavailable for this exchange.</p>)}
         </article>;

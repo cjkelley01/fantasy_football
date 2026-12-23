@@ -680,13 +680,16 @@ test("outlook is explicit, preserves separate horizons, and stages the exact add
     throw new Error("Unexpected request "+path);
   });
   const user=userEvent.setup();
-  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={vi.fn()}/>);
+  const onPlan=vi.fn();
+  render(<AcquisitionWorkspace snapshot={eligible} team={2} openResult={vi.fn()} onPlan={onPlan}/>);
   expect(fetch).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button",{name:"Find acquisition options"}));
   expect(await screen.findByText(/A global ranking is unresolved/)).toBeVisible();
   expect(screen.getByText(/Optimal legal lineup: 35.00/)).toBeVisible();
   await user.click(screen.getByText("Remaining-season roster value",{selector:"summary"}));
   expect(screen.getByText(/Conditional on winning the waiver claim/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Add acquisition to plan"}));
+  expect(onPlan).toHaveBeenCalledWith({kind:"waiver",player_id:401,drop_id:201,slot_id:2});
   await user.click(screen.getByRole("button",{name:"Stage Available Receiver and drop Harbor Receiver"}));
   expect(screen.getByLabelText("Player to drop")).toHaveValue("201");
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -765,4 +768,54 @@ test("discovers both-team trade impacts, stages exact transfers and reopens one 
   render(<App/>);
   expect(await screen.findByRole("region",{name:"Decision summary"})).toBeVisible();
   expect(writes()).toHaveLength(1);
+});
+
+test("stages a discovery trade in the editable plan and sends only the explicit reordered check",async()=>{
+  const fetch=mockServer(),fallback=fetch.getMockImplementation()!;
+  const detail={...live,first_simulation_week:9};
+  const option={candidate_id:"plan-trade",counterparty_team_id:2,outgoing_player_ids:[101],incoming_player_ids:[201],
+    eligibility:"verified_eligible",effective_week:9,analysis_compatible:true,eligibility_detail:"Verified placement.",
+    completion:[],assumptions:[],impacts:[],current_week_outlook:"mutual_gain",
+    rest_of_season_outlook:"one_sided",conflicting_horizons:true};
+  let checked:unknown;
+  fetch.mockImplementation((input,init)=>{
+    const path=String(input);
+    if(path.endsWith("/"+detail.snapshot_id))return reply(detail);
+    if(path.endsWith("/trade-discovery"))return reply({
+      snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,requesting_team_id:1,
+      scoring_week:9,combinations:1,attempted:1,structurally_rejected:0,current_week_scored:1,
+      rest_of_season_assessed:1,rest_of_season_scored:1,stop_reason:"complete",
+      current_week:[option],rest_of_season:[option],unresolved:[],rejection_examples:[],
+    });
+    if(path.endsWith("/transaction-plan")){
+      checked=JSON.parse(String(init?.body));
+      return reply({snapshot_id:detail.snapshot_id,canonical_sha256:detail.canonical_sha256,
+        requesting_team_id:1,week:9,ordinary_capacity:4,reserve_slot_ids:[],complete:false,initial_roster:[],
+        steps:[{index:0,status:"blocked",reason:"The first drop is not owned.",roster:[]}],
+        impacts:[],claim_failure_cases:[],recommendations:null});
+    }
+    return fallback(input,init);
+  });
+  window.history.replaceState(null,"","/transactions/discover");
+  const user=userEvent.setup();
+  render(<App/>);
+  await user.click(await screen.findByRole("button",{name:"Discover exchanges"}));
+  await user.click(await screen.findByRole("button",{name:"Add exchange to plan"}));
+  const plan=within(await screen.findByRole("region",{name:"Ordered transaction plan"}));
+  expect(plan.getByText("Staged for week 9.")).toBeVisible();
+  expect(checked).toBeUndefined();
+  await user.click(plan.getByRole("button",{name:"Add plan action"}));
+  const second=within(plan.getByRole("group",{name:"Action 2"}));
+  await user.selectOptions(second.getByLabelText("Action type"),"drop");
+  await user.selectOptions(second.getByLabelText("Player"),"201");
+  await user.click(second.getByRole("button",{name:"Move action 2 earlier"}));
+  await user.click(plan.getByRole("button",{name:"Check ordered plan"}));
+  expect(await plan.findByText("The first drop is not owned.")).toBeVisible();
+  expect(checked).toMatchObject({actions:[
+    {kind:"drop",player_id:201},
+    {kind:"trade",partner_id:2,outgoing:[101],incoming:[201],effective_week:9},
+  ]});
+  await user.click(plan.getByRole("button",{name:"Remove action 1"}));
+  expect(plan.queryByText("The first drop is not owned.")).not.toBeInTheDocument();
+  expect(fetch.mock.calls.filter(([url,init])=>String(url).includes("/runs") && init?.method==="POST")).toEqual([]);
 });
