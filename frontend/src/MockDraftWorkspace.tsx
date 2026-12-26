@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {MockDraftTransfer} from "./MockDraftTransfer";
+import {MockDraftResearch} from "./MockDraftResearch";
 import {MockDraftSetup} from "./MockDraftSetup";
 import {makeMockPick,mockLedger,restoreMockDraft,setMockShortlist,undoMockPick,type DraftSession} from "./lib/mockDraft";
 
@@ -33,7 +34,9 @@ export function MockDraftWorkspace() {
   function commit(build:()=>DraftSession,clearSelection=true) {
     try {
       const next=build();
-      localStorage.setItem(storageKey,JSON.stringify(next));
+      const serialized=JSON.stringify(next);
+      if(serialized.length>300000) throw new Error("Mock session exceeds the transferable backup size limit.");
+      localStorage.setItem(storageKey,serialized);
       setSession(next);if (clearSelection) setPick("");setError("");
       return true;
     } catch(reason) {
@@ -100,6 +103,7 @@ export function MockDraftWorkspace() {
           </li>;
         })}</ol>:<p>Pin players from the available pool to set your own target order.</p>}
       </section>
+      <MockDraftResearch key={JSON.stringify(session.config.players)} session={session} commit={next=>commit(()=>next,false)} pin={id=>updateShortlist([...session.shortlist,id])}/>
       <div className="mock-draft-grid">
       <section className="scenario-analysis" aria-label="Available players">
         <h2>Available players ({available.length})</h2>

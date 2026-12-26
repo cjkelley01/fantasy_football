@@ -1816,3 +1816,21 @@ unsupported evidence remains a blocked state under the existing guards.
 All three workspaces share the same calculation. A known passed kickoff
 marks the comparison as historical rather than a current start/sit prompt.
 No analysis is enqueued and no lineup is written by this read.
+
+### Browser-local draft research identity
+
+The offline version-1 draft session accepts optional validated `research`
+(source, season, scoring label, preseason-season-total horizon, supplied
+UTC timestamp, unique configured player-ID rows with position and nullable
+points/rank, replacementRanks and replacementBasis) and `researchNotes`
+(unique configured player-ID notes). Old version-1 sessions without these
+fields remain valid. Restoration validates research and notes after replaying
+the exact pick ledger and shortlist; invalid data leaves existing storage
+unchanged. The compact serialized session must fit the existing 300,000
+character transfer limit before committing a mutation. Inputs are explicit
+operator evidence, not authenticated provider metadata. Position replacement
+uses the supplied one-based rank among complete finite projected scores in
+the configured position, without removing drafted players from the frozen
+preseason reference. No request enters the server or simulation coordinator.
+The [interface](INTERFACE.md#offline-draft-research) and [operator guide](USER_GUIDE.md#offline-mock-draft)
+record the presentation and recovery contract.

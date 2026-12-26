@@ -194,3 +194,68 @@ test("disambiguates same-name shortlist entries and restore previews by player I
   expect(within(screen.getByRole("region",{name:"Session restore preview"}))
     .getByText("Shortlist: Alex Smith (x), Alex Smith (y).")).toBeVisible();
 });
+
+
+test("supplied research compares positions, pins a target and preserves notes without work",async()=>{
+  const user=userEvent.setup(),fetch=vi.spyOn(globalThis,"fetch");
+  const key="fantasyos-offline-mock-draft-v1";
+  const session=configureMockDraft({...config,players:[...config.players,{id:"z",name:"Three"}]});
+  localStorage.setItem(key,JSON.stringify(session));
+  const view=render(<MockDraftWorkspace/>);
+  const research=within(screen.getByRole("region",{name:"Draft research"}));
+  expect(research.getByText("No preseason projection or ranking evidence supplied.")).toBeVisible();
+  await user.click(research.getByText("Load preseason research"));
+  await user.click(research.getByRole("button",{name:"Prepare research template"}));
+  const template=JSON.parse((research.getByLabelText("Preseason research JSON") as HTMLTextAreaElement).value);
+  expect(template.players).toEqual(session.config.players.map(player=>({playerId:player.id,position:"",points:null,rank:null})));
+  expect(template.source).toBe("");
+  await user.clear(research.getByLabelText("Preseason research JSON"));
+  const supplied={source:"Test preseason table",season:2027,scoring:"Test PPR",horizon:"preseason-season-total",asOfUtc:"2027-06-01T12:00:00Z",
+    players:[{playerId:"x",position:"RB",points:120,rank:1},{playerId:"y",position:"RB",points:100,rank:2},{playerId:"z",position:"WR",points:null,rank:null}],
+    replacementRanks:{RB:2},replacementBasis:"Two RB places in this explicit pool"};
+  await user.click(research.getByLabelText("Preseason research JSON"));
+  await user.paste(JSON.stringify({...supplied,players:[...supplied.players,{playerId:"bad",position:"RB",points:1,rank:3}]}));
+  await user.click(research.getByRole("button",{name:"Apply supplied research"}));
+  expect(research.getByRole("alert")).toBeVisible();
+  expect(localStorage.getItem(key)).toEqual(JSON.stringify(session));
+  await user.clear(research.getByLabelText("Preseason research JSON"));
+  await user.paste(JSON.stringify(supplied));
+  await user.click(research.getByRole("button",{name:"Apply supplied research"}));
+  expect(research.getByText(/Test preseason table/)).toBeVisible();
+  expect(research.getByText(/Replacement rank 2: 100 points/)).toBeVisible();
+  await user.selectOptions(research.getByLabelText("Research position"),"RB");
+  expect(research.queryByRole("rowheader",{name:"Three (z)"})).not.toBeInTheDocument();
+  await user.click(research.getByRole("checkbox",{name:"Compare One (x)"}));
+  await user.click(research.getByRole("checkbox",{name:"Compare Two (y)"}));
+  expect(within(research.getByRole("region",{name:"Selected player comparison"})).getByText(/One .* Above replacement 20/)).toBeVisible();
+  await user.click(research.getByRole("button",{name:"Pin research target One (x)"}));
+  expect(within(screen.getByRole("region",{name:"Shortlist"})).getByText("One (x)")).toBeVisible();
+  await user.click(research.getByRole("button",{name:"Edit note for One (x)"}));
+  await user.type(research.getByLabelText("Manager note for One (x)"),"My target");
+  await user.click(research.getByRole("button",{name:"Save note"}));
+  expect(screen.getByText("No picks recorded.")).toBeVisible();
+  view.unmount();
+  render(<MockDraftWorkspace/>);
+  expect(screen.getByText("My target")).toBeVisible();
+  expect(JSON.parse(localStorage.getItem(key)!).picks).toEqual([]);
+  await user.click(screen.getByText("Back up or restore a mock session"));
+  const href=screen.getByRole("link",{name:"Download mock session"}).getAttribute("href")!;
+  const backup=restoreMockDraft(JSON.parse(decodeURIComponent(href.split(",")[1])));
+  expect(backup.research).toEqual(supplied);
+  expect(backup.researchNotes).toEqual([{playerId:"x",note:"My target"}]);
+  expect(backup.shortlist).toEqual(["x"]);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("research restore rejects invalid identities or assumptions and withholds incomplete replacement",async()=>{
+  const {validateDraftResearch,positionalReplacement}=await import("./lib/draftResearch");
+  const metadata={source:"Source",season:2027,scoring:"PPR",horizon:"preseason-season-total",asOfUtc:"2027-06-01T00:00:00Z",
+    replacementRanks:{RB:1},replacementBasis:"One RB place"};
+  const partial={...metadata,players:[{playerId:"x",position:"RB",points:0,rank:null}]};
+  const data=validateDraftResearch(partial,config.players);
+  expect(data.players[0].points).toBe(0);
+  expect(positionalReplacement(data,"RB",config.players.length)).toBeNull();
+  expect(()=>validateDraftResearch({...partial,replacementBasis:null},config.players)).toThrow("roster assumptions");
+  expect(()=>validateDraftResearch({...partial,asOfUtc:"2027-02-30T00:00:00Z"},config.players)).toThrow("calendar timestamp");
+  expect(()=>restoreMockDraft({...configureMockDraft(config),research:{...partial,players:[{playerId:"invalid",position:"RB",points:0,rank:null}]}})).toThrow("unknown");
+});

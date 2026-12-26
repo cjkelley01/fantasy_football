@@ -404,3 +404,18 @@ Refresh-modal accessibility also needs review: source inspection finds dialog se
 [CONTRIBUTING](../CONTRIBUTING.md#tier-1-fast-local-checks) owns current verification commands and side effects. Synthetic fixtures establish **Verified by tests**, not live ESPN or actual-browser evidence.
 
 Selected visual references: [precision-qualified Overview](images/m7-2/league-analytics-precision-limited-dark-1440x1100.png), [shared-path comparison](images/m7-3/opportunity-comparison-dark-1440x1100.png), [edit-in-place](images/m7-4/trade-lab-edit-in-place-dark-1440x1200.png), [cancellation pending](images/m7-5/simulation-center-cancellation-requested-dark-1440x1200.png). These are **historical sanitized implementation captures**, not current live output or new screenshots. Source/tests determine current behavior. Superseded shell/spatial prototype captures remain recoverable through Git history. Retained screenshots and current capture tools do not prove current accuracy.
+
+### Offline draft research
+
+The existing mock-draft workspace includes supplied preseason research,
+search and position filters, supplied-rank/points sorting, selected-player
+comparison and manual notes. Source, scoring, season, horizon and supplied
+UTC as-of identity stay visible. Unavailable projections/ranks and
+unverified freshness are explicit. Static positional replacement references
+require complete configured-pool position evidence, complete finite scores
+in the selected position and an explicit one-based rank and roster assumption.
+Pinning a target updates only the existing shortlist; a pick still requires
+Record pick. The board, research and notes are browser-local and included
+in the validated session backup. See [operating instructions](USER_GUIDE.md#offline-mock-draft)
+and [draft readiness](BACKLOG.md#draft-and-preseason-readiness) for remaining
+official rules, preseason inputs, recommendation and handoff acceptance.

@@ -1,6 +1,7 @@
+import {validateDraftNotes,validateDraftResearch,type DraftNotes,type DraftResearch} from "./draftResearch";
 type Entry = {id:string;name:string};
 export type DraftConfig = {teams:Entry[];players:Entry[];pickOrder:string[]};
-export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[]};
+export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[];research?:DraftResearch;researchNotes?:DraftNotes};
 
 function record(value:unknown):Record<string,unknown> {
   if (!value || typeof value!=="object" || Array.isArray(value)) throw new Error("Expected an object.");
@@ -59,7 +60,10 @@ export function restoreMockDraft(value:unknown):DraftSession {
   const session=configureMockDraft(row.config);
   if(row.picks.length>session.config.pickOrder.length) throw new Error("Saved mock draft has too many picks.");
   const replayed=row.picks.reduce<DraftSession>((current,pick)=>makeMockPick(current,id(pick)),session);
-  return Object.prototype.hasOwnProperty.call(row,"shortlist")?setMockShortlist(replayed,row.shortlist):replayed;
+  const restored=Object.prototype.hasOwnProperty.call(row,"shortlist")?setMockShortlist(replayed,row.shortlist):replayed;
+  if (Object.prototype.hasOwnProperty.call(row,"research")) restored.research=validateDraftResearch(row.research,restored.config.players);
+  if (Object.prototype.hasOwnProperty.call(row,"researchNotes")) restored.researchNotes=validateDraftNotes(row.researchNotes,restored.config.players);
+  return restored;
 }
 
 export function mockLedger({config,picks}:DraftSession) {

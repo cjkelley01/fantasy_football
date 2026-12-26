@@ -534,6 +534,30 @@ scheduled task or retrieve ESPN data.
 
 ## Offline mock draft
 
+The Draft research section uses the configured player IDs. Open **Load
+preseason research**, prepare a template, then supply the provider/source,
+season, scoring identity, UTC as-of timestamp and preseason season-total
+rows. Set unavailable points or ranks to `null`; zero points is a supplied
+value. Use explicit position codes. The workspace displays the supplied
+source and timestamp, with current freshness unverified. Search by player
+name or ID, filter by position, sort by points or supplied rank, and compare
+up to four selected players. Pin an available player to the existing
+shortlist and save a manager note. Neither action records a pick.
+
+Optional replacement ranks are explicit position-specific order statistics
+in the configured pool, with a manager-supplied description of roster
+assumptions (`replacementBasis`). The comparator sorts complete supplied
+position scores descending and uses the stated one-based rank, showing
+player points minus that score. If any configured player lacks a research
+row, a position's scores are incomplete, or the rank is unavailable, omit
+that position's comparison. This is a static supplied-pool comparison.
+Drafted status reflects the local ledger. It does not alter the replacement
+reference, establish official availability or recommend picks. Notes and
+research persist in the local session and transferable backup. Older
+version-1 backups remain readable. Invalid inputs leave the existing
+session intact.
+
+
 Open **Mock Draft** to rehearse a supplied pick order. The configuration
 takes teams and players with explicit IDs and names, plus the ordered
 team ID for each pick. Enter the order directly or append picks from the
