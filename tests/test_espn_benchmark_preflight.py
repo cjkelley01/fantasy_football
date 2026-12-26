@@ -85,12 +85,31 @@ def test_preflight_counts_explicit_zeros_without_admitting_imputation_as_a_pair(
     result = inventory_saved_benchmark(dataset, _pin(dataset))
     assert result["coverage"]["training"] == {
         "rows": 5,
+        "population": 5,
+        "missing_both": 0,
+        "missing_projection_only": 1,
+        "missing_actual_only": 0,
         "pairs": 4,
         "explicit_zero": 4,
         "policy_imputed": 1,
         "missing_projection": 1,
         "missing_actual": 0,
     }
+    for partition, groups in result["population_by_position"].items():
+        assert (
+            sum(group["population"] for group in groups.values())
+            == result["coverage"][partition]["rows"]
+        )
+        for group in groups.values():
+            assert group["population"] == sum(
+                group[key]
+                for key in (
+                    "pairs",
+                    "missing_both",
+                    "missing_projection_only",
+                    "missing_actual_only",
+                )
+            )
     assert result["coverage"]["validation"]["pairs"] == 2
     assert result["coverage"]["restricted_final"]["pairs"] == 2
     assert result["passes_proposed_pair_floor"] is False

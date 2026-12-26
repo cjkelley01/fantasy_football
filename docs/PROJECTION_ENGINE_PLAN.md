@@ -140,6 +140,104 @@ evaluation and cannot promote a model. Independent scientific promotion also
 requires untouched evidence, decision impact and runtime assessment, an
 approved model identity, and a tested rollback.
 
+### Calibration reporting and 2026 evidence disposition
+
+The staged evaluator now reports per-position MAE, RMSE, signed mean error,
+CRPS and interval coverage/width from the same forecast calculations.
+Paired CRPS differences are challenger minus incumbent on identical ordered
+rows; absolute improvement reverses that sign and relative improvement
+divides by incumbent mean CRPS (null for zero denominator). Weekly paired
+summaries retain their actual denominators. Preflight reports mutually
+exclusive missing-only and missing-both counts by partition and position.
+Monotonic elapsed times are observations, excluded from candidate selection.
+Two weeks cannot establish robust week-clustered uncertainty. The evaluator
+accepts an optional externally verified player-week to NFL game mapping for
+descriptive leave-one-game-out sensitivity, with a digest of matched
+membership. It requires complete mapping and at least two games; missing
+or incomplete mapping is unavailable or inconclusive. The schema-2 artifact
+does not authenticate game membership. The operator must independently pin
+and review the mapping before use. These ranges are not confidence
+intervals. The numeric continuation screen and frozen candidates are unchanged.
+
+A read-only local inventory (aggregate evidence only) found 19 distinct
+2026 canonical documents across 90 readable snapshot stores, with one
+canonical scoring-configuration signature and no observed digest mismatch
+in the canonical documents or 790 inspected player-information payloads.
+For current-week rows with a unique NFL game and saved retrieval completion
+strictly before its listed kickoff, selecting the latest such observation
+per player-week gave:
+
+| Week | Population | Raw projection | Unique observed raw actual | Structural pair |
+| --- | ---: | ---: | ---: | ---: |
+| 10 | 644 | 560 | 0 | 0 |
+| 11 | 603 | 522 | 0 | 0 |
+| 12 | 734 | 646 | 709 | 622 |
+| 13 | 646 | 568 | 598 | 527 |
+| 14 | 693 | 607 | 0 | 0 |
+
+The candidate matched weeks have the following raw ESPN position-ID
+coverage (population / projection / unique actual / structural pair).
+
+| Position ID | Week 12 | Week 13 |
+| --- | --- | --- |
+| 1 (QB) | 100 / 80 / 95 / 75 | 87 / 69 / 81 / 64 |
+| 2 (RB) | 165 / 152 / 158 / 145 | 146 / 133 / 132 / 120 |
+| 3 (WR) | 249 / 220 / 244 / 216 | 220 / 195 / 205 / 183 |
+| 4 (TE) | 151 / 126 / 147 / 122 | 132 / 111 / 123 / 104 |
+| 5 (K) | 37 / 36 / 36 / 35 | 33 / 32 / 31 / 30 |
+| 16 (D/ST) | 32 / 32 / 29 / 29 | 28 / 28 / 26 / 26 |
+
+The historical backfill structural pair counts by week 1?10 are 561, 571,
+588, 596, 568, 537, 542, 542, 599 and 43; later weeks contain no matched
+actuals in that retained artifact. The registered Week 15 evidence
+directory was not accessible as a local saved bundle in this inventory;
+task metadata access was denied. No task was changed or executed.
+
+The structural joins use the same canonical scoring configuration and
+unique raw weekly source-0/split-1 totals; 18 conflicting actual keys across
+the inspected pool are unresolved. This inventory does not authenticate
+historical clock authority, final settlement, population completeness,
+cross-snapshot player affiliation, scoring source equivalence or previously
+unseen outcomes. Later-week projections are excluded from this current-week
+inventory. The prior retrospective backfill has 2026 rows for all 18 weeks,
+structural pairs in weeks 1?10 only (5,104 across weeks 1?9 and 43 in week
+10), and explicitly unverified retrospective projection timing. Its
+earlier screened report contains 43 week-10 pairs, already exposed to
+evaluation. Treat all retained 2026 evidence as previously inspected or
+exposure unresolved. No protected holdout is declared.
+
+Original 2024/2025 materialization recovery remains desirable, but is
+not a dependency for future predictive development. Recover original
+raw player pages, scoring responses, manifest, exact retrieval times and
+dataset/report identities where available. Offline reconstruction from
+those original inputs can preserve identity only if all original source
+and build inputs reconcile. The existing networked historical workflow
+both retrieves and evaluates: new historical retrieval needs separate
+authorization, a new digest and review, with retrospective timing disclosed.
+A distinct 2026 dataset would require source-bound projection/outcome joins,
+settlement and identity verification, a predeclared population and cutoff,
+scoring reconciliation, and new partition review. Weeks 12?13 are the
+strongest currently identified candidate for timestamped evidence feasibility;
+they are not admitted evaluation rows or a sufficient protected cohort.
+No empirical scoring occurred in this inventory.
+
+For 2027, reuse immutable snapshot/raw-source storage, saved UTC retrieval
+times, NFL game identity and source-specific game-state evidence, scoring
+configuration, snapshot digests, and the existing stopped-service backup
+procedure. Before prospective enrollment, implement or independently
+verify a registered cutoff per game/week, trustworthy capture clock and
+kickoff revisions, complete enrolled-population ledger with missing and
+availability states, verified affiliation/participation and final corrected
+outcome reconciliation, immutable candidate/build/partition freeze, and
+controlled protected readout. Keep game/week grouping and original
+scoring/identity evidence. Use the intended host and existing authorized
+capture workflow after supervised recovery acceptance; schedule changes,
+new collection and unattended activation remain separate approvals.
+Track B next prioritizes participation and changing player roles with
+a complete pregame pool, explicit unused/inactive/zero/missing distinctions
+and remainder accounting. The rolling benchmark and ESPN incumbent stay
+in force.
+
 **Later data foundation.** Inventory eligible NFL source terms, versioned
 player and game IDs, schedules, components, scoring reproduction and dated
 roster/usage/injury context before requesting any acquisition. Confirm
