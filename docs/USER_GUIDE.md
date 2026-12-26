@@ -534,6 +534,40 @@ scheduled task or retrieve ESPN data.
 
 ## Offline mock draft
 
+For a rules-aware rehearsal, open **Import explicit configuration JSON** and
+use **Load synthetic rules configuration** to inspect the supported schema.
+Replace every synthetic input with separately supplied evidence before using
+the configuration for a real draft. The configuration includes complete
+ordered original/current pick ownership, explicit keeper absence or
+assignments and consumed picks, named eligible roster slots and scoring.
+Separate position maxima must be explicitly absent in this supported scope;
+reserve slots require an explicit list of eligible player IDs. Source receipts
+carry classification, reference, digest, review reference and UTC as-of time.
+Operator attestation is recorded without independent browser authentication.
+Unknown keeper or traded-pick evidence blocks rule activation.
+
+Open **Rules and source research** to inspect all picks (including consumed
+keeper picks), source references and remaining roster requirements. Import
+independent sources using the supplied template; select projection, ranking,
+ADP or eligibility kind and the corresponding horizon. Use explicit nulls
+for unavailable data. Source columns keep their own population and vintage;
+only a matching season-total/scoring projection may be used for the explicit
+candidate comparison. Choose a team and available candidate and click
+**Compare candidate**. Partial starting-roster contribution, complete-roster
+replacement comparison, remaining capacity, joint starter fill and eligible
+supply are separate values. Completed branches assume the remaining available
+pool can be selected by the requesting team; no opponent-pick prediction or
+championship implication is provided. A missing compatible projection or
+infeasible completed branch stays unavailable.
+
+A configuration revision must preserve original pick IDs/order, confirmed
+pick ownership and keeper identity. Use **Apply next configuration revision**
+with the next revision number and prior revision reference. Prior local
+configuration records are retained within the existing backup limit. Export
+and restore the session with its rule, research and note records. Older
+version-1 backups remain usable as generic mock sessions.
+
+
 The Draft research section uses the configured player IDs. Open **Load
 preseason research**, prepare a template, then supply the provider/source,
 season, scoring identity, UTC as-of timestamp and preseason season-total

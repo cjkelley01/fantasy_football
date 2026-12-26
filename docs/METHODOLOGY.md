@@ -1051,3 +1051,42 @@ Retain [mechanics obligations](VALIDATION.md#exactness-and-unresolved-mechanics)
 [Interface and Action UX](TECHNICAL_REFERENCE.md#existing-exports-and-deferred-parity-requirements) retains query/UX and fraction-versus-probability-point compatibility; mathematical deltas use M7 units without changing the current wire/display. [Release Acceptance](VALIDATION.md#release-acceptance-remains-pending) retains broader outcomes, provenance, resource/precision and release obligations, and [Search Scratch Cleanup](TECHNICAL_REFERENCE.md#ownership-and-lifetime) governs later-failure cleanup. Temporary result indexes, bounded application history, numerical checkpoints and explicit exports have separate owners; a saved or exported candidate does not authorize cross-refresh reuse or durable search resume. Future manager acceptance/waiver propensity, streaming, discretionary future trades and expanded workflows remain separately scoped proposals, not features supplied by structural feasibility.
 
 Inspected baseline: revision `b43263e42589cafacaa0aaa92838684ebb99cae2`. Method sources are [manual completion/evaluation](../src/fantasy_football/scenario_evaluator.py), [single trades](../src/fantasy_football/trade_candidates.py), [acquisitions](../src/fantasy_football/acquisition_candidates.py), [chains](../src/fantasy_football/trade_chains.py), [unified grammar](../src/fantasy_football/unified_actions.py), [screening](../src/fantasy_football/trade_screening.py), [state/evaluation sharing](../src/fantasy_football/trade_evaluation.py), [progressive selection](../src/fantasy_football/trade_search.py) and [orchestration](../src/fantasy_football/search_orchestration.py). Existing [single-trade references](../tests/test_trade_candidates.py), [acquisition adversaries](../tests/test_acquisition_candidates.py), [chain enumeration/chronology](../tests/test_trade_chains.py), [screening oracle](../tests/test_trade_screening.py), [registry adversaries](../tests/test_trade_evaluation.py), [unified parity](../tests/test_unified_actions.py), [progressive coverage](../tests/test_trade_search.py) and [bounded/reference orchestration](../tests/test_search_orchestration.py) retain independent checks. Exact interfaces/identities, storage/query/export protocols, API and source contracts stay in current authorities. Methodology does not establish scientific promotion, close outstanding BACKLOG obligations or declare V1 release readiness.
+
+### Preseason draft roster comparison
+
+This separately scoped static calculation uses one supplied season-total
+projection dataset compatible with the draft season and scoring identity.
+It does not estimate weekly outcomes or title odds. Given verified or
+explicit rehearsal slot eligibility, the partial roster assignment requires
+every owned player to fit a distinct legal roster slot, maximizes occupied
+starter slots, then maximizes the sum of starter projections. Marginal
+current contribution is the difference of these sums after adding the
+nominated available player. Report starter occupancy separately; filling an
+empty slot is not by itself replacement value.
+
+For the completed comparison, fill every legal roster slot with distinct
+players, requiring the existing roster in both branches. The candidate
+branch additionally requires the nominated player; the reference excludes
+that player. Both use the same current available pool and maximize total
+season-projected starter points, conditional on all required players fitting.
+The difference is that candidate's static completed-roster replacement
+comparison; it assumes every other available player remains selectable by
+this manager and does not forecast opponent picks or future availability.
+An infeasible branch or incomplete compatible projection evidence withholds
+the difference. Slot matching assigns each player once, including flex.
+A lexicographic rectangular assignment prioritizes required-player count,
+starter occupancy and then starter points; infeasible edges are forbidden.
+Quantities are reported separately, not as a composite recommendation.
+
+For scarcity, compare a team's current and best jointly fillable starter
+counts under its remaining roster capacity, using the complete current
+available pool. Report positional supply by disjoint player eligibility
+sets and unfilled starter demand by disjoint slot eligibility sets in the
+current structural assignment. Legal addition counts use the same joint roster
+matching and distinct eligibility sets. Structural matching takes no score
+input. Numeric assignment uses supplied finite binary64 values without a
+display-rounding step; no statistical ordering or recommendation is inferred.
+These counts describe the selected team's conditional
+state, not independent additive positional shortages or league-wide pick
+probabilities. No player fills more than one slot. Signed and zero points
+remain valid; missing projections are unavailable, not zeros.

@@ -574,3 +574,22 @@ one exclusive execution-start marker. The file is an execution precondition,
 not a grant of approval by itself. The evaluator does not fit a model.
 No 2024-2025 or final holdout is admitted. Report failed coverage without
 changing the cohort. Stop and preserve the failure receipt on violations.
+
+### Preseason forecasting horizon
+
+Preseason season-total forecasting is a distinct research horizon. Compare
+external, enhanced external, independent and hybrid methods on comparable
+preseason cutoff vintages, scoring and populations with declared regular-season
+coverage. Require historical preseason forecast artifacts, offseason team
+and role changes known at the cutoff, rookie and prior-history missingness
+policies, participation and opportunity exposure, reconciled season-long
+outcomes and league-scoring compatibility. Preserve missing/nonparticipating
+labels separately. Use season-ordered training, validation and an independently
+protected final season or cohort; weekly benchmark results do not establish
+preseason accuracy. Evaluate point and distribution scores, position and rookie
+coverage, rank/decision sensitivity and operational cost before any promotion.
+The draft research workspace accepts explicitly supplied season-total sources
+without assuming their method; static draft roster comparisons are a separate
+contract. The retained 2026 Track A qualification and Track B participation
+research remain independently gated. No preseason fitting, acquisition or
+evaluation is authorized by this planning section.

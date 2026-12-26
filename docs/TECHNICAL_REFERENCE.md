@@ -1834,3 +1834,48 @@ the configured position, without removing drafted players from the frozen
 preseason reference. No request enters the server or simulation coordinator.
 The [interface](INTERFACE.md#offline-draft-research) and [operator guide](USER_GUIDE.md#offline-mock-draft)
 record the presentation and recovery contract.
+
+### Versioned offline draft rules and independent source records
+
+The existing browser session remains version 1. Optional config.rules has
+schemaVersion 1 and binds league ID, season, revision/previousRevision,
+scoring identity, three source receipts (rules, pick ownership, keepers),
+explicit transfer and keeper dispositions, named roster slots, player
+eligibility, complete ordered pick IDs with original/current owner and
+keeper-consumption links, and keeper assignments. Explicit absence differs
+from unknown; unknown transfer/keeper status cannot activate the rules.
+Separate position maxima are unsupported and must be explicitly absent.
+Reserve slots require explicit allowed player IDs. The supported scope is
+a complete slot-based snake or explicitly ordered draft, not an auction,
+conditional pick transfer or unverified 2027 rule set. Each team's keeper
+count plus unconsumed owned picks must equal roster capacity. Every keeper
+and recorded selection must fit a distinct legal slot. The board derives its
+live pick sequence from unconsumed picks. It retains actual pick ordinals and
+identities and prevents selecting a keeper twice. Configuration revisions
+retain up to ten prior local records within the existing session backup cap;
+revision must supersede the same league and season and preserve original
+pick identities/order, recorded prefix and keeper identities. A revised
+configuration is validated and the existing ledger replayed before persistence.
+An operator-attested evidence record requires a source reference, SHA-256
+and review reference, with an explicit UTC as-of instant. The browser does
+not authenticate that assertion or activate official transactions. Synthetic,
+historical and supplied evidence remain clearly non-authoritative.
+
+Optional preseasonDatasets carries up to eight independent projection,
+ranking, ADP and eligibility sources, with unique dataset ID, season, scoring,
+kind-specific horizon, population, format, source evidence, unique configured
+player IDs and nullable numeric or eligibility values. Projection horizon
+is preseason-season-total; ranking, market and eligibility horizons are
+preseason-ranking, preseason-draft-market and preseason-eligibility.
+Only a projection source matching the rule season and scoring identity enters
+[static roster valuation](METHODOLOGY.md#preseason-draft-roster-comparison).
+Other sources remain visible and separately identified; no blending or
+rank-to-projection conversion. Eligibility sources do not replace the rules
+record. The local assignment is lexicographic rectangular Hungarian matching
+over at most 32 roster slots and the configured pool of at most 1,000 players.
+Scarcity uses a joint structural assignment and distinct eligibility-set
+supply plus legal addition counts. One selected team's one nominated candidate
+comparison runs explicitly in the browser and is invalidated on session or
+selection changes. No server calls or simulations. Old version-1 sessions
+without optional fields remain unchanged; backup restore validates all new
+records before persistence, preserving the 300,000-character transfer limit.

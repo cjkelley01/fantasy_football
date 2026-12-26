@@ -1,8 +1,10 @@
 import {useState} from "react";
+import {DraftEvidenceWorkspace} from "./DraftEvidenceWorkspace";
+import {livePicks} from "./lib/draftRules";
 import {MockDraftTransfer} from "./MockDraftTransfer";
 import {MockDraftResearch} from "./MockDraftResearch";
 import {MockDraftSetup} from "./MockDraftSetup";
-import {makeMockPick,mockLedger,restoreMockDraft,setMockShortlist,undoMockPick,type DraftSession} from "./lib/mockDraft";
+import {draftedPlayers,makeMockPick,mockLedger,restoreMockDraft,setMockShortlist,teamRoster,undoMockPick,type DraftSession} from "./lib/mockDraft";
 
 const storageKey="fantasyos-offline-mock-draft-v1";
 const errorMessage=(reason:unknown)=>reason instanceof Error?reason.message:"The mock draft could not be saved.";
@@ -47,9 +49,12 @@ export function MockDraftWorkspace() {
   const ledger=session?mockLedger(session):[];
   const names=new Map(session?.config.players.map(player=>[player.id,player.name]));
   const teams=new Map(session?.config.teams.map(team=>[team.id,team.name]));
-  const available=session?.config.players.filter(player=>!session.picks.includes(player.id))??[];
+  const drafted=new Set(session?draftedPlayers(session):[]);
+  const available=session?.config.players.filter(player=>!drafted.has(player.id))??[];
   const current=session?.config.pickOrder[ledger.length];
-  const drafted=new Set(session?.picks);
+  const rules=session?.config.rules;
+  const upcoming=rules?livePicks(rules).slice(ledger.length):null;
+  const nextOrdinal=upcoming?.length?rules!.picks.findIndex(p=>p.id===upcoming[0].id)+1:ledger.length+1;
   function updateShortlist(order:string[]) {
     if (session) commit(()=>setMockShortlist(session,order),false);
   }
@@ -68,11 +73,12 @@ export function MockDraftWorkspace() {
       <p>Use a supplied pick order and player pool. Picks stay in this browser and do not affect ESPN.</p></header>
     {!session ? <MockDraftSetup start={commit}/> : <>
       <section className="scenario-analysis" aria-label="Selections">
-        <h2 aria-live="polite">{current?`Pick ${ledger.length+1} for ${teams.get(current)}`:"Mock draft complete"}</h2>
+        <h2 aria-live="polite">{current?`Pick ${nextOrdinal} for ${teams.get(current)}`:"Mock draft complete"}</h2>
         {current && <>
+          {upcoming&&<p>Pick identity: {upcoming[0].id}; original owner {teams.get(upcoming[0].originalTeamId)}.</p>}
           <ol className="mock-draft-next" aria-label="Upcoming picks" start={ledger.length+2}>
             {session.config.pickOrder.slice(ledger.length+1,ledger.length+5)
-              .map((id,index)=><li key={index}>{teams.get(id)}</li>)}
+              .map((id,index)=><li key={index} value={upcoming?rules!.picks.findIndex(p=>p.id===upcoming[index+1].id)+1:undefined}>{upcoming&&upcoming[index+1].id+": "}{teams.get(id)}</li>)}
           </ol>
           <form onSubmit={event=>{event.preventDefault();commit(()=>makeMockPick(session,pick.trim()));}}>
             <label htmlFor="mock-player">Player ID</label>{" "}
@@ -104,6 +110,7 @@ export function MockDraftWorkspace() {
         })}</ol>:<p>Pin players from the available pool to set your own target order.</p>}
       </section>
       <MockDraftResearch key={JSON.stringify(session.config.players)} session={session} commit={next=>commit(()=>next,false)} pin={id=>updateShortlist([...session.shortlist,id])}/>
+      <DraftEvidenceWorkspace key={JSON.stringify(session.config.players)} session={session} commit={build=>commit(build)} pin={id=>updateShortlist([...session.shortlist,id])}/>
       <div className="mock-draft-grid">
       <section className="scenario-analysis" aria-label="Available players">
         <h2>Available players ({available.length})</h2>
@@ -121,16 +128,16 @@ export function MockDraftWorkspace() {
       </section>
       <section className="scenario-analysis" aria-label="Pick ledger">
         <h2>Pick ledger</h2>
-        {ledger.length?<ol>{ledger.map(row=><li key={row.pick}>
-          {teams.get(row.teamId)} ({row.teamId}) selected {names.get(row.playerId)} ({row.playerId})
+        {ledger.length?<ol>{ledger.map(row=><li key={row.pick} value={row.pick}>
+          {"pickId" in row&&row.pickId&&row.pickId+": "}{teams.get(row.teamId)} ({row.teamId}) selected {names.get(row.playerId)} ({row.playerId})
         </li>)}</ol>:<p>No picks recorded.</p>}
       </section>
       <section className="scenario-analysis" aria-label="Team rosters">
         <h2>Team rosters</h2>
         {session.config.teams.map(team=><section key={team.id}>
           <h3>{team.name}</h3>
-          <ul>{ledger.filter(row=>row.teamId===team.id).map(row=>
-            <li key={row.pick}>{names.get(row.playerId)} ({row.playerId})</li>)}</ul>
+          <ul>{teamRoster(session,team.id).map(id=>
+            <li key={id}>{names.get(id)} ({id}){rules?.keepers.some(k=>k.playerId===id)?" ? Keeper":""}</li>)}</ul>
         </section>)}
       </section>
       </div>

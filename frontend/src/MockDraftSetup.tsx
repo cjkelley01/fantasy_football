@@ -64,6 +64,15 @@ export function MockDraftSetup({start}:{start:(parse:()=>DraftSession)=>void}) {
     </form>
     <details>
       <summary>Import explicit configuration JSON</summary>
+      <button type="button" onClick={()=>{
+        const teams=entries(sampleTeams),players=entries(samplePlayers);
+        const evidence={classification:"synthetic",reference:"Explicit synthetic demonstration",sha256:null,reviewReference:null,asOfUtc:"2027-01-01T00:00:00Z"};
+        setConfiguration(JSON.stringify({teams,players,rules:{schemaVersion:1,leagueId:"synthetic",season:2027,revision:1,previousRevision:null,scoring:"Synthetic scoring",rulesEvidence:evidence,pickEvidence:evidence,keeperEvidence:evidence,trades:"none",keeperStatus:"none",positionLimits:"none",
+          slots:[{id:"RB",kind:"starter",positions:["RB"],allowedPlayerIds:null},{id:"FLEX",kind:"starter",positions:["RB","WR"],allowedPlayerIds:null}],
+          eligibility:players.map((p,i)=>({playerId:p.id,positions:[i%2?"WR":"RB"]})),
+          picks:sampleOrder.map((owner,i)=>({id:"pick"+(i+1),originalTeamId:owner,ownerTeamId:owner,keeperPlayerId:null})),keepers:[]}},null,2));
+      }}>Load synthetic rules configuration</button>
+      <p>Versioned rules import supports teams, players and rules with schemaVersion, leagueId, season, revision, previousRevision, scoring, rulesEvidence, pickEvidence, keeperEvidence, trades, keeperStatus, positionLimits, slots, eligibility, picks and keepers. Explicit absence is required; unknown evidence cannot activate a rules-aware board. Legacy pickOrder remains supported.</p>
       <form onSubmit={event=>{event.preventDefault();start(()=>configureMockDraft(JSON.parse(configuration)));}}>
         <label htmlFor="mock-config">Configuration JSON</label>
         <textarea id="mock-config" rows={8} maxLength={250000} value={configuration}
