@@ -4,23 +4,31 @@ This supporting research roadmap details [Intelligence & Reliability Package 3](
 
 ## July 2027 projection dispositions
 
-Maximize supported forecasting accuracy and decision usefulness, not model
-ownership. Independent FantasyOS forecasts are a July development target;
-evaluate ESPN, permitted external consensus, adjusted forecasts, independent
-models and hybrid/ensemble candidates on matched tasks where justified.
+Maximize forecasting accuracy and decision usefulness. Compare ESPN, permitted
+external consensus, enhanced external forecasts, independent models and
+hybrid/ensemble candidates on matched tasks where justified. Independent
+forecasts are a desirable research and development target. A fully independent
+engine is not required for launch. Preserve modular interfaces and validate
+methods separately by position, horizon and predictive component; one method
+need not dominate all tasks. Favor generalizable NFL evidence and population
+assumptions, with league-specific scoring and rules applied through verified
+contracts. Manager-specific behavioral adjustments require separate evidence
+of incremental value and protection against overfitting scarce league history.
 Investigate access, licensing, cost, cutoff/vintage, scoring, identity and
 coverage for external sources before acquisition; no new data acquisition is
 authorized here. Keep implementation completeness, scientific acceptance,
 operational integration and default-provider selection distinct. At May 31
 freeze record scientific readiness, supported horizons, CGL scoring
 compatibility, operational reliability and fallback behavior for each
-candidate. ESPN remains the accepted fallback; an ESPN-only release requires
-an explicit product scope decision. Do not promote a model based on retrospective
+candidate. ESPN remains the accepted incumbent and fallback. Record the
+accepted provider and scope at freeze; an ESPN-based release remains eligible
+subject to independent scientific, operational and release gates. Do not promote a model based on retrospective
 conditional or reused validation evidence. Weekly evidence does not establish
 preseason prediction or authenticated publication timing.
 
-Track A awaits its reviewed private artifact, digest, stage review and
-execution authorization. B1 preserves the six-game pilot and 2027 prospective
+Track A requires a reviewed dataset, digest, stage review and execution
+authorization. The original private artifact remains unresolved; qualifying
+a distinct retained 2026 cohort is the preferred next evidence increment. B1 preserves the six-game pilot and 2027 prospective
 strategy while permitted cutoff-time evidence remains blocked. B2 #314
 merged the bounded contextual comparison, which did not meet its continuation
 screen. Rolling remains the research incumbent for that comparison; merge is

@@ -37,14 +37,14 @@ Use cheap deterministic screens and compatible retained calculations where appro
 
 ### Fantasy football decision philosophy
 
-- Treat championship probability as the ultimate competitive objective. Explain how weekly wins, qualification, seeding and remaining schedule contribute.
+- Support multiple decision objectives: expected points, weekly win probability, playoff and championship probability, risk, roster depth, replacement value and future flexibility. Explain trade-offs in the context of the manager's selected objective and competitive state. Keep distinct objectives visible when they disagree; a universal recommendation requires an explicitly approved preference and evidence contract.
 - Adapt guidance to each manager’s roster, legitimate options and competitive circumstances. Weigh immediate and long-term value visibly, including depth, availability, injury protection and future flexibility. Avoid strategies keyed only to standings.
 - Ground risk guidance in the matchup and validated outcome distributions. Give clear recommendations, alternatives, assumptions and meaningful uncertainty. Describe inconclusive differences as inconclusive.
 - Consider effects on opponents and the league when meaningful. Aim to surface useful lineup, acquisition and trade opportunities proactively. Distinguish the merit of an action from evidence that a manager will take or accept it.
 
 Keep the existing provisional reactive mandatory-acquisition baseline: optimize legal starting lineups using information available at the simulated decision point and replace unavailable starters for injuries/byes under the applicable roster and waiver rules. Do not simulate speculative future trades. Strategic improvements to otherwise staffed rosters are an explicit research challenger, not a default assumption. Manager-specified trade and acquisition scenarios remain supported decision questions. See [operational essential acquisitions](METHODOLOGY.md#operational-essential-acquisitions).
 
-These are product principles. Objective changes, risk preferences, behavior models and new recommendation algorithms require their own methodology, evidence and approval.
+Generalizable NFL and fantasy football intelligence is the foundation. Apply verified league-specific scoring, rules, rosters and competitive state to that foundation. Individual manager tendencies are supplemental research: prefer general population assumptions where justified, and allow manager-specific adjustments only when evidence establishes incremental value and protects against overfitting limited league histories. These are product principles. Objective changes, risk preferences, behavior models and new recommendation algorithms require their own methodology, evidence and approval.
 
 ### Competitive-status-aware manager experience
 
@@ -64,9 +64,9 @@ gates open. Package 2 now targets measured manager-facing and operational
 bottlenecks. The [exact season-kernel roadmap](EXACT_SEASON_KERNEL_PROPOSAL.md)
 retains the engineering goals and evidence requirements. Package 4 is the
 primary implementation package. Package 3 proceeds in parallel through bounded
-offline benchmark development. January supervised host acceptance and unattended delivery retain distinct gates.
+offline benchmark development. January supervised host acceptance and unattended delivery retain distinct gates. Predictive science is a major offseason priority alongside draft readiness, manager-facing intelligence, platform reliability, automated evidence collection, measured performance and mini-PC deployment. Allocate work across these streams so research blockers do not displace critical launch deliverables.
 
-Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Develop and compare useful ESPN-baseline, permitted external consensus, adjusted, independent and hybrid/ensemble forecasts as evidence and capacity permit. Accuracy and decision usefulness under matched cutoffs and horizons are the objective, not ownership of the forecast. Independent forecasts remain a July development target, not a mandatory promoted provider. ESPN remains the accepted fallback; every new provider or blend earns separate promotion. Adopt a provider-independent forecast contract only when a concrete consumer need warrants it. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
+Follow the [gated Projection Engine Plan](PROJECTION_ENGINE_PLAN.md) under WR-019. Start with the evidence already collected for ESPN historical weekly projections. Develop and compare useful ESPN-baseline, permitted external consensus, adjusted, independent and hybrid/ensemble forecasts as evidence and capacity permit. Predictive accuracy and decision usefulness under matched populations, cutoffs and horizons are the objectives. Compare external, enhanced external, independent and hybrid methods on empirical performance. Independent forecasts are a desirable development target; a fully independent engine is not a launch requirement. ESPN remains the accepted incumbent and fallback; every new provider, component or blend requires separate promotion. Preserve modular boundaries so validated methods may differ by position, forecast horizon and predictive component, without assuming a single universally superior model. Evolve provider-independent contracts when justified by concrete approved consumers. Keep analytical equivalence, raw ESPN valuation semantics and model promotion explicit. The additional data and service budget is $0 unless separately approved.
 
 ## Delivery sequence and release
 
@@ -96,7 +96,7 @@ The reviewed R1-R6A integration (#296-#300, base for subsequent reliability work
 | Track | Scope and next substantial increment |
 |---|---|
 | Product engineering | Package 4 weekly matchup/lineup and fixed-budget weekly evidence, then Package 5 automatic acquisitions, realistic trade opportunities and unified mixed transaction plans. Advance draft preparation and live-board assistance in parallel with available contributors, and Package 6 observed league intelligence and accepted playoff outputs without blocking the primary decision workflow. Package 7 integrates the manager and draft-to-season journeys. |
-| Scientific modeling | Package 3 Track A ESPN benchmark and calibration, B1 prospective source feasibility and bounded B2 follow-up only when an evidence-backed hypothesis warrants it. Advance the private Track A artifact/stage disposition; preserve the #314 negative result. Investigate permitted consensus inputs and compare simple independent, adjusted and hybrid approaches before added complexity. Sequence availability, team volume, player opportunity allocation, efficiency, discrete events, probabilistic/dependent outcomes and league-specific scoring as justified. Support weekly, ROS and preseason horizons and separately review each provider/promotion. |
+| Scientific modeling | Package 3 Track A ESPN benchmark and calibration, B1 prospective source feasibility and bounded B2 follow-up only when an evidence-backed hypothesis warrants it. Advance the Track A retained-evidence qualification and stage disposition independently of original artifact recovery; preserve the #314 and Protocol v1 negative results. Investigate permitted consensus inputs and compare simple independent, adjusted and hybrid approaches before added complexity. Sequence availability, team volume, player opportunity allocation, efficiency, discrete events, probabilistic/dependent outcomes and league-specific scoring as justified. Support weekly, ROS and preseason horizons and separately review each provider/promotion. |
 | Platform engineering | Package 1 authentic delivery and supervised mini PC acceptance, Package 2 targeted performance/resource coordination, and Package 7 security, privacy, recovery and release. The next increment is the intended-host recovery drill and separately authorized authentic forecast rehearsal. Scope broader access after single-manager operation and contention measurement. |
 
 Keep one primary implementation increment per track where staffing allows; do not assume shared contributors or reviewers are available concurrently. Favor coherent, usable workflow packages with a defined deliverable, exclusions, dependencies, stop condition and proportionate checks over repeated isolated implementation/verification cycles. Use targeted regression and one relevant end-to-end smoke path per changed behavior, reuse accepted evidence, and perform full integration/release verification at package or release exits under existing requirements. Do not rerun unchanged suites or empirical experiments merely to restate a prior result. Separate authorizations for authentic workload, live source, research promotion, privacy and release remain binding. When blocked, record the exact missing evidence and proceed with independent approved work.
@@ -133,12 +133,12 @@ Build the full supported decision experience for one manager first, on the accep
 
 ### Projection mode decisions
 
-Independent FantasyOS projections are a July development target; permitted external consensus and adjusted forecasts are also candidates. Distinguish
+Independent FantasyOS projections are a desirable development target; permitted external consensus and enhanced external forecasts compete on empirical performance. Distinguish
 implementation completeness, scientific acceptance, operational integration
 and default-provider selection for ESPN, consensus, adjusted, independent and hybrid/ensemble modes. By
 May 31 record scientific readiness, supported horizons, scoring compatibility,
 operational reliability and fallback for each. ESPN remains the accepted
-fallback. An ESPN-only release requires an explicit product scope decision at freeze; do not assume a new forecast will be superior or deploy it without promotion.
+fallback. At freeze, record the accepted provider and supported scope; an ESPN-based release remains eligible subject to all applicable acceptance gates. Require empirical evidence and independent promotion before deploying any replacement.
 Retrospective conditional evidence does not establish genuine pregame or
 preseason availability. Keep independent and hybrid promotion evidence-gated.
 
