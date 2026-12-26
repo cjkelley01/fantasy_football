@@ -1879,3 +1879,36 @@ comparison runs explicitly in the browser and is invalidated on session or
 selection changes. No server calls or simulations. Old version-1 sessions
 without optional fields remain unchanged; backup restore validates all new
 records before persistence, preserving the 300,000-character transfer limit.
+
+### Bounded browser draft guidance
+
+The existing draft session and source contract are unchanged. The guidance
+request selects a compatible projection source ID (empty for structural
+comparison), explicit current and second-pick scopes, and up to three
+scenario definitions. A scope is nominated player IDs or a ranking source
+ID; ranking screens take at most the first 12 or 6 legal candidates after
+checking the available pool, respectively. Scenarios use stable pick IDs
+and explicit fixed sequences or per-team ranked policies (source ID or
+complete ordered player IDs). Unknown/duplicate identities, missing ranks
+and incompatible sources fail closed. Only the current owner's next owned
+unconsumed pick is addressed; consecutive owned picks require no intervening
+selection. No later owned pick is an explicit unavailable case.
+
+The cooperative local budget accounts for preliminary and hypothetical
+assignment and feasibility calls, second-pick attempts and monotonic wall
+time. Limits are 12 current candidates, 3 policies, 16 intervening picks per
+branch, 6 second-pick alternatives per branch, 216 combined attempts, 384
+assignment calls, 12,000 feasibility checks and 3 seconds elapsed. Yield
+after approximately 8 ms of work and check cancellation and deadline before
+additional work and after an assignment; one atomic assignment may extend
+beyond the cooperative threshold. No engine paths, server admission or
+background scheduler. Results record current and next-pick pool checks,
+legal/ineligible/unexamined counts, selected and excluded legal counts,
+evaluated alternatives, scenario status, stop reason and actual work.
+Preliminary comparisons run first, then scenarios and candidates in declared
+order; a limit can leave later branches unevaluated. Only completed work is
+retained, with incomplete status and upper/lower bounds where supported.
+No silent substitutions. Browser-local ephemeral guidance is invalidated
+by session, source, objective, candidate scope or scenario change; the
+confirmed session and version-1 backup format are unchanged. Pin/stage use
+the existing board; only Record pick commits. See the [methodology](METHODOLOGY.md#objective-aware-next-pick-guidance-and-conditional-lookahead).

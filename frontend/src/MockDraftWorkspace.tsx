@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {DraftGuidanceWorkspace} from "./DraftGuidanceWorkspace";
 import {DraftEvidenceWorkspace} from "./DraftEvidenceWorkspace";
 import {livePicks} from "./lib/draftRules";
 import {MockDraftTransfer} from "./MockDraftTransfer";
@@ -109,8 +110,9 @@ export function MockDraftWorkspace() {
           </li>;
         })}</ol>:<p>Pin players from the available pool to set your own target order.</p>}
       </section>
-      <MockDraftResearch key={JSON.stringify(session.config.players)} session={session} commit={next=>commit(()=>next,false)} pin={id=>updateShortlist([...session.shortlist,id])}/>
-      <DraftEvidenceWorkspace key={JSON.stringify(session.config.players)} session={session} commit={build=>commit(build)} pin={id=>updateShortlist([...session.shortlist,id])}/>
+      <MockDraftResearch key={"research-"+JSON.stringify(session.config.players)} session={session} commit={next=>commit(()=>next,false)} pin={id=>updateShortlist([...session.shortlist,id])}/>
+      <DraftGuidanceWorkspace session={session} pin={id=>updateShortlist([...session.shortlist,id])} stage={setPick}/>
+      <DraftEvidenceWorkspace key={"evidence-"+JSON.stringify(session.config.players)} session={session} commit={build=>commit(build)} pin={id=>updateShortlist([...session.shortlist,id])}/>
       <div className="mock-draft-grid">
       <section className="scenario-analysis" aria-label="Available players">
         <h2>Available players ({available.length})</h2>

@@ -429,3 +429,14 @@ current starter contribution, roster capacity and scarcity independently of
 complete-roster replacement. Use unavailable states for missing or incompatible
 evidence and structural-only comparisons. No automatic pick recommendation or
 official draft authority is inferred.
+
+The rules-aware draft workspace provides explicit next-pick guidance. Show
+selected current and next owned pick, source, objective, declared screens,
+conditional policies, separate metrics, candidate coverage and resource
+status. Present resolved and incomplete values distinctly, including
+explicit lower and upper bounds and descriptive differences of observed
+values. Expand deterministic pick sequences. Clear stale guidance when
+inputs change, allow cooperative cancellation, and retain only completed
+local work. The existing shortlist and staging controls preserve explicit
+pick confirmation. No passive analysis, network writes or draft forecasting
+probabilities. [Operating instructions](USER_GUIDE.md#next-pick-guidance).
