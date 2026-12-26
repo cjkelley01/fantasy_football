@@ -883,3 +883,54 @@ reuse the existing request-local computation. Require exact paired
 candidate coverage, scores and ordering, with comparative elapsed time
 and process-tree resource measurements. No host-readiness, p95, cache
 speedup or production throughput inference follows from this replay.
+
+
+### Representative no-draw performance gate
+
+Run the preflight and review its exact identity and suitability before
+requesting authorization to execute on an authentic source. Use the
+accepted clean checkout and a sealed, ignored, stopped-service snapshot
+database copy. Store all JSON lines privately because they include exact
+lineups, candidate scores and plan identities.
+
+From the repository root using the existing Windows virtual environment:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path
+.venv/Scripts/python.exe -m fantasy_football.app.representative_gate --store outputs/private/representative/sealed.sqlite3 --manifest outputs/private/representative/gate.json
+# Only after separate execution authorization for this exact receipt:
+.venv/Scripts/python.exe -m fantasy_football.app.representative_gate --store outputs/private/representative/sealed.sqlite3 --manifest outputs/private/representative/gate.json --execute --accept-preflight <approved-sha256> --cancel-file outputs/private/representative/cancel.flag
+```
+
+The private JSON manifest fields are `snapshot_id`, integer `league_id`,
+integer `season`, `canonical_sha256`, exact `build_revision`,
+`requesting_team_id`, optional `acquisition_position_id`, optional
+`trade_partner_id`, optional `include_multi_player_trades` and
+`ordered_actions` using the existing transaction plan action fields.
+Use a verified pregame source and nominate a legal current-boundary trade
+and an acquisition with an explicit destination. Omitting the partner
+uses the existing league-wide bounded scope. An optional linked drop
+must be explicit. The preflight does not substitute fixtures or change the
+clock. A closed deadline or an ineligible source needs a different,
+separately authorized saved source.
+
+The supervised worker runs at most eight deterministic operations across
+two passes. Each pass allows 1,200 acquisition destinations, 64 distinct
+valuations per acquisition objective, 64 trade attempts, and one
+three-action plan with its conditional branches. Existing five-second
+cooperative workflow limits and the 60-second outer deadline apply.
+Create the cancellation sentinel to stop cooperatively. A hard stop leaves
+partial receipts and authorizes no retry. Root working set and CPU are
+distinct from child and process-tree data.
+
+The focused synthetic test replays the same input on each pass and checks
+exact agreement, stale and unsupported admission, cancellation and a
+byte-preserving read-only SQLite boundary. It establishes neither authentic
+performance nor mini-PC readiness. A separately authorized authentic pair
+must establish the contribution of source preparation, feasibility,
+lineup and replacement-adjusted valuation. Only if ROS is still dominant,
+consider comparing a request-local cache of exact equivalent inputs against
+the existing implementation. Require full equality of candidate coverage,
+eligibility, completion, exact scores, order, source and analytical
+identity. Review elapsed time, CPU and resource observations before
+adopting changes.
