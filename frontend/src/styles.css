@@ -1238,3 +1238,9 @@ main { min-width:0; }.surface{padding:42px clamp(20px,4vw,64px) 72px;max-width:1
 .mock-draft-setup textarea { display: block; width: 100%; resize: vertical; }
 .mock-draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .mock-draft-next { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
+
+.draft-research-table { overflow-x: auto; margin-top: 12px; }
+.draft-research-table table { width: 100%; text-align: left; border-collapse: collapse; }
+.draft-research-table th, .draft-research-table td { padding: .65rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.draft-research-table td p { max-width: 24rem; overflow-wrap: anywhere; }
+[aria-label="Draft research"] textarea { display: block; width: 100%; resize: vertical; }
