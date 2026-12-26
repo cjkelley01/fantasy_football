@@ -419,3 +419,13 @@ Record pick. The board, research and notes are browser-local and included
 in the validated session backup. See [operating instructions](USER_GUIDE.md#offline-mock-draft)
 and [draft readiness](BACKLOG.md#draft-and-preseason-readiness) for remaining
 official rules, preseason inputs, recommendation and handoff acceptance.
+
+The rules-aware draft view extends the same board with explicit configuration
+identity and revision, keeper occupancy, ordered stable pick ownership and
+source-separated research. The candidate comparison is deliberately triggered
+for one selected team, one available player and a matching projection source;
+editing the session or selection clears prior comparison visibility. Present
+current starter contribution, roster capacity and scarcity independently of
+complete-roster replacement. Use unavailable states for missing or incompatible
+evidence and structural-only comparisons. No automatic pick recommendation or
+official draft authority is inferred.

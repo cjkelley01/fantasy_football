@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {positionalReplacement,validateDraftNotes,validateDraftResearch} from "./lib/draftResearch";
-import type {DraftSession} from "./lib/mockDraft";
+import {draftedPlayers,type DraftSession} from "./lib/mockDraft";
 
 export function MockDraftResearch({session,commit,pin}:{
   session:DraftSession; commit:(next:DraftSession)=>boolean;pin:(id:string)=>void;
@@ -17,7 +17,7 @@ export function MockDraftResearch({session,commit,pin}:{
   const byId=new Map(research?.players.map(player=>[player.playerId,player]));
   const notes=new Map(session.researchNotes?.map(row=>[row.playerId,row.note]));
   const positions=[...new Set(research?.players.map(player=>player.position))].sort();
-  const drafted=new Set(session.picks);
+  const drafted=new Set(draftedPlayers(session));
   const pool=session.config.players;
   const filter=query.trim().toLowerCase();
   const rows=pool.filter(player=>(!position||byId.get(player.id)?.position===position)&&

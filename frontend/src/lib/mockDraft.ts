@@ -1,7 +1,9 @@
+import {validatePreseasonDatasets,type PreseasonDataset} from "./draftEvidence";
+import {livePicks,rosterFits,validateDraftRules,type DraftRules} from "./draftRules";
 import {validateDraftNotes,validateDraftResearch,type DraftNotes,type DraftResearch} from "./draftResearch";
 type Entry = {id:string;name:string};
-export type DraftConfig = {teams:Entry[];players:Entry[];pickOrder:string[]};
-export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[];research?:DraftResearch;researchNotes?:DraftNotes};
+export type DraftConfig = {teams:Entry[];players:Entry[];pickOrder:string[];rules?:DraftRules};
+export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[];research?:DraftResearch;researchNotes?:DraftNotes;preseasonDatasets?:PreseasonDataset[];ruleRevisions?:DraftRules[]};
 
 function record(value:unknown):Record<string,unknown> {
   if (!value || typeof value!=="object" || Array.isArray(value)) throw new Error("Expected an object.");
@@ -26,6 +28,12 @@ function entries(value:unknown,label:string,limit:number):Entry[] {
 
 export function configureMockDraft(value:unknown):DraftSession {
   const row=record(value),teams=entries(row.teams,"teams",32),players=entries(row.players,"players",1000);
+  if (Object.prototype.hasOwnProperty.call(row,"rules")) {
+    const rules=validateDraftRules(row.rules,{teams,players});
+    const pickOrder=livePicks(rules).map(p=>p.ownerTeamId);
+    if(row.pickOrder!==undefined&&JSON.stringify(row.pickOrder)!==JSON.stringify(pickOrder))throw new Error("Pick order conflicts with versioned rules.");
+    return {version:1,config:{teams,players,pickOrder,rules},picks:[],shortlist:[]};
+  }
   if (!Array.isArray(row.pickOrder) || !row.pickOrder.length || row.pickOrder.length>players.length)
     throw new Error("Supply a pick sequence with at least one pick and enough players to complete it.");
   const pickOrder=row.pickOrder.map(id),teamIds=new Set(teams.map(team=>team.id));
@@ -36,7 +44,9 @@ export function configureMockDraft(value:unknown):DraftSession {
 export function makeMockPick(session:DraftSession,playerId:string):DraftSession {
   if (session.picks.length>=session.config.pickOrder.length) throw new Error("The mock draft is complete.");
   if (!session.config.players.some(player=>player.id===playerId)) throw new Error("That player is outside the configured pool.");
-  if (session.picks.includes(playerId)) throw new Error("That player has already been drafted.");
+  if (draftedPlayers(session).includes(playerId)) throw new Error("That player has already been drafted.");
+  if(session.config.rules&&!rosterFits(session.config.rules,[...teamRoster(session,session.config.pickOrder[session.picks.length]),playerId]))
+    throw new Error("Selected player cannot fit the team's legal roster slots.");
   return {...session,picks:[...session.picks,playerId]};
 }
 
@@ -63,9 +73,46 @@ export function restoreMockDraft(value:unknown):DraftSession {
   const restored=Object.prototype.hasOwnProperty.call(row,"shortlist")?setMockShortlist(replayed,row.shortlist):replayed;
   if (Object.prototype.hasOwnProperty.call(row,"research")) restored.research=validateDraftResearch(row.research,restored.config.players);
   if (Object.prototype.hasOwnProperty.call(row,"researchNotes")) restored.researchNotes=validateDraftNotes(row.researchNotes,restored.config.players);
+  if(Object.prototype.hasOwnProperty.call(row,"preseasonDatasets")) restored.preseasonDatasets=validatePreseasonDatasets(row.preseasonDatasets,restored.config);
+  if(Object.prototype.hasOwnProperty.call(row,"ruleRevisions")){
+    if(!restored.config.rules||!Array.isArray(row.ruleRevisions)||row.ruleRevisions.length>10)throw new Error("Invalid retained rules revisions.");
+    const current=restored.config.rules;
+    const history=row.ruleRevisions.map(item=>validateDraftRules(item,restored.config));
+    for(const [index,prior] of history.entries()){
+      const next=history[index+1]??current;
+      if(prior.leagueId!==current.leagueId||prior.season!==current.season||next.previousRevision!==prior.revision)throw new Error("Broken retained rules revision lineage.");
+    }
+    restored.ruleRevisions=history;
+  }
   return restored;
 }
 
+export function draftedPlayers(session:DraftSession) {
+  return [...(session.config.rules?.keepers.map(k=>k.playerId)??[]),...session.picks];
+}
+export function teamRoster(session:DraftSession,teamId:string) {
+  return [...(session.config.rules?.keepers.filter(k=>k.teamId===teamId).map(k=>k.playerId)??[]),
+    ...session.picks.filter((_,i)=>session.config.pickOrder[i]===teamId)];
+}
 export function mockLedger({config,picks}:DraftSession) {
-  return picks.map((playerId,index)=>({pick:index+1,teamId:config.pickOrder[index],playerId}));
+  const live=config.rules?livePicks(config.rules):null;
+  const ordinals=new Map(config.rules?.picks.map((p,i)=>[p.id,i+1]));
+  return picks.map((playerId,index)=>({pick:live?ordinals.get(live[index].id)!:index+1,teamId:config.pickOrder[index],playerId,
+    ...(live?{pickId:live[index].id}:{})}));
+}
+
+export function reviseDraftRules(session:DraftSession,value:unknown):DraftSession {
+  const previous=session.config.rules;
+  if(!previous)throw new Error("Start a versioned rules session before revising rules.");
+  const rules=validateDraftRules(value,session.config);
+  if(rules.leagueId!==previous.leagueId||rules.season!==previous.season||rules.previousRevision!==previous.revision)
+    throw new Error("Revision must supersede the same league, season and revision.");
+  // Never reinterpret confirmed picks or keeper assignments.
+  const oldPrefix=livePicks(previous).slice(0,session.picks.length);
+  const newPrefix=livePicks(rules).slice(0,session.picks.length);
+  if(JSON.stringify(previous.picks.map(p=>[p.id,p.originalTeamId]))!==JSON.stringify(rules.picks.map(p=>[p.id,p.originalTeamId]))||
+    JSON.stringify(oldPrefix)!==JSON.stringify(newPrefix)||
+    JSON.stringify(previous.keepers)!==JSON.stringify(rules.keepers))throw new Error("Revision changes recorded pick or keeper identity.");
+  const next={...session,ruleRevisions:[...(session.ruleRevisions??[]),previous],config:{...session.config,rules,pickOrder:livePicks(rules).map(p=>p.ownerTeamId)}};
+  return restoreMockDraft(next);
 }
