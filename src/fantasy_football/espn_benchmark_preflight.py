@@ -65,6 +65,7 @@ def inventory_saved_benchmark(dataset: dict, expected_digest: str) -> dict:
         raise ValueError("Dataset source identities are ambiguous.")
     coverage = {name: Counter() for name in PARTITIONS}
     positions: dict[str, Counter] = {name: Counter() for name in PARTITIONS}
+    population_positions = {name: {} for name in PARTITIONS}
     source_roles: Counter = Counter()
     windows = {}
     seen = set()
@@ -115,6 +116,19 @@ def inventory_saved_benchmark(dataset: dict, expected_digest: str) -> dict:
                 "Dataset contains a nonfinite or invalid projection or actual."
             )
         counts = coverage[splits[sample]]
+        position_counts = population_positions[splits[sample]].setdefault(
+            row["position_id"], Counter()
+        )
+        for population in (counts, position_counts):
+            population["population"] += 1
+            population["pairs"] += 0
+            population["missing_both"] += projection is None and actual is None
+            population["missing_projection_only"] += (
+                projection is None and actual is not None
+            )
+            population["missing_actual_only"] += (
+                projection is not None and actual is None
+            )
         counts["rows"] += 1
         counts["missing_projection"] += projection is None
         counts["missing_actual"] += actual is None
@@ -139,6 +153,7 @@ def inventory_saved_benchmark(dataset: dict, expected_digest: str) -> dict:
                 "A pair falls outside the historical ESPN game-time evidence contract."
             )
         counts["pairs"] += 1
+        position_counts["pairs"] += 1
         positions[splits[sample]][row["position_id"]] += 1
 
     if set(windows) != set(splits) or any(
@@ -152,6 +167,7 @@ def inventory_saved_benchmark(dataset: dict, expected_digest: str) -> dict:
         "partitions": PARTITIONS,
         "coverage": coverage,
         "paired_positions": positions,
+        "population_by_position": population_positions,
         "source_role_rows": source_roles,
         "passes_proposed_pair_floor": all(
             count["pairs"] >= 500 for count in coverage.values()

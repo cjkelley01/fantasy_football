@@ -822,6 +822,14 @@ retention, accepted joint event precision and held-out empirical matchup
 evidence.
 The current fixture checks do not support any empirical accuracy claim.
 
+Track A reporting checks preserve frozen score calculations and selection
+criteria while adding position-level metrics, paired week-level CRPS,
+population exclusions, and monotonic elapsed time. Optional externally
+reviewed game membership supports descriptive leave-one-game-out
+sensitivity; incomplete grouping and two-week uncertainty remain
+inconclusive. See the [2026 evidence disposition and prospective gates](PROJECTION_ENGINE_PLAN.md#calibration-reporting-and-2026-evidence-disposition).
+No empirical execution or promotion follows from fixture verification.
+
 The game-time ESPN evaluator has synthetic checks for exact Normal metrics
 on signed and explicit-zero projections, separation of training and
 validation/final periods, pinned artifact identity, failure on insufficient

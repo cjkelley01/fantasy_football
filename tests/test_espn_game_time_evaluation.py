@@ -114,3 +114,53 @@ def test_bounded_candidates_reuse_existing_metrics_on_synthetic_scores():
     assert all(
         sum(result["pit_histogram_10"]) == len(targets) for result in metrics.values()
     )
+
+
+def test_subgroup_and_paired_metrics_preserve_exact_scores():
+    targets = (
+        _Observation(2025, 1, 1, 1, 0.0, 2.0, False),
+        _Observation(2025, 1, 2, 2, 3.0, 1.0, False),
+        _Observation(2025, 8, 1, 1, 5.0, 5.0, False),
+    )
+    exact = [evaluation._normal_metrics(row, ())[1] for row in targets]
+    reference = [value + 1 for value in exact]
+    report = evaluation._metrics(
+        (), targets, evaluation._normal_metrics, reference=reference
+    )
+    assert report["mean_crps"] == pytest.approx(sum(exact) / 3)
+    assert report["position_metrics"][1]["mae"] == 1
+    assert report["position_metrics"][1]["rmse"] == pytest.approx(sqrt(2))
+    assert report["position_metrics"][1]["mean_error"] == -1
+    assert report["position_metrics"][2]["mean_error"] == 2
+    assert report["position_metrics"][1]["intervals"][80]["coverage"] == 1
+    assert report["paired_crps"]["absolute_improvement"] == pytest.approx(1)
+    assert report["paired_crps"]["relative_improvement"] == pytest.approx(
+        1 / (sum(reference) / 3)
+    )
+    assert report["paired_week_crps"]["2025-1"]["pairs"] == 2
+    assert report["paired_week_crps"]["2025-8"][
+        "challenger_minus_incumbent_crps"
+    ] == pytest.approx(-1)
+    assert report["paired_uncertainty"]["status"] == "inconclusive"
+    assert report["paired_uncertainty"]["game_groups"] is None
+    assert report["elapsed_wall_seconds"] >= 0
+    assert evaluation._paired_summary([1.0], [0.0])["relative_improvement"] is None
+
+
+def test_game_sensitivity_reports_grouped_leave_out_and_incomplete_mapping():
+    rows = (
+        _Observation(2025, 1, 1, 1, 0.0, 0.0, False),
+        _Observation(2025, 1, 2, 1, 0.0, 0.0, False),
+        _Observation(2025, 1, 3, 1, 0.0, 0.0, False),
+    )
+    groups = {(2025, 1, 1): "A", (2025, 1, 2): "A", (2025, 1, 3): "B"}
+    report = evaluation._game_sensitivity(rows, [2, 4, 1], [1, 1, 2], groups)
+    assert report["game_groups"] == 2
+    assert report["leave_one_game_out_min"] == -1
+    assert report["leave_one_game_out_max"] == 2
+    assert report["confidence_interval"] is None
+    del groups[(2025, 1, 3)]
+    assert (
+        evaluation._game_sensitivity(rows, [2, 4, 1], [1, 1, 2], groups)["status"]
+        == "inconclusive"
+    )
