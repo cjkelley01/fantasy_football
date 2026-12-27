@@ -440,3 +440,10 @@ inputs change, allow cooperative cancellation, and retain only completed
 local work. The existing shortlist and staging controls preserve explicit
 pick confirmation. No passive analysis, network writes or draft forecasting
 probabilities. [Operating instructions](USER_GUIDE.md#next-pick-guidance).
+
+The draft-to-season handoff view displays exact selected saved-source identity,
+operator-supplied mappings and temporal lineage, team-level reconciliation
+and independent preseason compatibility. Unresolved ownership or authority
+blocks handoff eligibility. The downloadable receipt remains private;
+explicit navigation to the unchanged selected snapshot rechecks eligibility
+and uses existing Home/My Team routes. [Operator procedure](USER_GUIDE.md#draft-to-season-roster-handoff).

@@ -40,6 +40,7 @@ from fantasy_football.app.contracts import (
     CandidateDetail,
     CandidateQueryPage,
     CompletedStateDetail,
+    DraftRosterEvidence,
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
@@ -343,6 +344,12 @@ def create_app(
         return current.inspect_snapshot(
             SnapshotSelector(snapshot_id=snapshot_id, league_id=league_id, season=season)
         )
+
+    @app.get("/api/v1/snapshots/{snapshot_id}/draft-roster-evidence", response_model=DraftRosterEvidence)
+    def draft_roster_evidence(
+        snapshot_id: str, current: ApplicationService = Depends(dependency),
+    ) -> DraftRosterEvidence:
+        return current.draft_roster_evidence(SnapshotSelector(snapshot_id=snapshot_id))
 
     @app.get("/api/v1/snapshots/{snapshot_id}/teams/{team_id}/weekly-lineup", response_model=WeeklyLineupDecision)
     def weekly_lineup(snapshot_id: str, team_id: int, response: Response,

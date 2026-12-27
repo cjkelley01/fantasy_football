@@ -1,3 +1,4 @@
+import type {DraftRosterEvidence} from "./draftHandoff";
 import type {
   ApiErrorEnvelope,
   BackgroundRunRecord,
@@ -87,6 +88,7 @@ export const api = {
   snapshots: (signal?: AbortSignal) => getJson<readonly SnapshotSummary[]>("/api/v1/snapshots", signal),
   weeklyLineup: (snapshotId: string, teamId: number, signal?: AbortSignal) =>
     getJson<WeeklyLineupDecision>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}/teams/${teamId}/weekly-lineup`, signal),
+  draftRosterEvidence: (snapshotId:string,signal?:AbortSignal)=>getJson<DraftRosterEvidence>("/api/v1/snapshots/"+encodeURIComponent(snapshotId)+"/draft-roster-evidence",signal),
   snapshot: (snapshotId: string, signal?: AbortSignal) =>
     getJson<SnapshotSummary>(`/api/v1/snapshots/${encodeURIComponent(snapshotId)}`, signal),
   sharedForecast: (snapshot: SnapshotSummary, signal?: AbortSignal) =>

@@ -1,3 +1,5 @@
+import {DraftHandoffWorkspace} from "./DraftHandoffWorkspace";
+import type {SnapshotSummary} from "./types/api";
 import {useState} from "react";
 import {DraftGuidanceWorkspace} from "./DraftGuidanceWorkspace";
 import {DraftEvidenceWorkspace} from "./DraftEvidenceWorkspace";
@@ -19,7 +21,7 @@ function recover() {
   }
 }
 
-export function MockDraftWorkspace() {
+export function MockDraftWorkspace({snapshot,openHandoff}:{snapshot?:SnapshotSummary;openHandoff?:(destination:"home"|"team")=>void}={}) {
   const [initial]=useState(recover);
   const [session,setSession]=useState(initial.session);
   const [error,setError]=useState(initial.error);
@@ -111,6 +113,7 @@ export function MockDraftWorkspace() {
         })}</ol>:<p>Pin players from the available pool to set your own target order.</p>}
       </section>
       <MockDraftResearch key={"research-"+JSON.stringify(session.config.players)} session={session} commit={next=>commit(()=>next,false)} pin={id=>updateShortlist([...session.shortlist,id])}/>
+      <DraftHandoffWorkspace session={session} snapshot={snapshot} commit={next=>commit(()=>next,false)} open={openHandoff}/>
       <DraftGuidanceWorkspace session={session} pin={id=>updateShortlist([...session.shortlist,id])} stage={setPick}/>
       <DraftEvidenceWorkspace key={"evidence-"+JSON.stringify(session.config.players)} session={session} commit={build=>commit(build)} pin={id=>updateShortlist([...session.shortlist,id])}/>
       <div className="mock-draft-grid">
