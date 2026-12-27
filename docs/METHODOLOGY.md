@@ -1090,3 +1090,50 @@ These counts describe the selected team's conditional
 state, not independent additive positional shortages or league-wide pick
 probabilities. No player fills more than one slot. Signed and zero points
 remain valid; missing projections are unavailable, not zeros.
+
+### Objective-aware next-pick guidance and conditional lookahead
+
+Guidance uses the current owned live pick, immutable confirmed board,
+versioned rules and a nominated compatible season-total projection source.
+The earlier static assignment defines marginal starter contribution and
+completed-roster replacement. Scarcity and flexibility expose remaining
+capacity, jointly fillable starter count, legal additions and disjoint
+eligibility-set supply and unfilled demand after a hypothetical selection;
+there is no composite score or scalar scarcity/flexibility ranking. Numeric
+values are unavailable when compatible projection evidence is missing.
+Structural-only comparison is available without a projection source.
+Compare numeric scalar metrics using the same source, scoring, season,
+board and candidate scope. Ties use stable player-ID order for display.
+
+For current candidate a, preserve the accepted static candidate-required
+completion C_require(a). Clone the board and record a hypothetically.
+Replay intervening live picks up to the same team's next owned, unconsumed
+pick under the selected deterministic scenario. Each selection passes the
+existing roster/ownership check or blocks. Fixed sequences must specify each
+stable intervening pick in order; unavailable or illegal selections block
+that branch. Ranked policies require a complete explicit order of the
+initially available pool for each intervening owner, either a supplied
+compatible ranking dataset (ascending rank, equal rank by ascending player
+ID) or a manager-supplied ordered list. No missing-rank substitute or
+probability interpretation. Confirmed picks and keepers never change.
+
+For each legal evaluated next-pick choice b, require both owned selections
+plus the prior roster in the same complete-slot assignment, using the
+remaining available pool after both choices and the intervening picks.
+L_s(a) is the maximum observed compatible completed-roster score in scenario
+s over evaluated b. The static completion loss is O_s(a) = C_require(a) -
+L_s(a). It is a loss under the declared intervening-pick scenario and
+evaluated next-pick scope, not an individual passing-on-player cost. An
+exhaustive legal second-pick scan, full evaluation and no unresolved
+projection/completion evidence are required for a resolved value. Infeasible
+completions are excluded explicitly. A best observed score from partial
+evaluation is a lower bound on the unrestricted scenario optimum and the
+corresponding static completion loss is an upper bound when the reference
+is available. No reference or observed completion means unavailable loss.
+Compare resolved scenario values only within the same policy, source and
+board; differences among observed partial values are descriptive rather than
+resolved comparative differences. Scalar ordering places resolved metrics
+first, then separately labeled bounds, then unavailable. The user can
+inspect complete paths and choose a different objective. Season totals
+remain static roster evidence; probabilities, validated weekly or title
+utility, opponent behavior and universal recommendations remain unsupported.

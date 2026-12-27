@@ -942,3 +942,26 @@ the existing implementation. Require full equality of candidate coverage,
 eligibility, completion, exact scores, order, source and analytical
 identity. Review elapsed time, CPU and resource observations before
 adopting changes.
+
+### Synthetic draft guidance acceptance
+
+Fixture coverage exercises the hand-checkable current versus completed
+roster objective, shared flex, keeper eligibility, consecutive owned picks,
+no subsequent owned pick, traded-pick conditional preference reversal,
+blocked fixed selection, missing and tied ranks, zero/signed/missing
+projections, partial second-pick bounds, cancellation and ledger/backup
+preservation. The small two-slot exhaustive oracle enumerates remaining
+legal next-player combinations and matches completed values.
+
+Three repeated local built-browser observations on a synthetic 300-player,
+12-team, 15-slot pool after 36 confirmed picks produced 242 assignments,
+12,000 feasibility checks, 180 second-pick attempts, 12 completed preliminary
+comparisons, 30 branches with observed values and 36 incomplete branches
+with zero resolved unrestricted branches. All stopped at the feasibility
+ceiling. Observed evaluation times were 233.3, 227.3 and 231.4 ms; these are
+local fixture observations, not target-host acceptance or latency
+percentiles. The synthetic browser journey verified cancellation,
+stale-result suppression, restore/reload, explicit stage/pick/undo and
+zero network writes. No analytical paths or authentic workload ran.
+The provisional ceilings and all official rules, preseason, recommendation
+validity, live draft/host recovery and release gates remain separate.

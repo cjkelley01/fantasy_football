@@ -607,3 +607,33 @@ configuration, pick ledger, and shortlist order. Paste a saved backup to preview
 restoring. Confirming the preview replaces this browser's current mock
 session. Clearing browser storage removes the session. This workspace does not
 apply league rules, update ESPN or hand off official rosters.
+
+### Next-pick guidance
+
+In a rules-aware mock board, choose a compatible projection source (or
+structural comparison only), the objective and current/next-pick candidate
+scopes. Nominate initially available player IDs, use explicitly selected
+shortlist targets, or screen on a complete supplied ranking. Do not mistake
+source order for a predicted draft order. Select **Conditional opponent
+scenarios** and prepare a fixed or ranked template. Fill every intervening
+pick for fixed scenarios; for ranked scenarios supply each intervening
+team's source ranking ID or a complete explicit ordered player-ID list
+(kind ordered, playerIds array). Equal source ranks use player ID order.
+An empty scenario list requests immediate comparisons only.
+
+Choose **Evaluate next-pick guidance** explicitly. Inspect preliminary
+contribution, completion value, scarcity and flexibility separately, then
+expand each scenario for the intervening and next-pick selections. Select
+the scenario when ordering by a conditional objective. Resolved values
+precede bounded observed values; scarcity and flexibility have no scalar
+ordering. All results describe the evaluated scope. Incomplete future
+value is a lower bound, and its static completion loss an upper bound
+when a compatible reference exists. Neither estimates probability of
+availability or the cost of passing on an individual player.
+
+Cancel guidance to retain completed local work and explicit incomplete
+coverage. Changing the board, projection source, objective, candidate
+scope or scenario assumptions invalidates the previous display. Pin or
+stage an available candidate as desired; only **Record pick** confirms that
+selection. Guidance never changes the confirmed ledger. Official 2027
+configuration and preseason evidence remain separately gated.
