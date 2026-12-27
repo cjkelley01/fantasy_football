@@ -71,7 +71,12 @@ def prior(week, state="played", counts=(0, 0, 0), team="A", points=None):
         Fraction(1, 2) if state == "played" else Fraction(0),
         evidence(enrolled.game.day + timedelta(days=1)),
     )
-    return Prior(enrolled, enrolled.members[0], label, (30, 20, 20), label.evidence)
+    return Prior(
+        enrolled,
+        enrolled.members[0],
+        label,
+        TeamHistory(enrolled.game, team, (30, 20, 20), True, label.evidence),
+    )
 
 
 def test_enrollment_denominator_distinguishes_missing_inactive_unused_and_zero_played():
@@ -246,10 +251,16 @@ def test_catalog_metadata_audit_excludes_protected_years_and_never_selects_outco
     path = tmp_path / "fixture.sqlite3"
     with sqlite3.connect(path) as db:
         db.execute(
-            "CREATE TABLE roster_week(season,week,game_type,position,gsis_id,status)"
+            "CREATE TABLE roster_week(season,week,game_type,position,gsis_id,status,source_name,source_line,team)"
         )
         db.execute(
-            "INSERT INTO roster_week VALUES(2020,1,'REG','QB','p','ACT'),(2024,1,'REG','QB','p','ACT')"
+            "INSERT INTO roster_week VALUES(2020,1,'REG','QB','p','ACT','r',1,'A'),(2024,1,'REG','QB','p','ACT','r',2,'A')"
+        )
+        db.execute(
+            "CREATE TABLE games(season,week,game_id,home_team,away_team,game_type)"
+        )
+        db.execute(
+            "INSERT INTO games VALUES(2020,1,'g','A','B','REG'),(2024,1,'protected','A','B','REG')"
         )
         db.execute("CREATE TABLE snaps(season,game_type,position,pfr_player_id)")
         db.execute("INSERT INTO snaps VALUES(2020,'REG','QB','pfr')")
@@ -259,6 +270,8 @@ def test_catalog_metadata_audit_excludes_protected_years_and_never_selects_outco
         digest = file_digest(stream, "sha256").hexdigest()
     report = audit(path, digest)
     assert report["roster_coverage"] == [(2020, "QB", 1, 1)]
+    assert report["candidate_game_coverage"] == [(2020, "QB", 1, 0, 0, 0, 1)]
+    assert report["qualified_evaluation_rows"] == 0
     assert not report["outcome_values_read"]
     with pytest.raises(ValueError, match="digest"):
         audit(path, "0" * 64)
@@ -308,8 +321,7 @@ def test_position_specific_features_retain_common_channel_units(position, index)
                 previous_enrollment,
                 previous_member,
                 previous_label,
-                row.team_counts,
-                row.team_evidence,
+                row.team_history,
             )
         )
     status, features = prepare_features(
@@ -318,3 +330,33 @@ def test_position_specific_features_retain_common_channel_units(position, index)
     assert status == "prepared"
     assert features.conditional_opportunities[index] == 4
     assert features.participation == 1
+
+
+def test_prior_team_totals_require_exact_settled_game_and_team():
+    row = prior(1, counts=(1, 2, 3))
+    for bad in (
+        replace(
+            row.team_history,
+            game=game(2),
+            evidence=evidence(game(2).day + timedelta(days=1)),
+        ),
+        replace(row.team_history, team="B"),
+        replace(row.team_history, settled=False),
+    ):
+        with pytest.raises(ValueError, match="Invalid joined prior identity"):
+            replace(row, team_history=bad)
+    with pytest.raises(ValueError, match="Invalid team-game opportunity evidence"):
+        replace(row.team_history, evidence=evidence(row.enrollment.game.day))
+    target = enrollment(8)
+    history = tuple(prior(i) for i in range(1, 7))
+    late = replace(
+        history[-1],
+        team_history=replace(
+            history[-1].team_history, evidence=evidence(target.game.day)
+        ),
+    )
+    status, features = prepare_features(
+        target, target.members[0], (*history[:-1], late), window=4, retrospective=False
+    )
+    assert status == "prepared"
+    assert features.conditional_shares is None

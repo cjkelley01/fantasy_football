@@ -241,8 +241,7 @@ class Prior:
     enrollment: Enrollment
     member: Member
     label: Label | None
-    team_counts: Counts
-    team_evidence: Evidence | None = None
+    team_history: TeamHistory | None = None
 
     def __post_init__(self):
         if (
@@ -252,13 +251,23 @@ class Prior:
                 self.label.game != self.enrollment.game
                 or self.label.member != self.member
             )
-            or len(self.team_counts) != len(CHANNELS)
-            or any(x is not None and not valid_count(x) for x in self.team_counts)
+            or self.team_history is not None
+            and (
+                self.team_history.game != self.enrollment.game
+                or self.team_history.team != self.member.team
+                or not self.team_history.settled
+            )
         ):
             raise ValueError("Invalid joined prior identity.")
-        if self.label is not None and any(
-            x is not None and total is not None and x > total
-            for x, total in zip(self.label.counts, self.team_counts, strict=True)
+        if (
+            self.label is not None
+            and self.team_history is not None
+            and any(
+                x is not None and total is not None and x > total
+                for x, total in zip(
+                    self.label.counts, self.team_history.counts, strict=True
+                )
+            )
         ):
             raise ValueError("Player opportunities exceed team total.")
 
@@ -345,13 +354,13 @@ def prepare_features(
             numerator = tuple(sum(p.label.counts[i] for p in played) for i in range(3))
             means = tuple(Fraction(n, len(played)) for n in numerator)
             if all(
-                all(x is not None for x in p.team_counts)
-                and p.team_evidence is not None
-                and p.team_evidence.available(enrollment.cutoff, retrospective)
+                p.team_history is not None
+                and all(x is not None for x in p.team_history.counts)
+                and p.team_history.evidence.available(enrollment.cutoff, retrospective)
                 for p in played
             ):
                 denominator = tuple(
-                    sum(p.team_counts[i] for p in played) for i in range(3)
+                    sum(p.team_history.counts[i] for p in played) for i in range(3)
                 )
                 shares = tuple(
                     Fraction(n, d) if d else None

@@ -1932,10 +1932,10 @@ authenticate same-day cutoff. External review references are required
 inputs, not independently authenticated by this module.
 
 prepare_features accepts already joined historical enrollments/labels and
-separate team-count evidence, selects a four/eight-game exact prior window
+optional settled TeamHistory bound to the exact prior game and player team, selects a four/eight-game exact prior window
 under the earlier-week/seven-day embargo, rejects ambiguous or incomplete
 selected participation histories, and keeps unavailable conditional
-features null. Reviewed mode enforces observation-before-cutoff;
+features null. Team evidence must be postgame; reviewed mode enforces observation-before-cutoff;
 retrospective mode is explicitly flagged. prepare_team_context selects
 prior four own-team and opponent games and joins prior opponent-faced
 totals by the same game. allocate_opportunities uses exact rational
