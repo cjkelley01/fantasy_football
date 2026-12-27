@@ -965,3 +965,18 @@ stale-result suppression, restore/reload, explicit stage/pick/undo and
 zero network writes. No analytical paths or authentic workload ran.
 The provisional ceilings and all official rules, preseason, recommendation
 validity, live draft/host recovery and release gates remain separate.
+
+### Participation-conditioned research preparation
+
+Synthetic checks cover independent population denominators, absent versus
+inactive/dressed-unused/played-zero labels, exact membership/affiliation
+joins, delayed and retrospective evidence, latest-window embargo without
+backfill, role and snap context, explicit zero and missing channels,
+conservative team/opponent joins and exact opportunity conservation and
+signed full-PPR distribution composition. The metadata audit uses only
+2020?2023 roster and snap identity fields; 2024?2025 outcomes are not
+selected. These checks establish preparation semantics, not empirical
+predictive performance or a complete prospective population. The
+[staged comparison proposal](PROJECTION_ENGINE_PLAN.md#participation-conditioned-independent-forecasting-preparation)
+requires reviewed enrollment/labels, frozen cohorts, separate execution
+authorization and independently protected final evidence.
