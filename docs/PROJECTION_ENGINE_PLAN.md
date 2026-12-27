@@ -593,3 +593,164 @@ without assuming their method; static draft roster comparisons are a separate
 contract. The retained 2026 Track A qualification and Track B participation
 research remain independently gated. No preseason fitting, acquisition or
 evaluation is authorized by this planning section.
+
+### Participation-conditioned independent forecasting preparation
+
+Track B now separates enrollment, settled participation, conditional
+opportunities, conditional production and unconditional outcome distribution.
+The [offline preparation primitives](../src/fantasy_football/nfl_participation_research.py)
+accept independently reviewed cutoff population and later label evidence;
+source IDs and review references remain externally verified inputs. No
+model fitting or evaluation entry point is provided. The separate
+[metadata audit](../src/fantasy_football/nfl_participation_audit.py) reads
+only roster and snap identity metadata for 2020?2023. Its pinned catalog
+SHA-256 is 7fb3998ad6f67b723eef9c5e754e364911ded74e63d6633559dc3fbfe24fa38f,
+matching the accepted Protocol v1 freeze. The 2024?2025 outcome rows and
+protected final evaluation remain unopened.
+
+| Season | QB roster rows | RB | WR | TE |
+| --- | ---: | ---: | ---: | ---: |
+| 2020 | 1859 | 3289 | 5233 | 2832 |
+| 2021 | 1916 | 3499 | 5401 | 3109 |
+| 2022 | 1844 | 3383 | 5502 | 2878 |
+| 2023 | 1812 | 3249 | 5413 | 2930 |
+
+Of these 54,149 roster-week rows, 42 lack GSIS identities (18 TE,
+2 RB and 22 WR). No duplicate identified player-week key was found in
+this position scope. All 2,698 QB, 6,680 RB, 11,075 WR and 6,569 TE
+snap records in scope map through the existing PFR crosswalk. These
+are records and identity joins, not confirmed complete pregame player
+pools or participation labels. Roster statuses include active, inactive,
+practice/development, reserves and released players; the revised weekly
+status field has no historical cutoff timestamp or complete dress/unused
+label. Snap row presence cannot prove inactive versus dressed-unused
+for absent rows. The catalog contains historical attempts, carries,
+targets, production/scoring components, team totals, schedules, rosters
+and snaps but not authenticated historical membership/availability
+vintages. No eligible prospective cohort is established.
+
+**Preparation contract.** Enroll each scheduled team-game's complete
+cutoff player pool before reading its labels, using stable game/player/team
+identity, explicit affiliation and position, and reviewed source identity
+and UTC observation time. Both teams must have complete independently
+reviewed source populations for prospective evaluation. Date-only
+schedule evidence permits only a conservative earlier-UTC-day cutoff
+before the first game date. Same-day kickoff forecasting needs verified
+UTC schedules and a new reviewed cutoff contract. A retrospective source
+can support explicitly labeled feature research, never prospective
+authentication. A player is enrolled independently of appearance/outcome.
+QB, RB, WR and TE are modeled; other enrolled players remain counted as
+unmodeled. Settled labels distinguish inactive, dressed unused, played
+(including played with explicit zero opportunities) and unresolved.
+Played means any game snap, not positive offensive usage. Require
+postgame source evidence, consistent affiliation and separate explicit
+counts/components; absent rows, incomplete labels and unknown values
+remain unresolved. A zero conditional denominator withholds efficiency
+or shares; signed production is preserved. Explicit nonparticipation
+may have independently observed zero production, never inferred from
+a missing stat row. Counts precede filtering: enrolled supported players,
+missing/unresolved participation, independently reviewed labels, played,
+inactive, dressed unused, played-zero-usage, missing counts/components,
+unsupported positions. Audit completely disjoint player identities and
+team opportunity conservation.
+
+Select latest eight prior enrolled same-position games, four-game
+sensitivity, strictly earlier season/week and dates earlier than first
+target-week date minus seven days. Validate selected rows after
+selection; do not backfill missing labels. Use only bytes observed by
+prediction cutoff in reviewed-vintage mode; retrospective feature mode
+discloses the revision limitation. Record prior identities, played
+frequency, conditional channel means (attempts/carries/targets), pooled
+conditional team shares where team totals are time-valid, conditional
+yards per opportunity, receptions per target, receiving yards per
+reception, non-yard scoring component means and snap-share features.
+Separate missing denominators. The last two enrolled game snap means
+minus older mean measure role change, requiring explicit snap shares
+including known nonparticipation zeros. Track most recent team change
+and same-team history count; position-mixed history is withheld. Team
+context uses last four own and opponent games with the same embargo,
+including opponent-familiar faced totals joined to the other team in
+that prior game; no realized target team volume. This preserves feature
+and label separation.
+
+**Proposed staged comparison, not authorized for scoring.** Pin the
+complete enrollment and label artifacts, exact code/catalog/metadata
+digests, source review, feature and cohort identities, environment and
+exclusive session receipt before any scored study. Use 2020?2022 for
+development and 2023 as reused validation only if a reviewed historical
+retrospective population and complete settled labels can actually be
+established; no pregame claim follows. If unavailable, use a new
+prospectively collected cohort under a separately approved 2027 enrollment
+and protected evaluation design. No 2024?2025 or final holdout scoring.
+
+1. Participation incumbent: equal-weight played fraction over selected
+   enrolled histories. Report Brier, log score with explicitly predeclared
+   boundary treatment (unbounded log loss for impossible realized events),
+   reliability, zero/positive participation, position and weekly counts,
+   and common cohort coverage. A proposed challenger is L2-penalized
+   logistic regression with intercept unpenalized and penalty 0.10 on
+   standardized coefficients under mean negative log likelihood, using
+   only participation fraction, last-two played count, mean snap share,
+   recent snap delta, team change and same-team count. Fit scaling on
+   training only, drop constant features, exclude missing on a common
+   predeclared feature cohort. Separate continuation decision: at least
+   0.005 absolute and 2% relative validation Brier improvement, no more than 0.02 increase in row-weighted absolute reliability error
+   or 0.05 increase in absolute populated-bin error using fixed width-0.1
+   probability bins (minimum 50 matched rows per bin), and lower weekly
+   Brier in at least two-thirds of comparable weeks. Thresholds require
+   independent approval before scoring.
+2. Opportunity incumbent: direct equal-weight prior usage mean on
+   complete enrolled histories (explicit zeros), with the existing
+   observed-participation rolling benchmark separately reported on its
+   matched conditional cohort. Compare played-state opportunity means
+   and team-linked conditional shares times participation probability.
+   Team-volume control is prior four-game own mean; no new opponent
+   volume challenger is implied by Protocol v1. Allocate each team
+   channel by unconditional expected shares (p times conditional share),
+   require nonnegative values and exact conservation with remainder.
+   If modeled shares exceed one, withhold allocation and count failure;
+   no silent normalization or removal based on outcomes. Report all
+   attempted team/player coverage and remainder. Primary channels:
+   QB attempts/carries, RB carries/targets, WR and TE targets/carries;
+   other channels retained explicitly for accounting. A later bounded
+   challenger may use ridge residuals over the existing rolling usage
+   incumbent, context, snap change, role and affiliation, fixed 0.10
+   regularization under mean squared loss with training-only standardized
+   features and unpenalized intercept. Nonnegative count output and
+   conservation require a reviewed exact constraint rule before execution.
+   Score unconditional and played-only opportunity errors independently: MAE,
+   RMSE, bias, zero/positive, paired row/week variation. Proposed screen
+   0.50 attempts, 0.25 carries or 0.15 targets absolute and 2% relative
+   MAE gain by position/channel, at most 2% RMSE loss and lower weekly
+   MAE in at least two-thirds of comparable weeks. Coverage must not
+   decline through target-dependent exclusion.
+3. Only after opportunity continuation, propose component production and
+   distribution evaluation. The initial reference is equal-weight rolling
+   full-PPR points; a played-state distribution may use complete joint
+   prior opportunity/production atoms, with a separate nonparticipation
+   zero atom. The implemented composer uses exact rational weights and
+   the audited signed full-PPR transform, preserving explicit events and
+   unusual production; it does not fit or sample a distribution. Compare
+   MAE, signed error, CRPS, zero calibration, tails and coverage/width
+   separately from opportunity accuracy. Production and dependence
+   candidate definitions require their own review.
+
+Use paired comparison on identical admitted rows within each stage and
+position/window, and report coverage before target filtering. Use
+whole-week dependence-aware diagnostics; reused 2023 outcomes cannot
+establish superiority. Proposed minimum per position/window is 500 common validation rows, with
+at least 50 played and 50 nonplayed rows for participation, and at least
+12 comparable validation week groups with 20 common rows per group for a
+weekly continuation claim. Sparse bins or inadequate exposure are
+inconclusive, not a reason to change the cohort. Adequacy and power must
+be independently reviewed using frozen counts before scoring; insufficient
+coverage is a no-go.
+Propose at most one supervised attempt per separately approved stage,
+one worker, five minutes, 512 MiB recorded peak working memory, 40,000
+unique labeled player-games, 100 MiB new private artifacts, no retries
+or network acquisition. A separate final prospective cohort, source and
+league scoring reconciliation, distributional/decision and operational
+acceptance, versioned promotion and rollback remain necessary before
+production use. No model fitting or comparison is authorized by this
+preparation increment. ESPN and equal-weight research incumbents remain
+in force; Track A qualification is independent.

@@ -4,8 +4,8 @@ import {draftIdentity,reconcileDraft,validateHandoffInputs,type DraftRosterEvide
 import type {DraftSession} from "./lib/mockDraft";
 import type {SnapshotSummary} from "./types/api";
 
-export function DraftHandoffWorkspace({session,snapshot,commit,open}:{
-  session:DraftSession;snapshot?:SnapshotSummary;commit:(next:DraftSession)=>boolean;open?:(destination:"home"|"team")=>void;
+export function DraftHandoffWorkspace({session,snapshot,isCurrent,commit,open}:{
+  session:DraftSession;snapshot?:SnapshotSummary;isCurrent:(expected:DraftSession)=>boolean;commit:(expected:DraftSession,inputs:NonNullable<DraftSession["handoffInputs"]>)=>boolean;open?:(destination:"home"|"team")=>void;
 }){
   const [payload,setPayload]=useState(()=>session.handoffInputs?JSON.stringify(session.handoffInputs,null,2):"");
   const [error,setError]=useState("");
@@ -26,12 +26,12 @@ export function DraftHandoffWorkspace({session,snapshot,commit,open}:{
     if(!destination)setChecked(undefined);
     try{
       const value=await api.draftRosterEvidence(snapshot.snapshot_id,controller.signal);
-      if(controller.signal.aborted||currentKey.current!==key)return;
+      if(controller.signal.aborted||currentKey.current!==key||!isCurrent(session))return;
       if(value.snapshot_id!==snapshot.snapshot_id||value.canonical_sha256!==snapshot.canonical_sha256)throw new Error("Saved snapshot response identity differs from selected evidence.");
       setOfficial({key:context,value});
       if(prepare){
         const sha=await draftIdentity(session);
-        if(controller.signal.aborted||currentKey.current!==key)return;
+        if(controller.signal.aborted||currentKey.current!==key||!isCurrent(session))return;
         setPayload(JSON.stringify({draftSha256:sha,snapshotId:value.snapshot_id,canonicalSha256:value.canonical_sha256,
           teams:session.config.teams.map(t=>({draftId:t.id,officialId:null})),
           players:session.config.players.filter(p=>session.picks.includes(p.id)||session.config.rules!.keepers.some(k=>k.playerId===p.id)).map(p=>({draftId:p.id,officialId:null})),
@@ -42,14 +42,14 @@ export function DraftHandoffWorkspace({session,snapshot,commit,open}:{
       }
       const inputs=validateHandoffInputs(JSON.parse(payload));
       const next=await reconcileDraft(session,value,inputs);
-      if(controller.signal.aborted||currentKey.current!==key)return;
+      if(controller.signal.aborted||currentKey.current!==key||!isCurrent(session))return;
       if(destination){
         if(!receipt||next.receiptSha256!==receipt.receiptSha256||!next.eligibleForIndependentAcceptance){
           setChecked({key,receipt:next});throw new Error("Handoff evidence changed. Review the new reconciliation before navigating.");
         }
         open?.(destination);
-      }else if(commit({...session,handoffInputs:inputs}))setChecked({key,receipt:next});
-    }catch(reason){if(!controller.signal.aborted&&currentKey.current===key)setError(reason instanceof Error?reason.message:"Handoff evidence unavailable.");}
+      }else if(commit(session,inputs))setChecked({key,receipt:next});
+    }catch(reason){if(!controller.signal.aborted&&currentKey.current===key&&isCurrent(session))setError(reason instanceof Error?reason.message:"Handoff evidence unavailable.");}
     finally{if(active.current===controller){active.current=null;setBusy(false);}}
   }
   return <section className="scenario-analysis" aria-label="Draft-to-season handoff">

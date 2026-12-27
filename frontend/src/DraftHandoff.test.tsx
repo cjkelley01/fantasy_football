@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import {webcrypto} from "node:crypto";
-import {render,screen,within} from "@testing-library/react";
+import {act,fireEvent,render,screen,within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {api} from "./lib/api";
 import {configureMockDraft,makeMockPick,restoreMockDraft} from "./lib/mockDraft";
@@ -84,5 +84,32 @@ test("explicit saved handoff rechecks before navigation; passive reload submits 
  view.unmount();render(<MockDraftWorkspace snapshot={snapshot} openHandoff={navigate}/>);
  expect(get).toHaveBeenCalledTimes(count);
  expect(JSON.parse(localStorage.getItem("fantasyos-offline-mock-draft-v1")!).picks).toEqual(["r2"]);
+ get.mockRestore();
+});
+
+
+test("delayed reconciliation preserves newer session and explicit restore replaces draft inputs",async()=>{
+ const {session,inputs}=await fixture();
+ const storageKey="fantasyos-offline-mock-draft-v1";
+ const user=userEvent.setup();
+ let resolve!:(value:DraftRosterEvidence)=>void;
+ const get=vi.spyOn(api,"draftRosterEvidence").mockImplementation(()=>new Promise(done=>{resolve=done;}));
+ const snapshot={snapshot_id:"saved",canonical_sha256:hash,league_id:9,season:2027,retrieval_finished_at_utc:official.retrieval_finished_at_utc,players:[]} as unknown as SnapshotSummary;
+ localStorage.setItem(storageKey,JSON.stringify({...session,shortlist:["r1"],handoffInputs:inputs}));
+ render(<MockDraftWorkspace snapshot={snapshot}/>);
+ const field=()=>screen.getByRole("textbox",{name:"Handoff evidence JSON"}) as HTMLTextAreaElement;
+ await user.click(screen.getByRole("button",{name:"Reconcile saved roster"}));
+ await user.click(screen.getByRole("button",{name:"Remove R1 (r1) from shortlist"}));
+ await act(async()=>{resolve(official);});
+ expect(JSON.parse(localStorage.getItem(storageKey)!).shortlist).toEqual([]);
+ expect(screen.queryByRole("region",{name:"Roster reconciliation receipt"})).not.toBeInTheDocument();
+ fireEvent.change(field(),{target:{value:"unsaved input"}});
+ const replacement={...inputs,preseasonSourceId:null,temporal:{completedAtUtc:null,checkedThroughUtc:null,disposition:"unknown",evidence:null}};
+ await user.click(screen.getByText("Back up or restore a mock session"));
+ fireEvent.change(screen.getByLabelText("Saved mock session JSON"),{target:{value:JSON.stringify({...session,handoffInputs:replacement})}});
+ await user.click(screen.getByRole("button",{name:"Preview session backup"}));
+ await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
+ expect(JSON.parse(field().value)).toEqual(replacement);
+ expect(get).toHaveBeenCalledTimes(1);
  get.mockRestore();
 });

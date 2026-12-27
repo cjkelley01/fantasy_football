@@ -1,6 +1,6 @@
 import {DraftHandoffWorkspace} from "./DraftHandoffWorkspace";
 import type {SnapshotSummary} from "./types/api";
-import {useState} from "react";
+import {useRef,useState} from "react";
 import {DraftGuidanceWorkspace} from "./DraftGuidanceWorkspace";
 import {DraftEvidenceWorkspace} from "./DraftEvidenceWorkspace";
 import {livePicks} from "./lib/draftRules";
@@ -24,6 +24,8 @@ function recover() {
 export function MockDraftWorkspace({snapshot,openHandoff}:{snapshot?:SnapshotSummary;openHandoff?:(destination:"home"|"team")=>void}={}) {
   const [initial]=useState(recover);
   const [session,setSession]=useState(initial.session);
+  const currentSession=useRef(session);
+  const [restoreVersion,setRestoreVersion]=useState(0);
   const [error,setError]=useState(initial.error);
   const [search,setSearch]=useState("");
   const [pick,setPick]=useState("");
@@ -31,7 +33,7 @@ export function MockDraftWorkspace({snapshot,openHandoff}:{snapshot?:SnapshotSum
   function reset() {
     try {
       localStorage.removeItem(storageKey);
-      setSession(undefined);setPick("");setSearch("");setError("");setResetPending(false);
+      currentSession.current=undefined;setSession(undefined);setPick("");setSearch("");setError("");setResetPending(false);
     } catch(reason) {
       setError(errorMessage(reason));
     }
@@ -42,7 +44,7 @@ export function MockDraftWorkspace({snapshot,openHandoff}:{snapshot?:SnapshotSum
       const serialized=JSON.stringify(next);
       if(serialized.length>300000) throw new Error("Mock session exceeds the transferable backup size limit.");
       localStorage.setItem(storageKey,serialized);
-      setSession(next);if (clearSelection) setPick("");setError("");
+      currentSession.current=next;setSession(next);if (clearSelection) setPick("");setError("");
       return true;
     } catch(reason) {
       setError(errorMessage(reason));
@@ -113,7 +115,7 @@ export function MockDraftWorkspace({snapshot,openHandoff}:{snapshot?:SnapshotSum
         })}</ol>:<p>Pin players from the available pool to set your own target order.</p>}
       </section>
       <MockDraftResearch key={"research-"+JSON.stringify(session.config.players)} session={session} commit={next=>commit(()=>next,false)} pin={id=>updateShortlist([...session.shortlist,id])}/>
-      <DraftHandoffWorkspace session={session} snapshot={snapshot} commit={next=>commit(()=>next,false)} open={openHandoff}/>
+      <DraftHandoffWorkspace key={restoreVersion} session={session} snapshot={snapshot} isCurrent={expected=>currentSession.current===expected} commit={(expected,inputs)=>currentSession.current===expected&&commit(()=>({...expected,handoffInputs:inputs}),false)} open={openHandoff}/>
       <DraftGuidanceWorkspace session={session} pin={id=>updateShortlist([...session.shortlist,id])} stage={setPick}/>
       <DraftEvidenceWorkspace key={"evidence-"+JSON.stringify(session.config.players)} session={session} commit={build=>commit(build)} pin={id=>updateShortlist([...session.shortlist,id])}/>
       <div className="mock-draft-grid">
@@ -147,7 +149,7 @@ export function MockDraftWorkspace({snapshot,openHandoff}:{snapshot?:SnapshotSum
       </section>
       </div>
     </>}
-    <MockDraftTransfer session={session} restore={draft=>commit(()=>draft)}/>
+    <MockDraftTransfer session={session} restore={draft=>{const saved=commit(()=>draft);if(saved)setRestoreVersion(version=>version+1);return saved;}}/>
     {error && <p role="alert">{error}</p>}
     {(session || (initial.error && error)) && (resetPending ?
       <div><p>Remove the saved mock draft from this browser?</p>
