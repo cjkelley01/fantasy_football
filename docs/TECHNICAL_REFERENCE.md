@@ -1912,3 +1912,44 @@ No silent substitutions. Browser-local ephemeral guidance is invalidated
 by session, source, objective, candidate scope or scenario change; the
 confirmed session and version-1 backup format are unchanged. Pin/stage use
 the existing board; only Record pick commits. See the [methodology](METHODOLOGY.md#objective-aware-next-pick-guidance-and-conditional-lookahead).
+
+### Participation-conditioned research interfaces
+
+The offline nfl_participation_research module defines explicit Game,
+Member, Enrollment, Evidence, Label and Prior records. Enrollment contains
+the scheduled game, conservative UTC cutoff, members, declared complete
+teams and externally reviewed or retrospective evidence identity. It is
+never constructed from target stats. Label records carry distinct played,
+inactive, dressed-unused or unresolved state, settlement status, nullable
+three opportunity counts, versioned full-PPR component order and nullable
+prior snap share. Reconciliation reports enrolled supported population
+before matching, missing/unresolved and unreviewed labels, distinct
+participation states and missing opportunities/components; conflicts and
+duplicates reject. Reviewed prospective eligibility requires a complete
+both-team pool observed strictly before the first game date, and complete
+reviewed settled participation labels. Date-only schedules cannot
+authenticate same-day cutoff. External review references are required
+inputs, not independently authenticated by this module.
+
+prepare_features accepts already joined historical enrollments/labels and
+separate team-count evidence, selects a four/eight-game exact prior window
+under the earlier-week/seven-day embargo, rejects ambiguous or incomplete
+selected participation histories, and keeps unavailable conditional
+features null. Reviewed mode enforces observation-before-cutoff;
+retrospective mode is explicitly flagged. prepare_team_context selects
+prior four own-team and opponent games and joins prior opponent-faced
+totals by the same game. allocate_opportunities uses exact rational
+shares with an explicit remainder, rejecting over-allocation. The
+compose_distribution interface accepts externally supplied joint
+conditional outcome atoms with explicit component values and exact
+weights, then composes participation probability and nonparticipation
+zero using the audited full-PPR scoring transform. It performs no fitting
+or empirical candidate evaluation.
+
+The nfl_participation_audit module verifies the existing sealed catalog
+SHA-256 before and after read-only metadata queries and checks no journal
+sidecars. Its fixed 2020?2023 roster/snap identity audit never selects
+protected-year outcomes or any target scoring values. Run with explicit
+catalog and --catalog-sha256 only. See the
+[research protocol](PROJECTION_ENGINE_PLAN.md#participation-conditioned-independent-forecasting-preparation)
+for the proposed, separately gated empirical comparison.
