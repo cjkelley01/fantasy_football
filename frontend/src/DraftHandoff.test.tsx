@@ -104,8 +104,9 @@ test("delayed reconciliation preserves newer session and explicit restore replac
  expect(JSON.parse(localStorage.getItem(storageKey)!).shortlist).toEqual([]);
  expect(screen.queryByRole("region",{name:"Roster reconciliation receipt"})).not.toBeInTheDocument();
  fireEvent.change(field(),{target:{value:"unsaved input"}});
- const replacement={...inputs,preseasonSourceId:null,temporal:{completedAtUtc:null,checkedThroughUtc:null,disposition:"unknown",evidence:null}};
  await user.click(screen.getByText("Back up or restore a mock session"));
+ expect(field().value).toBe("unsaved input");
+ const replacement={...inputs,preseasonSourceId:null,temporal:{completedAtUtc:null,checkedThroughUtc:null,disposition:"unknown",evidence:null}};
  fireEvent.change(screen.getByLabelText("Saved mock session JSON"),{target:{value:JSON.stringify({...session,handoffInputs:replacement})}});
  await user.click(screen.getByRole("button",{name:"Preview session backup"}));
  await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
