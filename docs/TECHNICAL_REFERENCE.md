@@ -1993,3 +1993,16 @@ protected-year outcomes or any target scoring values. Run with explicit
 catalog and --catalog-sha256 only. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#participation-conditioned-independent-forecasting-preparation)
 for the proposed, separately gated empirical comparison.
+
+### Conditional role ridge evaluator
+
+`nfl_role_ridge` is an offline research-only evaluator with sealed catalog
+and receipt identities. Exact formulas, thresholds, coverage and authorization
+are in the [conditional role proposal](PROJECTION_ENGINE_PLAN.md#conditional-role-and-opportunity-comparison-v1).
+The freeze path constructs matched histories and hashes rows without fitting
+or scoring. Evaluation requires an external authorization receipt for the
+exact freeze and an exclusive execution-start marker. Synthetic checks cover
+embargo, interrupted histories, protected seasons, duplication, training-only
+standardization, fixed ridge and inconclusive cohorts. The original observed
+participation limitation remains; no prediction promotion or analytical
+execution authority is established.

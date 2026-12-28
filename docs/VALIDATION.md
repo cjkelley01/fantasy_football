@@ -1020,3 +1020,31 @@ identifies NFL Next Gen Stats through 2022 and FTN from 2023, with FTN data
 released after the postseason under CC BY-SA 4.0. Play-presence records
 cannot alone supply complete enrollment or nonparticipation. No acquisition
 or empirical comparison is authorized by this feasibility result.
+
+### Conditional role research qualification
+
+The [aggregate freeze receipt](evidence/conditional-role-ridge-freeze-v1.json)
+records all coverage, cohort and dependency hashes without individual player
+rows. The frozen 2023 QB and TE eight-game slices are below 500 common rows.
+Synthetic tests independently exercise exact prior windows, unresolved history,
+nonnegative ridge output, restricted training years, minimum exposure and an
+analytic constant-residual challenger. Private historical candidates have not
+been fitted or scored. Execution requires independent review and one specific
+separate authorization. Preserve protected 2024-2025 outcomes and the incumbent.
+
+### Participation evidence intake and remaining verification
+
+Four separately authorized participation assets for 2020-2023 were downloaded
+privately under the inspected nflverse participation CC BY-SA 4.0 terms.
+Attribution: NFL Next Gen Stats via nflverse (2020-2022), FTN Data via nflverse
+(2023). Their total size is 13,440,298 bytes. Release asset IDs, sizes and
+revision timestamps were rechecked unchanged after transfer. All local hashes
+and Parquet file/footer integrity checks passed. The publisher supplies a digest
+for 2023 only, matched exactly. Private intake receipt SHA-256 is
+`2559d37ea3eeb22409db20540c4866fdb02a0c88bcf1cca8c76fdebf0d7df7dd`.
+The four injury assets were withheld because dataset-specific rights were not
+established. No Parquet decoder is installed in the research environment;
+row identity, coverage and completeness checks remain blocked pending approved
+local decoder availability. No source row was interpreted as a settled label
+or pregame vintage. The conditional ridge cohort uses the previously accepted
+catalog only. New assets remain isolated and outside Git and production.
