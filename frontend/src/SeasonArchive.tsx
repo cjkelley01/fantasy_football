@@ -1,3 +1,4 @@
+import {ArchivedObservedAnalytics} from "./ObservedLeagueAnalytics";
 import {useEffect,useState} from "react";
 import {useCglHistory} from "./useCglHistory";
 import {archiveViews,type ArchiveView} from "./workspaceRoutes";
@@ -46,6 +47,7 @@ export function SeasonArchive({selection,focusBracket=false,navigate,manager}:{
           manager={manager?.leagueId===history.league_id?manager:undefined} next={next} focusBracket={focusBracket}/>
           :requested?.year!==undefined?<p role="status">Completed results for {requested.year} are unavailable in this archive.</p>
           :<p>The configured archive contains no completed seasons.</p>}
+        {season&&(view==="overview"||view==="my-season")&&<ArchivedObservedAnalytics key={season.season} season={season} source={`Archive revision ${history.source.revision}; SHA-256 ${history.source.sha256}`}/>}
         {seasons.length>0 && (view==="overview" || !season) && <section className="card archive-browser" aria-label="Season browser">
           <h2>Browse seasons</h2>
           <ul>{seasons.map(row=><li key={row.season}><button type="button" onClick={()=>selectYear(row.season)}

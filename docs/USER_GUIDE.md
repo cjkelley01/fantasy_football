@@ -660,3 +660,16 @@ evidence before navigation. A newer snapshot, changed draft or mismatched
 saved identity requires a new check. Inputs survive local backup/restore;
 opening a backup does not issue a reconciliation request. No weekly
 projection is derived from season totals.
+
+### Observed league performance
+
+From League Overview, select **Open observed performance** to read the
+active snapshot's reconciled completed regular-season results. In Season
+Archive, choose a completed year and open Overview or My Season. Record Book
+uses its selected season (latest completed year when all years are selected).
+Select the competition, scoring-period length and up to two teams. The period
+coverage disclosure lists included/excluded periods, saved scores and exact
+source identities. Historical manager names are shown when an existing
+verified mapping is available. Schedule luck is a descriptive difference on
+the matched periods; it is not a causal advantage or forecast. No simulation
+or transaction is submitted by these views.

@@ -1,3 +1,4 @@
+import {CurrentObservedAnalytics} from "./ObservedLeagueAnalytics";
 import type {ProjectedSeasonState} from "./useProjectedSeason";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertTriangle, BarChart3, Database, ShieldCheck, Trophy } from "lucide-react";
@@ -32,7 +33,7 @@ export function LeagueOverview({snapshot, projection, openSimulation, openArchiv
     <CommandCenter key={JSON.stringify([snapshot.snapshot_id,snapshot.canonical_sha256])}
       snapshot={snapshot} projection={projection} runs={runs} runListStatus={runListStatus}
       loadRuns={loadRuns} forecastRequests={forecastRequests} modePreference={modePreference} openCompatibleSimulation={openCompatibleSimulation}/>
-    <LeagueSnapshotDetails snapshot={snapshot} openArchive={openArchive}/>{projection&&<details className="run-disclosure" open={!runs?.some(run=>run.run_type==="baseline"&&run.status==="completed"&&run.snapshot_id===snapshot.snapshot_id)}><summary>Projected season details</summary><ProjectedBaseline snapshot={snapshot} projection={projection} openSimulation={openSimulation}/></details>}{openPlayoffRace && <section className="analytics-panel workspace-panel">
+    <LeagueSnapshotDetails snapshot={snapshot} openArchive={openArchive}/><CurrentObservedAnalytics key={snapshot.snapshot_id+snapshot.canonical_sha256} snapshot={snapshot}/>{projection&&<details className="run-disclosure" open={!runs?.some(run=>run.run_type==="baseline"&&run.status==="completed"&&run.snapshot_id===snapshot.snapshot_id)}><summary>Projected season details</summary><ProjectedBaseline snapshot={snapshot} projection={projection} openSimulation={openSimulation}/></details>}{openPlayoffRace && <section className="analytics-panel workspace-panel">
     <h2>Playoff outlook</h2>
     <p>See retained FantasyOS probabilities, placement distributions and run details.</p>
     <button className="workspace-action" type="button" onClick={openPlayoffRace}>Open Playoff Race</button>

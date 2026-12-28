@@ -1137,3 +1137,23 @@ first, then separately labeled bounds, then unavailable. The user can
 inspect complete paths and choose a different objective. Season totals
 remain static roster evidence; probabilities, validated weekly or title
 utility, opponent behavior and universal recommendations remain unsupported.
+
+### Observed all-play and schedule-luck comparison
+
+For each comparable settled scoring period, a team receives one all-play win
+for each lower-scoring other team, one tie for each equal score, and one loss
+for each higher score. All-play fraction is `(wins + ties / 2) / opponents`.
+Schedule-neutral win equivalents are the sum of these fractions over included
+periods. Actual win equivalents use one per head-to-head win and one-half per
+tie on the same matched periods. Observed schedule luck is actual equivalents
+minus matched schedule-neutral equivalents; it is descriptive, with no causal
+or deserved-win interpretation. The aggregate all-play rate weights each
+opponent comparison equally. Keep regular-season and championship populations,
+single-week and equal-length combined results separate. Require the complete
+league score population for regular-season comparisons. Championship comparisons
+are explicitly limited to the saved competing teams in a settled period.
+Missing/contradictory or duplicate score evidence and ambiguous windows are
+excluded. Bye observations remain separately disclosed until comparable settled
+bye score authority is established. Points for/against and margins are summed
+over matched results, and observed score variability is population standard
+deviation over included period scores. No schedule-swap methodology is approved.

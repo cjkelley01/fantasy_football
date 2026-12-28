@@ -1,3 +1,4 @@
+import {ArchivedObservedAnalytics} from "./ObservedLeagueAnalytics";
 import {useState} from "react";
 import type {ReactNode} from "react";
 import {useCglHistory} from "./useCglHistory";
@@ -45,6 +46,7 @@ export function RecordsLeaderboards({openSeason,view="overview",year,navigate,ma
           navigate={next=>navigate(next,year)} leagueId={history.league_id}
           managerNames={new Map(managerContext?.leagueId===history.league_id?managerContext.choices.map(choice=>
             [choice.manager_id,choice.display_name]):[])}/>
+        {(view==="overview"||view==="leaderboards"||view==="careers")&&<ArchivedObservedAnalytics key={seasons[0].season} season={seasons[0]} managerNames={managerContext?.leagueId===history.league_id?new Map(managerContext.choices.map(c=>[c.manager_id,c.display_name])):undefined} source={`Season ${seasons[0].season}; archive revision ${history.source.revision}; SHA-256 ${history.source.sha256}`}/>}
         <details className="card archive-source"><summary>Record Book source and coverage</summary>
           <p>CGL Record Book archive revision <code>{history.source.revision}</code></p>
           <p>Archive SHA-256 <code>{history.source.sha256}</code></p>

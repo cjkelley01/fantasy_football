@@ -1048,3 +1048,12 @@ row identity, coverage and completeness checks remain blocked pending approved
 local decoder availability. No source row was interpreted as a settled label
 or pregame vintage. The conditional ridge cohort uses the previously accepted
 catalog only. New assets remain isolated and outside Git and production.
+
+### Observed league-performance reporting
+
+Reference fixtures exercise a four-team tie, exact all-play fractions, a
+missing score, repeated team identity, unequal period lengths and a championship
+bye. Source-bound historical and current read journeys preserve the existing
+snapshot/season selectors. Scope is deterministic settled evidence; no simulation
+or causal measure of deserved wins is implied. Authentic archive coverage and
+broader cross-era comparison remain subject to the existing history gates.
