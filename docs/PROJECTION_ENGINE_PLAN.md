@@ -866,3 +866,76 @@ model, cohort, metrics and publication permissions before readout. No new
 collection, schedule changes, host action or model promotion follows from this
 specification. Host operator, rights-cleared enrollment source and separately
 approved capture cadence are outstanding.
+
+### Conditional production and event research proposal
+
+The authorized conditional role-ridge attempt was stopped by the external
+supervisor during interpreter startup (0.438 seconds; 40,370,176 bytes peak
+sampled combined working set). Windows conhost.exe was counted as an unexpected
+third descendant alongside the venv launcher and actual interpreter. No
+execution-start marker, candidate results or evaluator output exists. The
+one-attempt grant is closed; no retry or threshold change is permitted. Private
+supervision receipt SHA-256 `f59c254cdeaa9e1c5cd1e0bb13aa7a7f11c4d49a163bac4e51a11754ea589c5d`;
+authorization receipt `ac47c703e3cdd8e91e9ae298bf5407f6f0e28ceda38d57600f3dd35883b76779`.
+The frozen cohort and eight eligible/two inconclusive slices remain unchanged.
+No empirical disposition of the ridge challenger follows. A future explicitly
+approved attempt must first verify the launcher, interpreter and console helper
+in a no-data supervisor probe; count all process-tree working sets while
+separately counting analytical workers. The rolling incumbent remains in force.
+
+The next conditional production proposal uses the existing independently
+corroborated played-state catalog, separate from unresolved complete enrollment.
+`nfl_conditional_production` prepares a four-game primary and eight-game
+sensitivity history using the exact prior-week/seven-day embargo. The complete
+union ledger must retain missing/other-position rows; no incomplete history
+backfill. Require exact player/game/team identity, positive snap evidence,
+settled opportunities and signed full-PPR components. Development 2020-2022,
+reused 2023 diagnostic validation; protected 2024-2025 and final cohort remain
+unopened. Missing source rows remain unknown. No new fitting is authorized.
+
+The unchanged opportunity forecast is the arithmetic mean of attempts,
+carries and targets in the complete selected window. QB efficiency compares
+passing yards/attempt and rushing yards/carry; RB/WR/TE compare rushing yards/carry,
+receptions/target and receiving yards/target. For each channel, compare the
+mean of the per-game ratios on historical positive denominators against pooled
+production divided by pooled opportunities. An empty positive denominator
+withholds the rate. For point forecasts multiply each rate by the same rolling
+opportunity mean. Include exact equal-weight historical event count means for
+all signed touchdown, turnover and conversion fields. Preserve unusual and
+zero-denominator production in the signed residual after subtracting all
+modeled channel/event contributions. Pooling and equal-weight volume means
+algebraically reproduce the direct rolling point mean; this is an exact
+accounting check, not a new competitive candidate. Equal-game efficiency
+provides a genuinely different challenger. Retain exact joint prior-game
+atoms as the conditional full-PPR distribution reference: each atom weight
+1/N and participation mass one because the research population is played-only.
+No independence between component channels is imposed.
+
+Rare event occurrence comparison uses the same played history: raw probability
+k/N versus fixed Jeffreys half-count smoothing `(k+0.5)/(N+1)`, separately for
+each event and position. This compares occurrence calibration only; do not
+convert smoothed event probabilities into independently sampled fantasy scores.
+Report explicit zero and positive counts, event count means and point incidence.
+The joint raw-atom forecast is scored with exact finite-distribution CRPS and
+zero-event Brier; comparison to alternative full distributions requires separate
+review. No claim of unconditional participation or production accuracy is made.
+
+Before empirical admission freeze exact common cohort identities, feature/source
+hashes, target-specific positive-denominator and event comparison denominators,
+counts per season/position/week, runtime and environment. Proposed first
+comparison uses all paired 2023 target rows with at least 500 development and
+500 validation rows and 12 weeks of at least 20 paired rows. Require 50 positive
+and 50 negative labels for a rare-event occurrence comparison; otherwise
+inconclusive. Point-estimate continuation: at least 0.10 PPR and 2% relative MAE
+improvement, at most 2% RMSE deterioration and strictly lower MAE in at least
+2/3 qualified weeks. Efficiency continuation: at least 0.05 yards per
+denominator (0.01 receptions per target) and 2% relative MAE improvement with
+the same RMSE/week gates. Event Brier continuation: at least 0.002 absolute and
+2% relative improvement, lower Brier in 2/3 qualified weeks; inspect event
+reliability and rare-event coverage separately. These thresholds require
+independent acceptance before execution. Use paired week-level differences,
+report exposure and descriptive variability; reused 2023 cannot establish
+predictive superiority. One proposed session, one worker, ten minutes,
+512 MiB peak working set, 40,000 labeled player-games and 100 MiB private outputs
+subject to exact freeze and separate grant. No additional private comparison
+or protected outcome read occurred.
