@@ -26,6 +26,7 @@ from fantasy_football.app.contracts import (
     BuildProvenance,
     CandidateSummary,
     ConfidenceInterval,
+    DraftRosterEvidence,
     LeagueStructure,
     LiveScoringSummary,
     ManualScenarioInput,
@@ -489,6 +490,44 @@ class ApplicationService:
             player_context=tuple(player_context),
             saved_projected_points=math.fsum(row.projected_points for row in saved),
             optimized_projected_points=math.fsum(row.projected_points for row in optimized),
+        )
+
+    def draft_roster_evidence(self, selector: SnapshotSelector) -> DraftRosterEvidence:
+        """Read a verified saved source; publication timing alone cannot prove draft finality."""
+        loaded = self._load(selector)
+        snapshot = loaded.snapshot
+        newest = self.dependencies.store.newest_metadata(snapshot.league_id, snapshot.season)
+        scoring = json.loads(loaded.canonical_json)["rules"]["scoring"]
+        roster_sources = [
+            (source.response.request_type, source.response.source_id)
+            for source in loaded.raw_sources
+            if "mRoster" in source.response.view.split(",")
+            and source.response.request_type in {"league_initial", "league_reconciliation"}
+        ]
+        roles = dict(roster_sources)
+        return DraftRosterEvidence(
+            snapshot_id=loaded.metadata.snapshot_id,
+            canonical_sha256=loaded.metadata.canonical_sha256,
+            league_id=snapshot.league_id,
+            season=snapshot.season,
+            retrieval_started_at_utc=snapshot.retrieval_started_at_utc,
+            retrieval_finished_at_utc=snapshot.retrieval_finished_at_utc,
+            latest_saved=newest is not None and (
+                newest.snapshot_id, newest.canonical_sha256
+            ) == (loaded.metadata.snapshot_id, loaded.metadata.canonical_sha256),
+            scoring_identity="sha256:" + _sha256(scoring),
+            roster_source_ids=tuple(roles[key] for key in ("league_initial", "league_reconciliation"))
+            if len(roster_sources) == 2 and set(roles) == {"league_initial", "league_reconciliation"} else (),
+            teams=tuple(sorted(team.team_id for team in snapshot.teams)),
+            players=tuple(sorted(
+                (p.player_id, tuple(sorted(p.eligible_lineup_slot_ids))) for p in snapshot.players
+            )),
+            slots=tuple(sorted((s.slot_id, s.capacity, s.kind.value) for s in snapshot.rules.lineup_slots)),
+            finite_position_limits=tuple(sorted(
+                (p.position_id, p.maximum) for p in snapshot.rules.position_limits if p.maximum is not None
+            )),
+            owners=tuple(sorted((entry.player_id, entry.team_id, entry.lineup_slot_id)
+                                for entry in snapshot.roster_entries)),
         )
 
     def inspect_snapshot(self, selector: SnapshotSelector) -> SnapshotSummary:

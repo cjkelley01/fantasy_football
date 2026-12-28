@@ -1,9 +1,10 @@
+import {validateHandoffInputs,type HandoffInputs} from "./draftHandoff";
 import {validatePreseasonDatasets,type PreseasonDataset} from "./draftEvidence";
 import {livePicks,rosterFits,validateDraftRules,type DraftRules} from "./draftRules";
 import {validateDraftNotes,validateDraftResearch,type DraftNotes,type DraftResearch} from "./draftResearch";
 type Entry = {id:string;name:string};
 export type DraftConfig = {teams:Entry[];players:Entry[];pickOrder:string[];rules?:DraftRules};
-export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[];research?:DraftResearch;researchNotes?:DraftNotes;preseasonDatasets?:PreseasonDataset[];ruleRevisions?:DraftRules[]};
+export type DraftSession = {version:1;config:DraftConfig;picks:string[];shortlist:string[];research?:DraftResearch;researchNotes?:DraftNotes;preseasonDatasets?:PreseasonDataset[];ruleRevisions?:DraftRules[];handoffInputs?:HandoffInputs};
 
 function record(value:unknown):Record<string,unknown> {
   if (!value || typeof value!=="object" || Array.isArray(value)) throw new Error("Expected an object.");
@@ -84,6 +85,7 @@ export function restoreMockDraft(value:unknown):DraftSession {
     }
     restored.ruleRevisions=history;
   }
+  if(Object.prototype.hasOwnProperty.call(row,"handoffInputs"))restored.handoffInputs=validateHandoffInputs(row.handoffInputs);
   return restored;
 }
 

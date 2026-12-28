@@ -637,3 +637,26 @@ scope or scenario assumptions invalidates the previous display. Pin or
 stage an available candidate as desired; only **Record pick** confirms that
 selection. Guidance never changes the confirmed ledger. Official 2027
 configuration and preseason evidence remain separately gated.
+
+### Draft-to-season roster handoff
+
+Select the saved post-draft snapshot in the existing league context and
+open the draft workspace. Choose **Prepare handoff evidence template** to
+read its verified identity and scoring digest. Fill the explicit numeric
+official team/player/slot IDs for the draft IDs. Multiple identical draft
+slots may map to the same official slot capacity. Do not assume name or
+position labels establish identity. Draft scoring must use the verified
+scoring identity shown by the service. Provide reviewed temporal evidence
+covering the exact draft and snapshot from completion through retrieval
+with no intervening transactions; leave the disposition unknown if that
+evidence is missing. Optional preseason source ID is assessed separately.
+
+Choose **Reconcile saved roster**. Inspect each team's missing, unexpected,
+conflicting and unresolved IDs and eligibility. Download the versioned
+receipt privately. The report can establish eligibility for independent
+acceptance only; it cannot authenticate operator attestation or publish
+rosters. The Home and My Team links recheck the same selected saved
+evidence before navigation. A newer snapshot, changed draft or mismatched
+saved identity requires a new check. Inputs survive local backup/restore;
+opening a backup does not issue a reconciliation request. No weekly
+projection is derived from season totals.

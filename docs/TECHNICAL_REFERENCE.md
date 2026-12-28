@@ -1913,6 +1913,46 @@ by session, source, objective, candidate scope or scenario change; the
 confirmed session and version-1 backup format are unchanged. Pin/stage use
 the existing board; only Record pick commits. See the [methodology](METHODOLOGY.md#objective-aware-next-pick-guidance-and-conditional-lookahead).
 
+### Read-only draft roster handoff
+
+Explicit GET /api/v1/snapshots/{snapshot_id}/draft-roster-evidence loads the
+existing verified canonical and raw source bundle. It emits a versioned
+identity, retrieval interval, latest-saved comparison, SHA-256 of the
+canonical scoring-rule list (sorted JSON object keys, compact encoding),
+initial/reconciliation roster source IDs when both exact roles exist,
+team/player/slot identities, finite position limits and observed ownership.
+No snapshot, roster, retained run or job is written. The observation does
+not establish an immediate post-draft state.
+
+The draft UI checks a complete replayed ledger, including consumed keeper
+picks and final pick ownership, against explicit one-to-one team/player
+mappings and a slot mapping (multiple identical-kind draft slots can map
+to one canonical capacity). The supplied draft scoring identity must match
+the exact saved digest; finite position limits remain unsupported. Compare
+all observed rosters, and validate drafted-player eligibility under the
+mapped slot rules. Missing, unexpected, conflicting and unresolved IDs
+remain visible. Require a separately operator-attested rules/ownership/
+keeper record and a temporal attestation binding the exact draft digest
+and snapshot ID/digest, covering completion through retrieval end with
+no intervening transactions. An external receipt/digest/review reference
+remains an operator assertion, not browser authentication; the report
+labels eligibility for independent acceptance, not actual acceptance.
+Without temporal evidence ownership agreement alone is insufficient.
+The optional preseason source is separately checked for season/scoring/
+horizon and complete owned-player projections; season totals are never
+weekly forecasts or imported into canonical state.
+
+The versioned receipt binds exact config, picks and retained revisions
+through a sorted-key JSON SHA-256, exact snapshot evidence, normalized
+mappings/temporal evidence and source identity when selected, plus report
+content. Download the receipt privately. Version-1 session backup accepts
+optional validated handoff inputs; restoration never rechecks or claims
+freshness automatically. Reconciliation is explicit and invalidated by
+changed draft, source, mappings or selected snapshot. Navigation into
+existing Home or My Team requires a fresh matching eligible receipt and
+the unchanged selected snapshot. No active source switch or analytical
+submission follows from the reconciliation itself.
+
 ### Participation-conditioned research interfaces
 
 The offline nfl_participation_research module defines explicit Game,

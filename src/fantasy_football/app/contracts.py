@@ -213,6 +213,24 @@ class SnapshotSummary(ContractModel):
     live_scoring: LiveScoringSummary | None = None
 
 
+class DraftRosterEvidence(ContractModel):
+    evidence_version: Literal["draft-roster-evidence-v1"] = "draft-roster-evidence-v1"
+    snapshot_id: str
+    canonical_sha256: str
+    league_id: int
+    season: int
+    retrieval_started_at_utc: datetime
+    retrieval_finished_at_utc: datetime
+    latest_saved: bool
+    scoring_identity: str
+    roster_source_ids: tuple[str, ...]
+    teams: tuple[int, ...]
+    players: tuple[tuple[int, tuple[int, ...]], ...]
+    slots: tuple[tuple[int, int, str], ...]
+    finite_position_limits: tuple[tuple[int, int], ...]
+    owners: tuple[tuple[int, int, int], ...]
+
+
 class NormalOutcomeModelConfiguration(ContractModel):
     model_type: Literal["provisional_normal"] = "provisional_normal"
     base_stddev_points: Annotated[float, Field(strict=True, ge=0.0)]
