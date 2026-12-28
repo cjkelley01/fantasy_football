@@ -754,3 +754,115 @@ acceptance, versioned promotion and rollback remain necessary before
 production use. No model fitting or comparison is authorized by this
 preparation increment. ESPN and equal-weight research incumbents remain
 in force; Track A qualification is independent.
+
+### Conditional role and opportunity comparison v1
+
+This independently reviewable proposal separates played-only historical
+research from the unresolved complete enrollment study. The sealed
+[aggregate freeze receipt](evidence/conditional-role-ridge-freeze-v1.json)
+SHA-256 is `65b07ab91389332b864b8bbc52c7f94666649a3b7234992fe3b014195e4baf40`;
+cohort SHA-256 is `a940721f28545e899d466deb131c0e8636003fff3253fc78770253908497f0ce`.
+Only the already accepted 2020-2023 catalog is an input. The new participation
+assets are outside the frozen model cohort. The catalog's immutable union of
+stat and mapped snap identities retains missing joins as unresolved. Positive
+recorded snaps establish the conditional population. A missing stat row is
+not zero; a missing snap row does not establish nonparticipation. Other
+positions remain in player history. Reject inconsistent team/game identity,
+position changes, incomplete windows and zero pooled team denominators. Complete
+historical pregame enrollment and source revision availability remain unverified.
+
+Use 2020-2022 development, reused 2023 diagnostic validation, and protected
+2024-2025 outcomes. Targets are QB attempts, RB carries/targets and WR/TE
+targets. Four-game primary and eight-game sensitivity select the latest
+observed positive or unresolved history entries strictly earlier in scoring
+week and strictly before the earliest target-week game date minus seven days.
+Check all selected rows after selection, never backfill incomplete entries.
+Prior own-team and opponent-faced context uses exactly four scheduled games
+under the same cutoff, settled with exact team totals. Affiliation is the
+retrospectively corroborated game team; its historical cutoff vintage is not
+established. This is conditional on actual participation and does not model
+missing or inactive players.
+
+For each target/window, the incumbent is the equal-weight count mean over the
+selected history. The challenger predicts a residual from these seven features:
+rolling count mean, sum of player counts divided by sum of exact team counts,
+mean offensive snap fraction (catalog units 0-1), mean of latest two snaps
+minus mean of the older selected snaps, mean prior four own-team counts,
+mean prior four opponent-faced counts, fraction of selected games on the target
+team. Standardize each feature with development mean and population SD (constant
+column scale 1). Minimize mean squared residual loss plus 0.10 times the sum
+of squared standardized coefficients, excluding the intercept. Solve the small
+normal equation deterministically; clip predicted count at zero. No tuning or
+rounding. Candidate/position/window fits are separate; no team conservation or
+unconditional odds claim follows from this single-player count experiment.
+
+Use common paired validation rows. Require at least 500 training and 500
+validation rows and 12 weeks with at least 20 common rows each. Score MAE, RMSE,
+bias, paired MAE gain, zero/positive and weekly differences. Continuation requires
+absolute MAE gain of 0.50 attempts, 0.25 carries or 0.15 targets; at least 2%
+relative MAE gain; at most 2% RMSE deterioration; strictly better weekly MAE in
+at least two-thirds of qualified weeks. All validation rows contribute to
+primary metrics. Inadequate slices are inconclusive before fitting. No
+promotion or claim of independent superiority follows from reused validation.
+Efficiency, participation and dependency models retain their own gates.
+
+Frozen 2023 rows (4/8): QB 559/484, RB 1113/963 for each target, WR 1826/1566,
+TE 650/479. All have 18 weeks at the minimum weekly count; QB and TE eight-game
+results are inconclusive. The union contains 28,010 player-game identities;
+2,142 team-games reconcile. The freeze hashes source dependencies, Python,
+SQLite, platform, cohort, operating policy and all coverage denominators.
+
+Proposed one-session authorization receipt must contain scope
+`one_conditional_role_ridge_v1_comparison` and the exact accepted freeze hash.
+Run `python -m fantasy_football.nfl_role_ridge evaluate <sealed-catalog>
+<catalog-sha256> <private-receipt-dir>` under explicit supervision only after
+independent acceptance and separate authorization. One worker, ten minutes,
+512 MiB peak working set, 40,000 player-games, 100 MiB private artifacts, no
+retry. The runner binds the exact frozen receipt and uses an exclusive start
+marker before reconstructing the cohort. External deadline/memory supervision
+remains required. No evaluation or fitting was performed on the private data.
+
+### Prospective 2027 research evidence specification (proposed)
+
+Register separate weekly and individual-game checkpoints before enrollment:
+weekly cutoff 60 minutes before the earliest scheduled NFL kickoff and game
+cutoff 30 minutes before the selected game's scheduled kickoff, both UTC.
+Pin the schedule revision and reconcile rescheduling against actual kickoff.
+Capture must finish strictly before both registered cutoff and kickoff; late,
+partial, incoherent or unverified captures are excluded. Do not switch cutoffs
+based on outcomes. Separate checkpoint cohorts and label their information sets.
+
+Reuse `live_evidence_capture` with initial and reconciliation league responses
+(`mTeam`, `mRoster`, `mMatchup`, `mSettings`, `mStandings`), complete paginated
+`kona_player_info` for the exact scoring week, `proTeamSchedules_wl`, and NFL
+scoreboard. Preserve page offsets/limits/pool scope and raw response digests,
+source retrieval times, capture start/end and canonical validation receipt.
+Verify league/scoring identity, current period, all eligible player IDs,
+lineups and locks, NFL team and game IDs; ESPN fantasy pool completeness alone
+does not establish an NFL team-game enrollment population. Record both actual
+retrieval time and source publication time when verified; never manufacture
+historical availability. Independently supplied league-scored forecasts must
+bind same player/game/period/scoring identities, model/build/config, inputs,
+cutoff and output digest before outcomes. Freeze membership before labels.
+
+For NFL enrollment and availability, require an approved rights-cleared
+complete team/game roster source (e.g. licensed game-roster feed with inactive,
+dressed-unused and played statuses), timestamped injury/designation revisions,
+transactions and GSIS/ESPN crosswalk review. The public weekly roster and
+injury families support supplementary context only until their exact cutoff
+vintages and completeness qualify. Preserve active roster, practice squad,
+reserve, inactive, ambiguous transfer and missing states distinctly. A final
+postgame game-roster receipt plus settled player and team statistics and
+positive-snap evidence should reconcile identities and explicit zeros. Capture
+settlement after official finalization and again after correction review;
+retain immutable original and revised source bytes, never overwrite.
+
+Keep raw data, manifests and canonical receipts under ignored private outputs
+and existing backup/recovery controls. Register independently reviewed 2027
+predictions and eligibility populations before any labels are opened. Partition
+by scoring week/game, preserve all missing/excluded rows in denominators and
+protect final outcome bytes from exploratory candidate access. Freeze comparator,
+model, cohort, metrics and publication permissions before readout. No new
+collection, schedule changes, host action or model promotion follows from this
+specification. Host operator, rights-cleared enrollment source and separately
+approved capture cadence are outstanding.
