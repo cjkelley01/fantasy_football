@@ -482,3 +482,15 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
+
+### Prospective checkpoint evidence and settlement preservation
+
+The offline prospective research ledger separately binds reviewed raw schedule,
+enrollment and saved ESPN capture bytes to a checkpoint and forecast manifest.
+The registered cutoff uses the approved weekly/game offsets; authentic capture
+and population review remain external requirements. Store immutable raw bytes
+and canonical manifest identities outside the fantasy league snapshot store.
+Retain protected raw outcome revisions with original scoring identity, final
+settlement and actual kickoff observations and explicit participation/missingness.
+A future live source is admitted only under separate rights, scope and operator
+approval. Existing capture schedules and snapshot authority are unchanged.

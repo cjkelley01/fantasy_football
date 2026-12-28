@@ -2029,3 +2029,42 @@ the selected length and competition. Historical team/manager labels remain
 season-specific. No cross-era score normalization, causal interpretation,
 schedule swaps or simulation is supported by this contract. See WR-027 in
 [BACKLOG](BACKLOG.md#cgl-record-book-integration).
+
+### Prospective research checkpoint ledger (disabled by default)
+
+The offline `prospective_research_ledger` consumes the existing saved capture
+format and `verify_capture` integrity check. It accepts an independently
+reviewed schedule revision, complete registered NFL game-team enrollment,
+raw source bytes and a separately reviewed population/forecast manifest.
+Weekly and game checkpoints are respectively 60 and 30 minutes before the
+selected earliest scheduled kickoff. Require schedule/enrollment observations,
+complete capture interval and forecast freeze before the declared UTC cutoff.
+The manifest explicitly binds league, season, week, provider, horizon, scoring,
+canonical source, model/build, enrollment and exact raw capture identity.
+Prediction rows cover the enrolled identity set, including explicit missing or
+unsupported dispositions. External review references and completeness attestation
+remain caller-supplied evidence; the ledger does not independently authenticate
+original provider access or historical source vintages.
+
+No default collection, scheduler, analytical admission or production data
+mutation is connected. Saved admission requires an exact operator authorization
+covering checkpoint, capture, enrollment and forecast digests. The raw capture
+(including compressed bytes if supplied), schedule and enrollment originals
+are stored separately from normalized manifests under ignored private outputs.
+Content-addressed files use write/flush then exclusive atomic link; repeated
+exact observations are idempotent and conflicting bytes fail closed. Only the
+final receipt admits the manifest. Orphaned immutable bytes after interrupted
+admission have no admitted meaning. Same-source revisions remain inspectable.
+
+Settlement requires its own exact grant, raw source digest, verified final
+observation time, actual kickoff after registered cutoff, exact roster identities,
+matching scoring signature and explicit played/inactive/dressed-unused/unresolved
+states. Missing statistical components and opportunities are distinct from zero.
+Raw protected outcomes and correction receipts are stored separately from
+pregame evidence; an optional predecessor must belong to the same forecast and
+precede the newer observation. No automatic selection of a revision or protected
+readout is provided. Explicit exact outcome readout grant is required by the
+research interface; private filesystem controls remain part of host acceptance.
+Existing publication, maintenance intent, coordinator and retained-delivery
+contracts remain unchanged. Authentic positive enrollment/source eligibility,
+rights, actual host and supervised forecast delivery remain independently gated.

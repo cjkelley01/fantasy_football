@@ -673,3 +673,36 @@ source identities. Historical manager names are shown when an existing
 verified mapping is available. Schedule luck is a descriptive difference on
 the matched periods; it is not a causal advantage or forecast. No simulation
 or transaction is submitted by these views.
+
+### Prospective research collection and intended-host session
+
+The research ledger has no automatic capture or readout. After rights, population
+and checkpoint review and separate authorization, `python -m fantasy_football.prospective_research_ledger --output outputs/prospective-research admit-saved` accepts explicit
+`--registration`, `--capture`, `--schedule-source`, `--enrollment`,
+`--enrollment-source`, `--forecast`, `--authorization` files. Use the existing
+saved capture format; retain the original source bytes. No live retrieval occurs.
+`retain-settlement` requires `--forecast-receipt`, `--outcome`, `--outcome-source`
+and `--authorization` and stores protected bytes separately. Keep manifests,
+raw assets and receipts in private recovery scope.
+
+For the intended mini-PC session, first obtain the actual operator, host/session
+identity and access window, approved checkout and Git tree, Python/Node/locked
+runtime and build, loopback port, exact snapshot/run databases, runtime/log and
+backup/restore paths. Record explicit permissions for stop/start, isolated
+backup/restore and passive manager journeys. Use the existing sequence in
+[Supervised backup and restore rehearsal](#supervised-backup-and-restore-rehearsal).
+Run `setup-local.ps1 -VerifyOnly` for the approved checkout without changing
+runtime; `start-local.ps1 -Database <snapshot> -Port <loopback-port>
+-Frontend <build> -RuntimeDirectory <runtime> -LogDirectory <logs> -NoBrowser`,
+then GET `/api/v1/health`. Record original exact saved snapshot, run/request/build,
+precision, expiry and queue counts. Inspect Home, My Team, Matchups, League,
+Transactions/Saved Analyses, historical reporting and draft recovery passively.
+Do not submit analytical work during the drill. Stop with the matching runtime
+directory, verify owned shutdown, backup and verify the stopped database pair,
+stage isolated restore, open on a separately approved free port/runtime/log
+path, confirm exact readback, restart, and then stop and return to the original
+approved checkout and untouched original database pair. Record monotonic
+startup/restart durations, sampled memory/CPU and observed resource configuration;
+record any unavailable evidence explicitly. Live refresh, publication and real
+forecast need their own exact authorization. No host access or paths have been
+confirmed by this implementation package.

@@ -1057,3 +1057,14 @@ bye. Source-bound historical and current read journeys preserve the existing
 snapshot/season selectors. Scope is deterministic settled evidence; no simulation
 or causal measure of deserved wins is implied. Authentic archive coverage and
 broader cross-era comparison remain subject to the existing history gates.
+
+### Prospective checkpoint ledger verification
+
+Synthetic acceptance exercises both cutoff definitions, exact authorization,
+compressed saved capture verification, complete two-team enrollment, explicit
+zero and missing forecasts, immutable duplicate observation, protected readout,
+postgame observation and correction lineage, and rescheduled kickoff rejection.
+No capture, protected actual outcome, deployment or host operation ran. The
+existing intended-host recovery drill remains blocked on actual host/operator
+access, pinned paths and permissions. Publication-to-forecast rehearsal remains
+separately gated on qualifying authentic publication and explicit forecast grant.
