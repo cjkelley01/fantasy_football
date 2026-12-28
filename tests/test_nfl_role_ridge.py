@@ -84,3 +84,44 @@ def test_synthetic_complete_comparison_and_protected_rejection():
     assert result["challenger"]["mae"] == pytest.approx(0)
     with pytest.raises(ValueError, match="protected"):
         evaluate([replace(rows[0], season=2024)])
+
+
+def test_cli_requires_frozen_authorization_and_refuses_duplicate_start(
+    tmp_path, monkeypatch
+):
+    import json
+    import sys
+    from hashlib import sha256
+
+    from fantasy_football import nfl_role_ridge
+
+    freeze = b'{"synthetic":true}'
+    (tmp_path / "freeze.json").write_bytes(freeze)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["nfl_role_ridge", "evaluate", "missing.sqlite3", "0" * 64, str(tmp_path)],
+    )
+
+    def forbidden(*_args):
+        pytest.fail("Catalog read before authorization and exclusive start")
+
+    monkeypatch.setattr(nfl_role_ridge, "load_catalog", forbidden)
+    (tmp_path / "authorization.json").write_text(
+        json.dumps({"scope": "wrong", "freeze_sha256": sha256(freeze).hexdigest()})
+    )
+    with pytest.raises(ValueError, match="Exact reviewed freeze"):
+        nfl_role_ridge.main()
+    assert not (tmp_path / "execution-start.json").exists()
+    (tmp_path / "authorization.json").write_text(
+        json.dumps(
+            {
+                "scope": "one_conditional_role_ridge_v1_comparison",
+                "freeze_sha256": sha256(freeze).hexdigest(),
+            }
+        )
+    )
+    (tmp_path / "execution-start.json").write_text("original")
+    with pytest.raises(FileExistsError):
+        nfl_role_ridge.main()
+    assert (tmp_path / "execution-start.json").read_text() == "original"
