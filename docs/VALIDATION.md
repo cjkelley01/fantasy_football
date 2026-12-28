@@ -980,3 +980,43 @@ predictive performance or a complete prospective population. The
 [staged comparison proposal](PROJECTION_ENGINE_PLAN.md#participation-conditioned-independent-forecasting-preparation)
 requires reviewed enrollment/labels, frozen cohorts, separate execution
 authorization and independently protected final evidence.
+
+
+### Participation population qualification
+
+The sealed catalog SHA-256 `7fb3998ad6f67b723eef9c5e754e364911ded74e63d6633559dc3fbfe24fa38f`
+was audited with `nfl_participation_audit` contract v2. Candidate roster rows
+and uniquely scheduled, identified rows respectively:
+
+| Season | QB | RB | WR | TE |
+| --- | ---: | ---: | ---: | ---: |
+| 2020 | 1859 / 1844 | 3289 / 3262 | 5233 / 5196 | 2832 / 2811 |
+| 2021 | 1916 / 1916 | 3499 / 3499 | 5401 / 5401 | 3109 / 3091 |
+| 2022 | 1844 / 1838 | 3383 / 3370 | 5502 / 5462 | 2878 / 2868 |
+| 2023 | 1812 / 1812 | 3249 / 3249 | 5413 / 5413 | 2930 / 2930 |
+
+There are 42 missing GSIS identities, 145 roster rows without a scheduled
+team-game and no ambiguous schedule joins. All 27,022 offensive-position
+snap rows have a GSIS crosswalk; absence of a snap row does not establish
+nonparticipation. Revised weekly rosters do not authenticate pregame
+membership. Complete chronological histories cannot be certified before
+complete enrollment and final participation labels exist. The 2023 calendar
+has 18 regular-season weeks; admitted validation weeks and evaluation rows
+are zero. The private aggregate receipt SHA-256 is
+`4e09050c8ebfd545cb86ecdb9e3a0fabfb379ccbe4a804f7dfea46ed2571ee3e`.
+
+Before admission, require reviewed retrospective game enrollment, settled
+participation classifications (including inactive and dressed-unused),
+identity reconciliation, and explicit opportunity labels; validate complete
+prior windows against the enrollment ledger. Prior team totals require exact
+settled game/team identity and postgame observation, plus the existing
+reviewed-evidence cutoff check. Retrospective revision availability remains
+unverified. Preserve the seven-day embargo and protected years.
+
+NFL gamebooks are a candidate for official game-day participation and inactive
+lists, subject to explicit retention rights, identity and completeness review.
+[nflverse participation documentation](https://nflreadr.nflverse.com/reference/load_participation.html)
+identifies NFL Next Gen Stats through 2022 and FTN from 2023, with FTN data
+released after the postseason under CC BY-SA 4.0. Play-presence records
+cannot alone supply complete enrollment or nonparticipation. No acquisition
+or empirical comparison is authorized by this feasibility result.
