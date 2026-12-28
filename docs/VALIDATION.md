@@ -1020,3 +1020,12 @@ identifies NFL Next Gen Stats through 2022 and FTN from 2023, with FTN data
 released after the postseason under CC BY-SA 4.0. Play-presence records
 cannot alone supply complete enrollment or nonparticipation. No acquisition
 or empirical comparison is authorized by this feasibility result.
+
+### Observed league-performance reporting
+
+Reference fixtures exercise a four-team tie, exact all-play fractions, a
+missing score, repeated team identity, unequal period lengths and a championship
+bye. Source-bound historical and current read journeys preserve the existing
+snapshot/season selectors. Scope is deterministic settled evidence; no simulation
+or causal measure of deserved wins is implied. Authentic archive coverage and
+broader cross-era comparison remain subject to the existing history gates.

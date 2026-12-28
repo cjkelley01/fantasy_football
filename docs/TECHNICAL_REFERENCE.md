@@ -1993,3 +1993,26 @@ protected-year outcomes or any target scoring values. Run with explicit
 catalog and --catalog-sha256 only. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#participation-conditioned-independent-forecasting-preparation)
 for the proposed, separately gated empirical comparison.
+
+### Observed league-performance reporting
+
+League Overview explicitly opens the existing snapshot-bound regular-season
+`league-results` read. Season Archive and Record Book use the validated completed
+archive and its source revision/digest. The shared `leaguePerformanceEvidence`
+calculation groups exact scoring-period sequences and selects one period length
+and competition at a time. Regular-season comparison requires one settled score
+per league team. Championship postseason comparisons cover only the saved
+competing teams for that period. Missing, duplicate, inconsistent or overlapping
+period evidence is excluded; recorded bye scores are disclosed separately because
+the existing archive does not certify them as comparable settled scores.
+For each accepted team-period, count lower, higher and equal opponent scores as
+all-play wins, losses and ties. The all-play rate is (wins + ties/2) divided by
+opponent comparisons. Schedule-neutral wins sum each period's all-play fraction;
+actual win equivalents count a win as one and tie as one-half for the identical
+matched periods. Schedule luck is actual minus matched neutral equivalents.
+PF, PA, margin and exposure reflect these same settled matchups. Report the
+mean, population standard deviation, range and underlying observed scores within
+the selected length and competition. Historical team/manager labels remain
+season-specific. No cross-era score normalization, causal interpretation,
+schedule swaps or simulation is supported by this contract. See WR-027 in
+[BACKLOG](BACKLOG.md#cgl-record-book-integration).
