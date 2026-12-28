@@ -1157,3 +1157,31 @@ excluded. Bye observations remain separately disclosed until comparable settled
 bye score authority is established. Points for/against and margins are summed
 over matched results, and observed score variability is population standard
 deviation over included period scores. No schedule-swap methodology is approved.
+
+### Saved league reporting and reciprocal schedule comparison
+
+Within the explicitly selected stage, period length and saved comparison window,
+reuse the observed all-play admissibility checks. Report cumulative actual and
+schedule-neutral win equivalents and their descriptive ranks (one plus the
+number of participating teams with strictly greater equivalents). Equal values
+share rank. These ranks do not assert official tiebreakers. Rolling scoring is
+the mean of up to four included period totals on the selected team's observed
+sequence; gaps and incomplete scopes are disclosed. Opponent strength is the
+mean of each original opponent's same-period all-play fraction, strictly a
+retrospective score comparison. Do not compare raw totals across scoring eras.
+
+For a fixed-score schedule swap, require complete comparable selected periods
+and both selected teams present in every period. Apply the reciprocal label
+transposition to both endpoints of each original game, and apply the original
+score of the resulting endpoint team. This permutation keeps the number of
+pairings and one game per team; an original direct meeting is the same pair
+with labels reversed. Sum resulting win equivalents (win one, tie half) and
+subtract actual equivalents for every included team. No simulation, roster
+change, causal inference or future result projection follows. Withhold the
+swap when any selected same-length period is incomplete. A comparison window
+is limited to explicitly saved evidence; missing unavailable periods are not
+reconstructed. Game of the Week can use an explicit user-selected minimum
+absolute settled margin rule, including ties, with no claim of historical
+league selection. Historical manager comparisons use verified team-season
+membership, co-owner disclosure and record rates; no cross-era scoring
+normalization or franchise identity inference is authorized.

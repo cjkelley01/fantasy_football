@@ -1,3 +1,4 @@
+import {CurrentObservedAnalytics} from "./ObservedLeagueAnalytics";
 import {useOutlookPerformance} from "./outlookPerformance";
 import { WeeklyLineup } from "./TeamOverview";
 import { SavedForecastSummary, formatProbability } from "./SavedForecast";
@@ -182,6 +183,7 @@ export function HomeDashboard({snapshot, projected, runs, runListStatus, openTra
         {openArchive && <button id="home-season-archive" className="workspace-action" type="button" onClick={openArchive}>Browse season archive</button>}
       </section>
     </div>
+    <CurrentObservedAnalytics key={snapshot.snapshot_id+snapshot.canonical_sha256} snapshot={snapshot}/>
   </div>;
 }
 

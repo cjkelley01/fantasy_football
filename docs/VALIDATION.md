@@ -1057,3 +1057,13 @@ bye. Source-bound historical and current read journeys preserve the existing
 snapshot/season selectors. Scope is deterministic settled evidence; no simulation
 or causal measure of deserved wins is implied. Authentic archive coverage and
 broader cross-era comparison remain subject to the existing history gates.
+
+### League reporting suite verification
+
+Hand-calculated fixtures cover reciprocal schedule transposition, a direct
+meeting, ties, win-equivalent conservation, missing schedules, stage
+separation, cumulative ranks, rolling averages and explicit source-bound
+report export. Synthetic view checks cover report scope, deliberate selection
+and zero passive analytical submissions. Authentic archive coverage and
+intended-host acceptance remain separate; observed results do not validate
+forecast accuracy.
