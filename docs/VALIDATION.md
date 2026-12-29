@@ -1058,6 +1058,36 @@ snapshot/season selectors. Scope is deterministic settled evidence; no simulatio
 or causal measure of deserved wins is implied. Authentic archive coverage and
 broader cross-era comparison remain subject to the existing history gates.
 
+### Conditional role attempt and production preparation
+
+The single approved role-ridge attempt stopped before the evaluator created
+its exclusive execution-start marker. The external supervisor discovered a
+Windows console helper and conservatively stopped the process tree. There is
+no historical comparison result and no retry authorization. Preserve the
+original private authorization and supervision receipts. The synthetic
+conditional production checks verify exact chronology, missing prior-history
+rejection, signed full-PPR accounting and finite-distribution CRPS. No private
+production candidate fitting or scoring occurred. The conditional research
+protocol and independent evaluation gates remain open.
+
+A separate no-data launcher identity probe subsequently completed in 1.312
+seconds, with 42,414,080 bytes sampled combined peak. It observed the expected
+venv launcher, Windows System32 console helper and base Python interpreter.
+No catalog was opened and no candidate was evaluated. Private probe receipt
+SHA-256 `06ad34c8204bac9f6d13435444c3d4ce417c92de643144da19f75104cef7a754`.
+This establishes the corrected expected process hierarchy for a future separately
+authorized supervisor session. The original one-attempt grant remains closed.
+
+### League reporting suite verification
+
+Hand-calculated fixtures cover reciprocal schedule transposition, a direct
+meeting, ties, win-equivalent conservation, missing schedules, stage
+separation, cumulative ranks, rolling averages and explicit source-bound
+report export. Synthetic view checks cover report scope, deliberate selection
+and zero passive analytical submissions. Authentic archive coverage and
+intended-host acceptance remain separate; observed results do not validate
+forecast accuracy.
+
 ### Prospective checkpoint ledger verification
 
 Synthetic acceptance exercises both cutoff definitions, exact authorization,

@@ -674,6 +674,21 @@ verified mapping is available. Schedule luck is a descriptive difference on
 the matched periods; it is not a causal advantage or forecast. No simulation
 or transaction is submitted by these views.
 
+### League reporting suite
+
+Use the observed performance panel from Home, League Overview, Season Archive
+or Record Book. Choose stage, scoring-period length, a reporting window (one
+period, first half of the saved periods, or all saved periods), and team focus.
+Compare the displayed descriptive actual and schedule-neutral ranks with the
+separate saved standings. Open Schedule swap comparison and choose two team
+identities; the report retains original scores and changes only the schedule
+labels. Incomplete periods block the swap. Choose the optional closest-score
+rule to view retrospective Games of the Week. The JSON export preserves the
+scope, evidence, comparison and exclusions; CSV exports the displayed period
+performance table. Record Book's historical season and manager comparison
+uses win rates and verified season membership. No analytical work or source
+refresh is submitted by reporting or export.
+
 ### Prospective research collection and intended-host session
 
 The research ledger has no automatic capture or readout. After rights, population

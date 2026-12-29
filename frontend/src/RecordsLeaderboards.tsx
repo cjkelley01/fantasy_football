@@ -1,3 +1,4 @@
+import {HistoricalSeasonComparison,ManagerCareerComparison} from "./LeagueReporting";
 import {ArchivedObservedAnalytics} from "./ObservedLeagueAnalytics";
 import {useState} from "react";
 import type {ReactNode} from "react";
@@ -46,6 +47,8 @@ export function RecordsLeaderboards({openSeason,view="overview",year,navigate,ma
           navigate={next=>navigate(next,year)} leagueId={history.league_id}
           managerNames={new Map(managerContext?.leagueId===history.league_id?managerContext.choices.map(choice=>
             [choice.manager_id,choice.display_name]):[])}/>
+        {view==="overview"&&seasons.length>1&&<HistoricalSeasonComparison seasons={seasons}/>}
+        {view==="careers"&&<ManagerCareerComparison seasons={seasons} managerNames={managerContext?.leagueId===history.league_id?new Map(managerContext.choices.map(c=>[c.manager_id,c.display_name])):new Map()}/>}
         {(view==="overview"||view==="leaderboards"||view==="careers")&&<ArchivedObservedAnalytics key={seasons[0].season} season={seasons[0]} managerNames={managerContext?.leagueId===history.league_id?new Map(managerContext.choices.map(c=>[c.manager_id,c.display_name])):undefined} source={`Season ${seasons[0].season}; archive revision ${history.source.revision}; SHA-256 ${history.source.sha256}`}/>}
         <details className="card archive-source"><summary>Record Book source and coverage</summary>
           <p>CGL Record Book archive revision <code>{history.source.revision}</code></p>
@@ -204,6 +207,7 @@ function RecordBookContent({view,seasons,leagueId,openSeason,navigate,managerNam
       {comparison.length===0?<p>No seasons verify two distinct team memberships for this pair.</p>:comparison.map(({season,a,b,shared,complete,rows})=>
         <section key={season.season} className="record-book-meetings"><h3>{season.season} · {a.team_name} / {b.team_name}</h3>
           {shared && <p>Shared team membership. Meetings describe the teams.</p>}
+          {rows.length>0&&<p>Saved meetings: {rows.length}. Regular-season meetings: {rows.filter(r=>r.game.stage==="regular_season").length}. Championship meetings: {rows.filter(r=>r.game.stage==="championship_playoffs").length}. {complete?"Reconciled season coverage.":"Partial evidence."}</p>}
           {!complete && <p>Available settled meetings only. This season's results do not fully reconcile.</p>}
           {rows.length?<RecordTable title={season.season+" settled meetings"} headings={["Period","Competition","Team 1","Team 2","Result for Team 1","Archive"]}>
             {rows.map(({game,result,pointsFor,pointsAgainst})=><tr key={game.matchup_id}>
