@@ -983,3 +983,10 @@ limits before requesting a single empirical session. No outcome evaluation
 is authorized by this architecture. Individual historical source availability,
 rare events, role changes and external projection interfaces remain research
 dependencies.
+
+
+### Development possession preparation
+
+nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
+
+[Release metadata](https://github.com/nflverse/nflverse-data/releases/expanded_assets/pbp) identifies play_by_play_2020.parquet through play_by_play_2023.parquet under releases/download/pbp/. SHA-256 pins in nfl_drive_history.PBP cover about 83.7 MB total. Reserve 2023 for validation. Require schedule and game dates, reviewed possession and play eligibility, player identifiers, roles and time-appropriate availability. No asset bytes verified.

@@ -1098,3 +1098,8 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
+
+
+### Development possession preparation
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Development possession preparation. Scientific, private-host and release gates remain open.

@@ -2083,3 +2083,8 @@ Conditional production preparation also binds exact player/game/team/position/
 season/week identity and history window; paired scoring rejects substituted
 targets. A complete independently reviewed schedule is required before empirical
 use of the caller-provided earliest-week date.
+
+
+### Development possession preparation
+
+nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
