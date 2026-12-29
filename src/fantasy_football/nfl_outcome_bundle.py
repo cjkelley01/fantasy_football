@@ -13,6 +13,15 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 
 from fantasy_football.canonical.serialization import snapshot_to_json
+from fantasy_football.nfl_game_forecast import STATS, configuration_digest, _identity
+
+UNSUPPORTED = {"sack_fumbles_lost", "receiving_fumbles_lost"}
+PLAYER_STATS = (
+    set(STATS)
+    - UNSUPPORTED
+    - {"points", "drives", "plays", "first_downs", "red_zone_entries"}
+)
+
 from fantasy_football.weekly_engine import RealizedPlayerScore
 
 
@@ -46,6 +55,9 @@ class ForecastIdentity:
     game_configurations: tuple[tuple[str, str], ...]
     build_sha256: str
     seed: int
+    populations: tuple[tuple[str, str, str], ...]
+    teams: tuple[tuple[str, str, str], ...]
+    scenarios: tuple[tuple[str, int, str], ...]
 
     def __post_init__(self):
         if (
@@ -56,7 +68,19 @@ class ForecastIdentity:
             or tuple(g for g, _ in self.game_configurations) != self.game_ids
             or any(not _digest(h) for _, h in self.game_configurations)
             or self.configuration_sha256 != _sha(_canonical(self.game_configurations))
-            or not self.model_id
+            or self.model_id not in ("drive-v1", "aggregate-v1")
+            or tuple(g for g, _, _ in self.teams) != self.game_ids
+            or any(not a or not b or a == b for _, a, b in self.teams)
+            or len({p for _, p, _ in self.populations}) != len(self.populations)
+            or {g for g, _, _ in self.populations} != set(self.game_ids)
+            or any(
+                not p
+                or (g, t)
+                not in {(id_, team) for id_, a, b in self.teams for team in (a, b)}
+                for g, p, t in self.populations
+            )
+            or len({(g, i) for g, i, _ in self.scenarios}) != len(self.scenarios)
+            or any(type(i) is not int or not _digest(h) for g, i, h in self.scenarios)
             or type(self.seed) is not int
             or datetime.fromisoformat(self.cutoff_utc).utcoffset() != timedelta(0)
             or any(
@@ -103,11 +127,19 @@ def _validate_game(payload, game_id, index, forecast):
         or payload.get("model") != forecast.model_id
     ):
         raise ValueError("Game forecast identity mismatch")
+    if (
+        type(index) is not int
+        or (game_id, index, payload["scenario_sha256"]) not in forecast.scenarios
+    ):
+        raise ValueError("Unexpected deterministic scenario")
     teams = payload["teams"]
     players = payload["players"]
     remainder = payload["remainder"]
     if (
-        len(teams) != 2
+        (game_id, *sorted(teams)) not in forecast.teams
+        or {pid: p["team"] for pid, p in players.items()}
+        != {pid: t for g, pid, t in forecast.populations if g == game_id}
+        or len(teams) != 2
         or set(teams) != set(remainder)
         or any(
             p["team"] not in teams or type(p["participated"]) is not bool
@@ -119,7 +151,17 @@ def _validate_game(payload, game_id, index, forecast):
         members = [p for p in players.values() if p["team"] == team]
         records = [remainder[team], *(p["stats"] for p in members)]
         if (
-            any(
+            set(counts) != set(STATS)
+            or any(counts[k] != 0 for k in UNSUPPORTED)
+            or any(
+                any(v < 0 for k, v in r.items() if not k.endswith("_yards"))
+                for r in [counts, *records]
+            )
+            or any(
+                any(p["stats"].get(k) for k in set(STATS) - PLAYER_STATS)
+                for p in members
+            )
+            or any(
                 set(r) != set(counts) or any(type(v) is not int for v in r.values())
                 for r in records
             )
@@ -162,13 +204,15 @@ def seal_bundle(forecast, first_path, path_count, payloads):
         for i in range(first_path, first_path + path_count)
         for g in forecast.game_ids
     )
-    if set(index) != set(keys):
+    if set(index) != set(keys) or {(i, g) for g, i, _ in forecast.scenarios} != set(
+        keys
+    ):
         raise ValueError("Incomplete or extra absolute paths")
     raw = tuple(index[key] for key in keys)
     digest = _sha(
         _canonical(
             {
-                "version": "nfl-outcome-bundle-v1",
+                "version": "nfl-outcome-bundle-v2",
                 "forecast": asdict(forecast),
                 "first_path": first_path,
                 "path_count": path_count,
@@ -191,7 +235,7 @@ def encode_bundle(bundle: OutcomeBundle) -> bytes:
         raise ValueError("Invalid sealed outcome bundle")
     return _canonical(
         {
-            "version": "nfl-outcome-bundle-v1",
+            "version": "nfl-outcome-bundle-v2",
             "forecast": asdict(bundle.forecast),
             "first_path": bundle.first_path,
             "path_count": bundle.path_count,
@@ -204,9 +248,11 @@ def encode_bundle(bundle: OutcomeBundle) -> bytes:
 def reopen_bundle(raw: bytes, expected_sha256: str) -> OutcomeBundle:
     """Verify exact artifact bytes against the separately retained bundle identity."""
     value = json.loads(raw)
-    if value["version"] != "nfl-outcome-bundle-v1":
+    if value["version"] != "nfl-outcome-bundle-v2":
         raise ValueError("Unsupported outcome bundle version")
     spec = value["forecast"]
+    for key in ("teams", "populations", "scenarios"):
+        spec[key] = tuple(map(tuple, spec[key]))
     spec["game_ids"] = tuple(spec["game_ids"])
     spec["game_configurations"] = tuple(tuple(x) for x in spec["game_configurations"])
     bundle = seal_bundle(
@@ -268,7 +314,8 @@ def score_bundle(bundle, expected_forecast, snapshot, binding):
     players = dict(binding.player_mapping)
     rules = snapshot.rules.scoring
     if (
-        len(stat_map) != len(binding.stat_mapping)
+        not set(stat_map.values()) <= PLAYER_STATS
+        or len(stat_map) != len(binding.stat_mapping)
         or set(stat_map) != {r.stat_id for r in rules}
         or len(set(stat_map.values())) != len(stat_map)
         or any(r.overrides for r in rules)
@@ -350,3 +397,21 @@ def require_paired(left, right):
         ):
             raise ValueError("Incompatible paired NFL path identity")
     return tuple(zip(left, right, strict=True))
+
+
+def game_manifest(request, profiles, roles, remainder, family, indices):
+    """Derive independent expectations before generating any outcomes."""
+    if (
+        configuration_digest(profiles, roles, remainder, family)
+        != request.configuration_sha256
+    ):
+        raise ValueError("Game configuration mismatch")
+    g = request.game_id
+    return (
+        tuple(sorted((g, r.player_id, r.team) for r in roles)),
+        ((g, *sorted(profiles)),),
+        tuple(
+            (g, i, _identity(request, profiles, roles, remainder, i, family))
+            for i in indices
+        ),
+    )

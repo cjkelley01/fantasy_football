@@ -36,6 +36,17 @@ def _complete(row):
     )
 
 
+def _target_identity(role):
+    return (
+        role.player,
+        role.game.id,
+        role.team,
+        role.position,
+        role.game.season,
+        role.game.week,
+    )
+
+
 def prepare(
     target: RoleRow,
     ledger: tuple[ProductionRow, ...],
@@ -152,6 +163,8 @@ def prepare(
             "Pooled-volume accounting does not reconcile to rolling incumbent"
         )
     return "prepared", {
+        "target_identity": _target_identity(target),
+        "window": window,
         "history": tuple(r.role.game.id for r in selected),
         "joint_played_state": joint,
         "efficiency": efficiency,
@@ -206,6 +219,8 @@ def compare_prepared(prepared, actual: ProductionRow):
     """Paired diagnostics on one explicit played-state target; no catalog reads."""
     if actual.role.game.season not in range(2020, 2024) or not _complete(actual):
         raise ValueError("Unresolved or protected production target")
+    if prepared.get("target_identity") != _target_identity(actual.role):
+        raise ValueError("Prepared production target identity mismatch")
     score = actual_score(actual)
     incumbent = prepared["conditional_point_incumbent"]
     challenger = prepared["component_point_estimates"]["equal_game_rate"]

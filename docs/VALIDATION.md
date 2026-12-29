@@ -1106,3 +1106,18 @@ exercise cross-league scoring, absolute path ordering, tamper rejection and
 exact reopening. These checks do not provision a trusted external authority,
 prove authentic prospective capture, validate an NFL model, demonstrate host
 readiness or authorize cross-snapshot production reuse.
+
+### Joint NFL game research evidence
+
+Synthetic tests check team/player accounting, linked passing, explicit inactive
+and remainder records, path replay across generation order and workers, and
+protected-year rejection for the provisional context fit. These tests establish
+implementation behavior only. No historical candidate evaluation, authentic
+participation fit, distribution calibration, representative performance or
+production promotion has occurred. See the
+[research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
+
+
+### Pinned prospective series and NFL bundle v2
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Pinned prospective series and NFL bundle v2. Scientific, private-host and release gates remain open.

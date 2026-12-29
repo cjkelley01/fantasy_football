@@ -64,7 +64,14 @@ def trusted(tmp_path):
         ).decode()
 
     return TrustedAuthority(
-        "synthetic-authority", public, h(public), executable, h(executable)
+        "synthetic-authority",
+        public,
+        h(public),
+        executable,
+        h(executable),
+        "fixture-series",
+        "single_final_pre_cutoff_commitment",
+        "2027-01-01T00:00:00+00:00",
     ), sign
 
 
@@ -89,6 +96,7 @@ def commitment_for(registration, capture, enrollment, forecast, sign):
     statement = {
         "authority_id": "synthetic-authority",
         "version": "prospective-final-commitment-v1",
+        "registered_at_utc": "2027-01-01T00:00:00+00:00",
         "selection_policy": "single_final_pre_cutoff_commitment",
         "slot_sha256": identity(slot)[0],
         "series_id": "fixture-series",
@@ -380,6 +388,21 @@ def test_signed_commitment_is_required_and_competing_selection_blocks_readout(
     with pytest.raises(ValueError, match="Trusted pre-cutoff"):
         ledger.admit_forecast(registration, capture, enrollment, forecast, **kwargs)
     proof = commitment_for(registration, capture, enrollment, forecast, sign)
+    from dataclasses import replace
+
+    for change in (
+        dict(series_id="alternative"),
+        dict(registered_at_utc="2027-09-10T00:00:00+00:00"),
+    ):
+        other = ResearchLedger(
+            tmp_path / "other",
+            private_root=tmp_path,
+            authority=replace(authority, **change),
+        )
+        with pytest.raises(ValueError, match="exact reviewed"):
+            other.admit_forecast(
+                registration, capture, enrollment, forecast, **kwargs, commitment=proof
+            )
     bad = {**proof, "signature": "AAAA"}
     with pytest.raises(ValueError, match="Unverified authority"):
         ledger.admit_forecast(

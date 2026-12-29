@@ -939,3 +939,47 @@ predictive superiority. One proposed session, one worker, ten minutes,
 512 MiB peak working set, 40,000 labeled player-games and 100 MiB private outputs
 subject to exact freeze and separate grant. No additional private comparison
 or protected outcome read occurred.
+
+
+### Joint NFL game forecasting research
+
+The independent NFL statistical architecture is a primary development objective.
+ESPN remains the production projection incumbent. Equal-weight historical means
+remain research comparators. The reference implementation in
+`nfl_game_forecast` supports three research families: rolling historical team
+profiles, a regularized context profile, and a bounded drive generator; the
+aggregate generator is a structural ablation. See
+[Technical Reference](TECHNICAL_REFERENCE.md#joint-nfl-game-research-interface).
+No authentic model fitting, promotion or new collection is implied.
+
+The next consolidated comparison requires an approved complete game schedule,
+paired settled offense/defense profiles, player affiliation and participation,
+explicit opportunity shares and remainder, and settled component outcomes.
+Existing 2020?2023 weekly statistics, rosters, snaps and schedules can support
+retrospective game totals and conditional player history; they cannot prove
+complete cutoff-time player enrollment or historical source vintages. Drive
+features require play-by-play and validated drive/possession joins. Review
+[nflverse source catalog](https://nflverse.com/data.html),
+[update schedule](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html)
+and [opportunity dictionary](https://nflreadr.nflverse.com/articles/dictionary_ff_opportunity.html)
+before any acquisition. A proposed first intake is four revision-pinned 2020?2023
+play-by-play assets, private and checksum verified, subject to dataset-specific
+rights, release metadata and a separately approved size/runtime budget.
+Depth charts, injuries, NGS and expected opportunity are subsequent evidence
+families; revised retrospective records cannot authenticate pregame availability.
+No new paid service is necessary for this design.
+
+Freeze identical game/team and matched player cohorts before evaluating the
+rolling 4/8-game profile, fixed ridge context and drive/aggregate alternatives.
+Use 2020?2022 development and reused 2023 validation, with seven-day embargo
+and earliest game-day cutoffs from a complete verified schedule; keep 2024?2025
+and final evaluation protected. Compare team volume, efficiency and scoreboard
+component MAE/RMSE/bias; player component MAE, CRPS, event Brier, reliability,
+interval width/coverage, participation coverage and unallocated remainder.
+Report week/game-grouped paired differences, uncertainty and resource usage.
+Conservation and complete path replay are mandatory. Preregister numeric
+continuation thresholds, exposure, pinned data/implementation and resource
+limits before requesting a single empirical session. No outcome evaluation
+is authorized by this architecture. Individual historical source availability,
+rare events, role changes and external projection interfaces remain research
+dependencies.

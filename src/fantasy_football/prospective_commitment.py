@@ -23,6 +23,10 @@ class TrustedAuthority:
     openssl: Path
     openssl_sha256: str
 
+    series_id: str
+    selection_policy: str
+    registered_at_utc: str
+
     def verify(self, raw: bytes, signature: str):
         def digest(path):
             with path.open("rb") as stream:

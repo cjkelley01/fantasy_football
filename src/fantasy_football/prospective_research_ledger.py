@@ -268,15 +268,16 @@ class ResearchLedger:
             "scope": registration["scope"],
             "game_ids": sorted(registration["game_ids"]),
             "provider": forecast["provider"],
-            "series_id": statement.get("series_id"),
+            "series_id": self.authority.series_id,
         }
         slot, _ = identity(slot_identity)
         expected_statement = {
             "authority_id": self.authority.authority_id,
             "version": "prospective-final-commitment-v1",
-            "selection_policy": "single_final_pre_cutoff_commitment",
+            "selection_policy": self.authority.selection_policy,
+            "registered_at_utc": self.authority.registered_at_utc,
             "slot_sha256": slot,
-            "series_id": statement.get("series_id"),
+            "series_id": self.authority.series_id,
             "checkpoint_sha256": key,
             "capture_sha256": capture_sha,
             "enrollment_sha256": enrollment_sha,
@@ -292,6 +293,8 @@ class ResearchLedger:
         if (
             statement != expected_statement
             or not statement.get("series_id")
+            or self.authority.selection_policy != "single_final_pre_cutoff_commitment"
+            or utc(self.authority.registered_at_utc) >= utc(forecast["frozen_at_utc"])
             or not digest_text(statement.get("source_verification_sha256"))
             or not utc(forecast["frozen_at_utc"])
             <= utc(statement["verified_at_utc"])
@@ -377,6 +380,10 @@ class ResearchLedger:
         statement = proof["statement"]
         if (
             statement.get("authority_id") != self.authority.authority_id
+            or statement.get("series_id") != self.authority.series_id
+            or statement.get("registered_at_utc") != self.authority.registered_at_utc
+            or statement.get("selection_policy") != self.authority.selection_policy
+            or self.authority.selection_policy != "single_final_pre_cutoff_commitment"
             or any(
                 statement.get(field) != receipt.get(field)
                 for field in (
@@ -567,6 +574,9 @@ def main():
         config["public_key_sha256"],
         Path(config["openssl"]),
         config["openssl_sha256"],
+        config["series_id"],
+        config["selection_policy"],
+        config["registered_at_utc"],
     )
     ledger = ResearchLedger(
         args.output, private_root=Path.cwd() / "outputs", authority=authority

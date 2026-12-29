@@ -728,3 +728,8 @@ population and source bytes and sign one final pre-cutoff commitment per slot.
 Configure its identity, absolute public-key/verifier paths and SHA-256 pins in
 the private trust JSON. Never provision a self-issued key as authentic evidence.
 No authority, automated collection or intended-host operation is approved here.
+
+
+### Pinned prospective series and NFL bundle v2
+
+Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.

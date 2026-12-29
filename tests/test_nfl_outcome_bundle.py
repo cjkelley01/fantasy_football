@@ -1,4 +1,5 @@
 import json
+from fantasy_football.nfl_game_forecast import STATS
 from dataclasses import replace
 from hashlib import sha256
 
@@ -33,6 +34,9 @@ def fixture():
         configs,
         "c" * 64,
         9,
+        tuple(("game", str(p.player_id), "A") for p in a.players),
+        (("game", "A", "B"),),
+        tuple(("game", i, str(i) * 64) for i in (7, 8)),
     )
     paths = []
     for i in (7, 8):
@@ -41,9 +45,10 @@ def fixture():
                 "team": "A",
                 "participated": True,
                 "stats": {
+                    **dict.fromkeys(STATS, 0),
                     "passing_yards": 10 + i,
                     "receiving_yards": 10 + i,
-                    "turnovers": 1,
+                    "passing_interceptions": 1,
                 },
             }
             for p in a.players
@@ -81,7 +86,7 @@ def fixture():
             s.league_id,
             s.season,
             sha256(snapshot_to_json(s).encode()).hexdigest(),
-            ((1, "passing_yards"), (2, "turnovers")),
+            ((1, "passing_yards"), (2, "passing_interceptions")),
             tuple((p.player_id, str(p.player_id)) for p in s.players),
             "synthetic independently mapped scoring",
         )
@@ -142,3 +147,21 @@ def test_private_bundle_round_trip_rejects_changed_bytes():
         reopen_bundle(raw + b" ", bundle.bundle_sha256)
     with pytest.raises(ValueError, match="identity mismatch"):
         reopen_bundle(raw, "f" * 64)
+
+
+def test_scenario_schema_and_support():
+    a, f, paths, binding = fixture()
+    with pytest.raises(ValueError, match="scenario"):
+        seal_bundle(f, 7, 2, [dict(paths[0], scenario_sha256="f" * 64), paths[1]])
+    with pytest.raises(ValueError, match="mapping"):
+        score_bundle(
+            seal_bundle(f, 7, 2, paths),
+            f,
+            a,
+            replace(
+                binding(a), stat_mapping=((1, "points"), (2, "receiving_fumbles_lost"))
+            ),
+        )
+    paths[0]["teams"]["A"].pop("targets")
+    with pytest.raises(ValueError, match="statistical"):
+        seal_bundle(f, 7, 2, paths)
