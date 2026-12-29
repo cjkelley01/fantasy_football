@@ -653,6 +653,22 @@ class ApplicationService:
                 consolation_enabled=snapshot.rules.consolation.enabled,
                 acquisition_type=snapshot.rules.acquisition.acquisition_type,
                 acquisition_uses_budget=snapshot.rules.acquisition.uses_budget,
+                lineup_slot_labels=tuple(
+                    (slot.slot_id, slot.label)
+                    for slot in sorted(snapshot.rules.lineup_slots, key=lambda slot: slot.slot_id)
+                ),
+                scoring_rule_count=len(snapshot.rules.scoring),
+                division_ids=tuple(sorted({
+                    team.division_id for team in snapshot.teams if team.division_id is not None
+                })),
+                playoff_reseed=snapshot.rules.championship.reseed,
+                season_acquisition_limit=snapshot.rules.acquisition.season_limit,
+                matchup_acquisition_limit=snapshot.rules.acquisition.matchup_limit,
+                first_seeding_tiebreak=snapshot.rules.standings.first_seeding_tiebreak,
+                production_market_supported=(
+                    snapshot.rules.acquisition.acquisition_type == "WAIVERS_TRADITIONAL"
+                    and not snapshot.rules.acquisition.uses_budget
+                ),
             ),
             teams=tuple(
                 TeamSummary(

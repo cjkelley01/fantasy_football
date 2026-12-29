@@ -1121,3 +1121,16 @@ production promotion has occurred. See the
 ### Pinned prospective series and NFL bundle v2
 
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Pinned prospective series and NFL bundle v2. Scientific, private-host and release gates remain open.
+
+### Configurable market reference verification
+
+Synthetic fixtures exercise traditional priority, FAAB competition and budget
+debits, ordered free agency, persistent ownership, separate leagues and custom
+scoring, missing projections and flexible slots. Authentic nontraditional ESPN
+semantics, generalized season integration and representative operating cost
+remain separate acceptance gates.
+
+
+### Experimental chronological markets
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Experimental chronological markets. Scientific, private-host and release gates remain open.

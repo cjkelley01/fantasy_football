@@ -2151,3 +2151,24 @@ use of the caller-provided earliest-week date.
 ### Pinned prospective series and NFL bundle v2
 
 Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.
+
+### Configurable redraft market interface
+
+`redraft_market` provides immutable MarketPolicy, MarketState, Claim and Decision
+records. Resolve a finite explicitly ordered set with roster ownership, acquisition
+status, capacity, destination, reserve, position and drop checks. Carry the returned
+roster and budget ledger into subsequent market observations. A modeled nontraditional
+market may supply explicit priority if the saved source has no observed priority;
+traditional initialization retains its original requirement. The bounded decision
+primitive evaluates at most 64 supplied candidates over a five-second cooperative
+window with explicit objective and coverage. It does not submit a job. Linear
+custom scoring requires complete unique stat-ID mapping and rejects overrides
+or missing values. League settings expose saved team count, slot and scoring
+configuration, division, period, postseason and acquisition constraints; unresolved
+semantics must remain explicit. FAAB/free-agency resolution is a reference interface
+pending authentic ESPN mode mapping and production season integration.
+
+
+### Experimental chronological markets
+
+redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.

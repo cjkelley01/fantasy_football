@@ -502,3 +502,11 @@ timestamps and content digests alone establish neither publication time nor
 prospective enrollment. Competing commitments and unresolved terminal settlement
 revisions withhold protected readout. See
 [Trusted prospective commitment](TECHNICAL_REFERENCE.md#trusted-prospective-commitment-and-reusable-statistical-outcomes).
+
+### Generalized redraft setting evidence
+
+Saved canonical league rules retain authoritative raw acquisition mode, scoring
+IDs/overrides, capacity, division and postseason configuration. Nontraditional
+market interpretation, budgets, arrival sequence and tiebreaks supplied to the
+offline market are modeled assumptions requiring review. They do not authenticate
+ESPN behavior. Unknown scoring components and rules are withheld.
