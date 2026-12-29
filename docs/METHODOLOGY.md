@@ -1185,3 +1185,19 @@ absolute settled margin rule, including ties, with no claim of historical
 league selection. Historical manager comparisons use verified team-season
 membership, co-owner disclosure and record rates; no cross-era scoring
 normalization or franchise identity inference is authorized.
+
+
+### Configurable redraft market research
+
+The shared offline market separates bounded manager choice, explicit market
+resolution and persistent ownership. Traditional priority uses the existing
+rolling order; modeled FAAB uses descending bid with an explicit fixed or
+rolling priority tiebreak and charges successful legal acquisitions only.
+Free agency uses supplied arrival order. Exact player-processing order,
+reviewed raw mode mapping, waiver processing policy and balances are explicit
+inputs. Roster legality and atomic add/drop transitions use the existing
+evolving state. Manager choice compares legal optimized weekly lineups and
+replacement-adjusted future roster valuation; missing projections withhold
+resolution, incomplete bounded coverage withholds selection. No rival behavior
+or transaction acceptance probability is inferred. Production season mechanics
+remain gated to the already accepted traditional contract.

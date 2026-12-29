@@ -99,6 +99,13 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
             <div><dt>Championship rounds</dt><dd>{rules.championship_round_count}</dd></div>
             <div><dt>Acquisition mode</dt><dd>{rules.acquisition_type.replaceAll("_"," ")}</dd></div>
             <div><dt>Uses acquisition budget</dt><dd>{rules.acquisition_uses_budget?"Yes":"No"}</dd></div>
+            <div><dt>Scoring rules</dt><dd>{rules.scoring_rule_count??"Unavailable"}</dd></div>
+            <div><dt>Divisions</dt><dd>{rules.division_ids?.length??"Unavailable"}</dd></div>
+            <div><dt>Playoff reseeding</dt><dd>{rules.playoff_reseed==null?"Unresolved":rules.playoff_reseed?"Enabled":"Disabled"}</dd></div>
+            <div><dt>Season acquisition limit</dt><dd>{rules.season_acquisition_limit===undefined?"Unavailable":rules.season_acquisition_limit??"No finite saved limit"}</dd></div>
+            <div><dt>Matchup acquisition limit</dt><dd>{rules.matchup_acquisition_limit===undefined?"Unavailable":rules.matchup_acquisition_limit??"No finite saved limit"}</dd></div>
+            <div><dt>First seeding tiebreak</dt><dd>{rules.first_seeding_tiebreak??"Unresolved"}</dd></div>
+            <div><dt>Production acquisition execution</dt><dd>{rules.production_market_supported==null?"Unavailable":rules.production_market_supported?"Traditional policy; other eligibility gates apply":"Unsupported under active policy"}</dd></div>
           </dl>
           <details className="settings-evidence"><summary>Saved lineup slots</summary>
             <ul>{rules.lineup_slot_capacities.map(([id,capacity,label])=><li key={id}>{label} · {capacity}</li>)}</ul>

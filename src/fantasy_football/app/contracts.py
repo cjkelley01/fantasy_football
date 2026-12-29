@@ -156,6 +156,14 @@ class LeagueStructure(ContractModel):
     consolation_enabled: bool | None
     acquisition_type: str
     acquisition_uses_budget: bool
+    lineup_slot_labels: tuple[tuple[int, str | None], ...] = ()
+    scoring_rule_count: int | None = None
+    division_ids: tuple[int, ...] = ()
+    playoff_reseed: bool | None = None
+    season_acquisition_limit: int | None = None
+    matchup_acquisition_limit: int | None = None
+    first_seeding_tiebreak: str | None = None
+    production_market_supported: bool | None = None
 
 
 class ScoringWeekStateSummary(ContractModel):

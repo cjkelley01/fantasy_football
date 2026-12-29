@@ -688,3 +688,12 @@ scope, evidence, comparison and exclusions; CSV exports the displayed period
 performance table. Record Book's historical season and manager comparison
 uses win rates and verified season membership. No analytical work or source
 refresh is submitted by reporting or export.
+
+
+### Configurable league settings
+
+Settings shows saved scoring and acquisition restrictions and the supported
+production market boundary. An unavailable restriction differs from an explicitly
+unlimited saved restriction. Other redraft market modes remain offline modeled
+research; existing manager decision and explicit submission workflows remain
+available within their supported league settings.

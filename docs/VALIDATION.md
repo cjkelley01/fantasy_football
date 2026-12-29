@@ -1087,3 +1087,12 @@ report export. Synthetic view checks cover report scope, deliberate selection
 and zero passive analytical submissions. Authentic archive coverage and
 intended-host acceptance remain separate; observed results do not validate
 forecast accuracy.
+
+
+### Configurable market reference verification
+
+Synthetic fixtures exercise traditional priority, FAAB competition and budget
+debits, ordered free agency, persistent ownership, separate leagues and custom
+scoring, missing projections and flexible slots. Authentic nontraditional ESPN
+semantics, generalized season integration and representative operating cost
+remain separate acceptance gates.

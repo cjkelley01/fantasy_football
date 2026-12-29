@@ -482,3 +482,12 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
+
+
+### Generalized redraft setting evidence
+
+Saved canonical league rules retain authoritative raw acquisition mode, scoring
+IDs/overrides, capacity, division and postseason configuration. Nontraditional
+market interpretation, budgets, arrival sequence and tiebreaks supplied to the
+offline market are modeled assumptions requiring review. They do not authenticate
+ESPN behavior. Unknown scoring components and rules are withheld.

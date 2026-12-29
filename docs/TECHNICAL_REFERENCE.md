@@ -2056,3 +2056,20 @@ all-years mode presents the latest completed reporting season with separate
 historical comparisons. Career comparisons retain mapped identities and rates,
 not raw scoring totals across incompatible rules. See [methodology](METHODOLOGY.md#saved-league-reporting-and-reciprocal-schedule-comparison)
 and WR-027. No analytical execution or source write is introduced.
+
+
+### Configurable redraft market interface
+
+`redraft_market` provides immutable MarketPolicy, MarketState, Claim and Decision
+records. Resolve a finite explicitly ordered set with roster ownership, acquisition
+status, capacity, destination, reserve, position and drop checks. Carry the returned
+roster and budget ledger into subsequent market observations. A modeled nontraditional
+market may supply explicit priority if the saved source has no observed priority;
+traditional initialization retains its original requirement. The bounded decision
+primitive evaluates at most 64 supplied candidates over a five-second cooperative
+window with explicit objective and coverage. It does not submit a job. Linear
+custom scoring requires complete unique stat-ID mapping and rejects overrides
+or missing values. League settings expose saved team count, slot and scoring
+configuration, division, period, postseason and acquisition constraints; unresolved
+semantics must remain explicit. FAAB/free-agency resolution is a reference interface
+pending authentic ESPN mode mapping and production season integration.
