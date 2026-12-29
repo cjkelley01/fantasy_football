@@ -62,7 +62,9 @@ class ForecastIdentity:
     def __post_init__(self):
         if (
             type(self.season) is not int
+            or type(self.week) is not int
             or not 1 <= self.week <= 18
+            or any(type(g) is not str or not g for g in self.game_ids)
             or not self.game_ids
             or tuple(sorted(set(self.game_ids))) != self.game_ids
             or tuple(g for g, _ in self.game_configurations) != self.game_ids
@@ -123,7 +125,7 @@ def _validate_game(payload, game_id, index, forecast):
         "seed": forecast.seed,
     }
     if (
-        payload.get("forecast_identity") != expected
+        _canonical(payload.get("forecast_identity")) != _canonical(expected)
         or payload.get("model") != forecast.model_id
     ):
         raise ValueError("Game forecast identity mismatch")
@@ -152,7 +154,20 @@ def _validate_game(payload, game_id, index, forecast):
         records = [remainder[team], *(p["stats"] for p in members)]
         if (
             set(counts) != set(STATS)
+            or any(
+                set(row) != set(STATS) or any(type(v) is not int for v in row.values())
+                for row in (counts, *records)
+            )
             or any(counts[k] != 0 for k in UNSUPPORTED)
+            or counts["attempts"] != counts["targets"]
+            or counts["plays"]
+            != counts["attempts"] + counts["sacks"] + counts["carries"]
+            or counts["completions"] + counts["passing_interceptions"]
+            > counts["attempts"]
+            or counts["points"]
+            != 6 * (counts["passing_tds"] + counts["rushing_tds"])
+            + 3 * counts["field_goals_made"]
+            + counts["extra_points_made"]
             or any(
                 any(v < 0 for k, v in r.items() if not k.endswith("_yards"))
                 for r in [counts, *records]
@@ -161,11 +176,6 @@ def _validate_game(payload, game_id, index, forecast):
                 any(p["stats"].get(k) for k in set(STATS) - PLAYER_STATS)
                 for p in members
             )
-            or any(
-                set(r) != set(counts) or any(type(v) is not int for v in r.values())
-                for r in records
-            )
-            or any(type(v) is not int for v in counts.values())
             or any(any(p["stats"].values()) for p in members if not p["participated"])
         ):
             raise ValueError("Invalid or contradictory statistical outcome")
