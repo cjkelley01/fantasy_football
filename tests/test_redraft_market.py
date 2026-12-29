@@ -197,3 +197,110 @@ def test_two_team_superflex_market_and_lineup():
         objective="vacancy_then_weekly",
     )
     assert report["coverage_complete"] and report["selected"] is None
+
+
+def test_withheld_and_window_progression():
+    from fantasy_football.redraft_market import nominate_manager_claim, simulate_windows
+
+    snapshot, state = market(MarketKind.FREE_AGENCY)
+    snapshot = replace(
+        snapshot,
+        player_weeks=tuple(
+            replace(
+                next(
+                    x
+                    for x in snapshot.player_weeks
+                    if x.player_id == 4 and x.scoring_week == r.scoring_week
+                ),
+                player_id=3,
+            )
+            if r.player_id == 3
+            else r
+            for r in snapshot.player_weeks
+        ),
+    )
+    state = replace(
+        state,
+        roster=initialize_evolving_state(
+            snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+        ),
+    )
+    choices = (Claim(1, 3, 20, None, 0), Claim(1, 4, 20, None, 1))
+    report = nominate_manager_claim(
+        snapshot,
+        state,
+        1,
+        choices,
+        maximum_candidates=2,
+        objective="vacancy_then_weekly",
+    )
+    assert report["unresolved"] == 1 and report["selected"] is None
+    rows = simulate_windows(
+        snapshot,
+        state,
+        [(15, (3,), {1: (choices[:1], "vacancy_then_weekly")}), (16, (), {})],
+    )
+    assert rows[-1][1].state.roster.scoring_week == 16
+    assert (
+        rows[0][1].state.roster.roster_entries
+        == rows[-1][1].state.roster.roster_entries
+    )
+
+
+def test_interleaved_free_agents():
+    snapshot, state = market(MarketKind.FREE_AGENCY)
+    snapshot = replace(
+        snapshot,
+        players=tuple(
+            replace(p, acquisition_status="FREEAGENT") if p.player_id == 4 else p
+            for p in snapshot.players
+        ),
+    )
+    state = replace(
+        state,
+        roster=initialize_evolving_state(
+            snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+        ),
+    )
+    claims = (
+        Claim(1, 3, 20, None, 2),
+        Claim(2, 4, 20, None, 1),
+        Claim(3, 3, 20, None, 0),
+    )
+    result = resolve_market(snapshot, state, claims, (4, 3))
+    assert [d.claim.sequence for d in result.decisions] == [0, 1, 2]
+
+
+def test_market_season():
+    from tests.test_season_simulator import _snapshot, _scenario
+    from fantasy_football.redraft_market import (
+        market_season,
+        experimental_seeds,
+        reseed_round,
+    )
+
+    snapshot = _snapshot()
+    snapshot = replace(
+        snapshot,
+        rules=replace(
+            snapshot.rules,
+            acquisition=replace(snapshot.rules.acquisition, waiver_order_resets=False),
+        ),
+    )
+    _, template = market(MarketKind.TRADITIONAL)
+    state = replace(
+        template,
+        roster=initialize_evolving_state(
+            snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+        ),
+    )
+    rows = market_season(
+        snapshot, state, tuple((w, (), {}) for w in (15, 16, 17)), _scenario(snapshot)
+    )
+    assert len(rows[-1][3].placements) == 4
+    assert experimental_seeds((1, 2, 3, 4), {1: "A", 2: "A", 3: "B", 4: "B"}, 3) == (
+        1,
+        3,
+        2,
+    )
+    assert reseed_round((1, 2, 3, 4, 5, 6), (2, 4, 5, 6)) == ((2, 6), (4, 5))

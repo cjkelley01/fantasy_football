@@ -1201,3 +1201,8 @@ replacement-adjusted future roster valuation; missing projections withhold
 resolution, incomplete bounded coverage withholds selection. No rival behavior
 or transaction acceptance probability is inferred. Production season mechanics
 remain gated to the already accepted traditional contract.
+
+
+### Experimental chronological markets
+
+redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.

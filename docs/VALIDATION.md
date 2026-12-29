@@ -1096,3 +1096,8 @@ debits, ordered free agency, persistent ownership, separate leagues and custom
 scoring, missing projections and flexible slots. Authentic nontraditional ESPN
 semantics, generalized season integration and representative operating cost
 remain separate acceptance gates.
+
+
+### Experimental chronological markets
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Experimental chronological markets. Scientific, private-host and release gates remain open.
