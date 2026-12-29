@@ -2056,3 +2056,30 @@ all-years mode presents the latest completed reporting season with separate
 historical comparisons. Career comparisons retain mapped identities and rates,
 not raw scoring totals across incompatible rules. See [methodology](METHODOLOGY.md#saved-league-reporting-and-reciprocal-schedule-comparison)
 and WR-027. No analytical execution or source write is introduced.
+
+
+### Joint NFL game research interface
+
+`nfl_game_forecast` accepts an exact game, cutoff, source/configuration/build
+digest and master seed. Team profiles use thirteen volume, tempo, efficiency
+and event rates; historical profiles average four or eight eligible observations.
+The context fit standardizes paired prior offense/opponent context features and
+uses fixed ridge penalty 0.1 in development only. Caller-supplied player role
+weights, participation probabilities, efficiency and explicit unallocated weights
+are configuration inputs. Each absolute path uses a hash-derived random stream
+independent of execution order. Drive mode alternates possessions, consumes
+regulation time, samples pass/rush, sacks, interceptions, fumbles, field goals and
+touchdowns, and varies pass tendency with score and time. Aggregate mode is a
+bounded comparison alternative. Linked passer/receiver events and remainder
+preserve team-player sums, signed yards and event counts. Output includes exact
+forecast identity and scenario digest compatible with the proposed NFL outcome
+bundle boundary. The model is a regulation-only synthetic reference with
+simplified field position, scoring, extra points and target semantics; overtime,
+full special teams, defensive scoring, historical-vintage verification and
+empirically fitted participation/role evidence remain unsupported. It is not
+connected to analytical admission or production forecasts.
+
+Conditional production preparation also binds exact player/game/team/position/
+season/week identity and history window; paired scoring rejects substituted
+targets. A complete independently reviewed schedule is required before empirical
+use of the caller-provided earliest-week date.
