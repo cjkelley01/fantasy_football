@@ -2078,3 +2078,28 @@ pending authentic ESPN mode mapping and production season integration.
 ### Experimental chronological markets
 
 redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.
+### Joint NFL game research interface
+
+`nfl_game_forecast` accepts an exact game, cutoff, source/configuration/build
+digest and master seed. Team profiles use thirteen volume, tempo, efficiency
+and event rates; historical profiles average four or eight eligible observations.
+The context fit standardizes paired prior offense/opponent context features and
+uses fixed ridge penalty 0.1 in development only. Caller-supplied player role
+weights, participation probabilities, efficiency and explicit unallocated weights
+are configuration inputs. Each absolute path uses a hash-derived random stream
+independent of execution order. Drive mode alternates possessions, consumes
+regulation time, samples pass/rush, sacks, interceptions, fumbles, field goals and
+touchdowns, and varies pass tendency with score and time. Aggregate mode is a
+bounded comparison alternative. Linked passer/receiver events and remainder
+preserve team-player sums, signed yards and event counts. Output includes exact
+forecast identity and scenario digest compatible with the proposed NFL outcome
+bundle boundary. The model is a regulation-only synthetic reference with
+simplified field position, scoring, extra points and target semantics; overtime,
+full special teams, defensive scoring, historical-vintage verification and
+empirically fitted participation/role evidence remain unsupported. It is not
+connected to analytical admission or production forecasts.
+
+Conditional production preparation also binds exact player/game/team/position/
+season/week identity and history window; paired scoring rejects substituted
+targets. A complete independently reviewed schedule is required before empirical
+use of the caller-provided earliest-week date.

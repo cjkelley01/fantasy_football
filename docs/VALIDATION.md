@@ -1101,3 +1101,12 @@ remain separate acceptance gates.
 ### Experimental chronological markets
 
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Experimental chronological markets. Scientific, private-host and release gates remain open.
+### Joint NFL game research evidence
+
+Synthetic tests check team/player accounting, linked passing, explicit inactive
+and remainder records, path replay across generation order and workers, and
+protected-year rejection for the provisional context fit. These tests establish
+implementation behavior only. No historical candidate evaluation, authentic
+participation fit, distribution calibration, representative performance or
+production promotion has occurred. See the
+[research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
