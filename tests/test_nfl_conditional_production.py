@@ -72,3 +72,14 @@ def test_paired_point_efficiency_and_event_diagnostics():
     assert diagnostics["event_brier"]["rushing_tds"][
         "jeffreys_probability"
     ] == Fraction(1, 100)
+
+
+def test_prepared_target_cannot_be_substituted():
+    import pytest
+
+    from fantasy_football.nfl_conditional_production import compare_prepared
+
+    rows = fixture()
+    _, prepared = prepare(rows[-1].role, rows, rows[-1].role.game.day, 4)
+    with pytest.raises(ValueError, match="target identity mismatch"):
+        compare_prepared(prepared, rows[-2])
