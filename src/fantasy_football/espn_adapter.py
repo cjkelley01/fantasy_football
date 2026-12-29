@@ -1696,6 +1696,7 @@ def build_live_scoring_evidence_report(
             if game.scoring_week == current_week:
                 key = game.status.value
                 current_status_counts[key] = current_status_counts.get(key, 0) + 1
+        LOGGER.warning("ESPN boundary step=resolve_live_scoring_state")
         state = resolve_live_scoring_state(
             current_scoring_period=current_week,
             scoring_weeks=all_weeks,
@@ -1756,6 +1757,7 @@ def fetch_live_scoring_evidence_report(
         fetch_league=False,
     )
     request = league.espn_request
+    LOGGER.warning("ESPN refresh stage=%s", "league_initial")
     initial_payload = request_with_retries(
         request.get_league,
         context="LW1 diagnostic league initial views=mTeam,mRoster,mMatchup,mSettings,mStandings",
@@ -1772,10 +1774,12 @@ def fetch_live_scoring_evidence_report(
     current_week = _int(
         initial_payload.get("scoringPeriodId"), "league response", "scoringPeriodId", minimum=1
     )
+    LOGGER.warning("ESPN refresh stage=%s", "current_player_pages")
     current_pages = _retrieve_player_pages(
         request, week=current_week, role="diagnostic-current",
         page_size=page_size, max_retries=max_retries,
     )
+    LOGGER.warning("ESPN refresh stage=%s", "nfl_schedule")
     pro_payload = request_with_retries(
         request.get_pro_schedule,
         context="LW1 diagnostic request_type=nfl_schedule view=proTeamSchedules_wl",
@@ -1870,11 +1874,15 @@ def retrieve_bundle(
         view=PRO_SCHEDULE_VIEW,
         parameters=(),
     )
+    LOGGER.warning("ESPN refresh stage=%s", "nfl_scoreboard")
     nfl_scoreboard = _fetch_nfl_scoreboard(settings.season, current_week)
     automatically_detected = first_simulation_week is None
     if automatically_detected:
+        LOGGER.warning("ESPN refresh stage=%s", "automatic_boundary")
+        LOGGER.warning("ESPN boundary step=parse_periods")
         periods, _, period_map = _parse_periods(initial_payload, first_week=min(all_weeks), final_week=final_week)
         del periods
+        LOGGER.warning("ESPN boundary step=translate_nfl_calendar")
         _, full_games = _translate_nfl_calendar(pro_schedule, first_week=min(all_weeks), final_week=final_week)
         state = resolve_live_scoring_state(
             current_scoring_period=current_week,
@@ -1886,9 +1894,31 @@ def retrieve_bundle(
             ),
             source_ids=(initial.source_id, pro_schedule.source_id),
         )
+        current_boundary_state = next(
+            item for item in state.weeks if item.scoring_week == state.current_scoring_period
+        )
+        current_boundary_games = tuple(
+            game for game in full_games
+            if game.scoring_week == state.current_scoring_period
+        )
+        status_counts = {
+            status: sum(1 for game in current_boundary_games if str(game.status) == status)
+            for status in ("scheduled", "in_progress", "completed", "postponed", "canceled", "unknown")
+        }
+        LOGGER.warning(
+            "ESPN boundary current_week=%s classification=%s game_count=%s status_counts=%s "
+            "matchup_weeks=%s supported_week=%s",
+            state.current_scoring_period,
+            current_boundary_state.status.value,
+            len(current_boundary_games),
+            status_counts,
+            state.current_matchup_period_scoring_weeks,
+            state.supported_simulation_week,
+        )
         if state.supported_simulation_week is None:
             raise EspnAdapterError(state.boundary_rationale)
         first_simulation_week = state.supported_simulation_week
+    LOGGER.warning("ESPN refresh stage=%s", "future_player_pages")
     future_pages = tuple(
         page
         for week in range(first_simulation_week, final_week + 1)
@@ -1897,6 +1927,7 @@ def retrieve_bundle(
             page_size=page_size, max_retries=max_retries,
         )
     )
+    LOGGER.warning("ESPN refresh stage=%s", "league_reconciliation")
     reconciliation_payload = request_with_retries(
         request.get_league,
         context="league reconciliation views=mTeam,mRoster,mStandings",
@@ -1936,6 +1967,7 @@ def fetch_and_translate(
     page_size: int = 250,
     max_retries: int = 2,
 ) -> AdapterResult:
+    LOGGER.info("ESPN refresh stage=retrieve_bundle")
     bundle = retrieve_bundle(
         settings,
         first_simulation_week=first_simulation_week,
@@ -1945,6 +1977,7 @@ def fetch_and_translate(
     overrides = load_manual_rule_config(
         manual_config, league_id=settings.league_id, season=settings.season
     )
+    LOGGER.info("ESPN refresh stage=canonical_translation")
     result = translate_bundle(bundle, manual_overrides=overrides)
     if expected_team_count is not None and result.report.team_count != expected_team_count:
         raise EspnAdapterError(
