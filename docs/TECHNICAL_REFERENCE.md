@@ -2040,3 +2040,19 @@ exact CRPS, and component point accounting. Pooling with the unchanged rolling
 opportunity means reconstructs the direct mean exactly, including residual
 production. These are offline primitives only; no empirical execution entry
 point, activation or promotion is authorized. See the [protocol proposal](PROJECTION_ENGINE_PLAN.md#conditional-production-and-event-research-proposal).
+
+### Source-bound league reporting suite
+
+`leagueReportingEvidence` extends the observed comparison using its exact
+period inclusion, chronological sequence, cumulative win-equivalent ranks,
+rolling scores, opponent all-play strengths and reciprocal fixed-score schedule
+transposition. `LeagueReporting` supplies window and team selection, period
+recaps, score trend, explicit closest-margin selection, team schedule comparison
+and JSON/CSV exports bound to season, stage, period length, included/excluded
+periods and saved source identity. Home and League Overview use the existing
+explicit saved-results GET; Season Archive and Record Book use the existing
+historical reader. Record Book prominently labels the selected reporting season;
+all-years mode presents the latest completed reporting season with separate
+historical comparisons. Career comparisons retain mapped identities and rates,
+not raw scoring totals across incompatible rules. See [methodology](METHODOLOGY.md#saved-league-reporting-and-reciprocal-schedule-comparison)
+and WR-027. No analytical execution or source write is introduced.

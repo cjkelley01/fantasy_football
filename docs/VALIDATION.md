@@ -1077,3 +1077,13 @@ No catalog was opened and no candidate was evaluated. Private probe receipt
 SHA-256 `06ad34c8204bac9f6d13435444c3d4ce417c92de643144da19f75104cef7a754`.
 This establishes the corrected expected process hierarchy for a future separately
 authorized supervisor session. The original one-attempt grant remains closed.
+
+### League reporting suite verification
+
+Hand-calculated fixtures cover reciprocal schedule transposition, a direct
+meeting, ties, win-equivalent conservation, missing schedules, stage
+separation, cumulative ranks, rolling averages and explicit source-bound
+report export. Synthetic view checks cover report scope, deliberate selection
+and zero passive analytical submissions. Authentic archive coverage and
+intended-host acceptance remain separate; observed results do not validate
+forecast accuracy.
