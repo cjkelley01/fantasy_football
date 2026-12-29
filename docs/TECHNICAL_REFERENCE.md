@@ -2172,3 +2172,7 @@ pending authentic ESPN mode mapping and production season integration.
 ### Experimental chronological markets
 
 redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.
+
+### Isolated offline pairs v1
+
+offline_pairs.paired_season binds one identical absolute path per consecutive weekly bundle, league snapshot, scoring map, initial state and policy. Resolve one first-window claim then score unchanged and edited rosters with no further claims. Require full placements. Retain returned canonical bytes and separate SHA-256 privately. reopen_pair verifies byte identity. Only synthetic tests establish behavior. No host, authentication, production mapping or durable service is implied.

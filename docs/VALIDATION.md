@@ -1134,3 +1134,7 @@ remain separate acceptance gates.
 ### Experimental chronological markets
 
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Experimental chronological markets. Scientific, private-host and release gates remain open.
+
+### Offline pairs v1
+
+Test two synthetic leagues with three shared generated weeks, different scoring, traditional and FAAB clears, unchanged budget isolation, changed starters and byte tampering. Synthetic player mappings exercise plumbing only.
