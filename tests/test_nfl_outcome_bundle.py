@@ -49,6 +49,10 @@ def fixture():
                     "passing_yards": 10 + i,
                     "receiving_yards": 10 + i,
                     "passing_interceptions": 1,
+                    "attempts": 2,
+                    "targets": 2,
+                    "completions": 1,
+                    "receptions": 1,
                 },
             }
             for p in a.players
@@ -57,6 +61,7 @@ def fixture():
             k: sum(p["stats"][k] for p in players.values())
             for k in next(iter(players.values()))["stats"]
         }
+        totals["plays"] = totals["attempts"]
         zero = dict.fromkeys(totals, 0)
         paths.append(
             {
@@ -77,7 +82,7 @@ def fixture():
                 "scenario_sha256": str(i) * 64,
                 "teams": {"A": totals, "B": zero},
                 "players": players,
-                "remainder": {"A": zero, "B": zero},
+                "remainder": {"A": dict(zero, plays=totals["plays"]), "B": zero},
             }
         )
 
