@@ -16,6 +16,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from fantasy_football.live_evidence_capture import verify_capture
+from fantasy_football.prospective_commitment import TrustedAuthority
 
 
 def identity(value):
@@ -83,7 +84,14 @@ def checkpoint(schedule, scope, game_id=None):
 
 
 class ResearchLedger:
-    def __init__(self, root: Path, *, private_root: Path):
+    def __init__(
+        self,
+        root: Path,
+        *,
+        private_root: Path,
+        authority: TrustedAuthority | None = None,
+    ):
+        self.authority = authority
         self.root = root.resolve()
         private = private_root.resolve()
         if self.root == private or not self.root.is_relative_to(private):
@@ -131,6 +139,7 @@ class ResearchLedger:
         schedule_bytes: bytes,
         enrollment_bytes: bytes,
         authorization,
+        commitment=None,
     ):
         """Persist only an explicitly authorized, complete externally reviewed checkpoint."""
         key, _ = identity(registration)
@@ -237,6 +246,72 @@ class ResearchLedger:
             )
         ):
             raise ValueError("Forecast population or missingness mismatch")
+        if self.authority is None or commitment is None:
+            raise ValueError("Trusted pre-cutoff commitment required")
+        statement = commitment["statement"]
+        review = commitment["source_verification"]
+        if review != {
+            "capture_sha256": capture_sha,
+            "enrollment_sha256": enrollment_sha,
+            "canonical_sha256": forecast["canonical_sha256"],
+            "rules_sha256": forecast["rules_sha256"],
+            "population_verified": True,
+            "raw_sources_verified": True,
+        } or identity(review)[0] != statement.get("source_verification_sha256"):
+            raise ValueError(
+                "Independent source verification does not match forecast evidence"
+            )
+        slot_identity = {
+            "league_id": forecast["league_id"],
+            "season": forecast["season"],
+            "week": forecast["week"],
+            "scope": registration["scope"],
+            "game_ids": sorted(registration["game_ids"]),
+            "provider": forecast["provider"],
+            "series_id": statement.get("series_id"),
+        }
+        slot, _ = identity(slot_identity)
+        expected_statement = {
+            "authority_id": self.authority.authority_id,
+            "version": "prospective-final-commitment-v1",
+            "selection_policy": "single_final_pre_cutoff_commitment",
+            "slot_sha256": slot,
+            "series_id": statement.get("series_id"),
+            "checkpoint_sha256": key,
+            "capture_sha256": capture_sha,
+            "enrollment_sha256": enrollment_sha,
+            "forecast_sha256": identity(forecast)[0],
+            "canonical_sha256": forecast["canonical_sha256"],
+            "rules_sha256": forecast["rules_sha256"],
+            "model_sha256": forecast["model_sha256"],
+            "build_sha256": forecast["build_sha256"],
+            "source_verification_sha256": statement.get("source_verification_sha256"),
+            "verified_at_utc": statement.get("verified_at_utc"),
+            "observed_at_utc": statement.get("observed_at_utc"),
+        }
+        if (
+            statement != expected_statement
+            or not statement.get("series_id")
+            or not digest_text(statement.get("source_verification_sha256"))
+            or not utc(forecast["frozen_at_utc"])
+            <= utc(statement["verified_at_utc"])
+            <= utc(statement["observed_at_utc"])
+            < cutoff
+        ):
+            raise ValueError(
+                "Commitment does not bind the exact reviewed pre-cutoff evidence"
+            )
+        self.authority.verify(identity(statement)[1], commitment["signature"])
+        commitment_sha, commitment_raw = identity(commitment)
+        # A trusted authority attests to the unique final selection. Local repeats
+        # are idempotent; competing signed commitments suspend protected readout.
+        self._store("pregame/commitments", commitment_raw)
+        selection = {
+            "slot_sha256": slot,
+            "commitment_sha256": commitment_sha,
+            "forecast_sha256": identity(forecast)[0],
+        }
+        self._claim_slot(slot, selection)
         # Raw and derived records are immutable; only the final receipt establishes admission.
         self._store("pregame/raw", capture_bytes)
         self._store("pregame/raw", schedule_bytes)
@@ -254,8 +329,69 @@ class ResearchLedger:
             "forecast_sha256": identity(forecast)[0],
             "population": len(keys),
             "authorization": authorization,
+            "slot_sha256": slot,
+            "commitment_sha256": commitment_sha,
         }
         return self._store("pregame/receipts", identity(receipt)[1])
+
+    def _claim_slot(self, slot, value):
+        directory = self.root / "pregame/slots"
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / slot
+        _, raw = identity(value)
+        with NamedTemporaryFile(dir=directory, delete=False) as file:
+            temporary = Path(file.name)
+            file.write(raw)
+            file.flush()
+            os.fsync(file.fileno())
+        try:
+            try:
+                os.link(temporary, path)
+            except FileExistsError:
+                if path.read_bytes() != raw:
+                    self._store(f"pregame/conflicts/{slot[:16]}", raw)
+                    raise ValueError("Conflicting final forecast commitment")
+        finally:
+            temporary.unlink(missing_ok=True)
+        if (self.root / "pregame/conflicts" / slot[:16]).exists():
+            raise ValueError("Unresolved forecast commitment conflict")
+
+    def _require_committed(self, receipt):
+        if not digest_text(receipt.get("slot_sha256")) or not digest_text(
+            receipt.get("commitment_sha256")
+        ):
+            raise ValueError("Unverified imported prospective receipt")
+        slot = receipt["slot_sha256"]
+        if (self.root / "pregame/conflicts" / slot[:16]).exists():
+            raise ValueError("Unresolved forecast commitment conflict")
+        selection = json.loads((self.root / "pregame/slots" / slot).read_bytes())
+        if selection != {
+            "slot_sha256": slot,
+            "commitment_sha256": receipt["commitment_sha256"],
+            "forecast_sha256": receipt["forecast_sha256"],
+        }:
+            raise ValueError("Forecast selection differs from committed slot")
+        if self.authority is None:
+            raise ValueError("Trusted authority required")
+        proof = self._read("pregame/commitments", receipt["commitment_sha256"])
+        statement = proof["statement"]
+        if (
+            statement.get("authority_id") != self.authority.authority_id
+            or any(
+                statement.get(field) != receipt.get(field)
+                for field in (
+                    "slot_sha256",
+                    "checkpoint_sha256",
+                    "capture_sha256",
+                    "enrollment_sha256",
+                    "forecast_sha256",
+                )
+            )
+            or identity(proof["source_verification"])[0]
+            != statement.get("source_verification_sha256")
+        ):
+            raise ValueError("Committed evidence identity mismatch")
+        self.authority.verify(identity(statement)[1], proof["signature"])
 
     def retain_settlement(
         self, forecast_receipt_sha, outcome, *, outcome_bytes: bytes, authorization
@@ -267,6 +403,7 @@ class ResearchLedger:
         }:
             raise ValueError("Explicit settlement authorization required")
         receipt = self._read("pregame/receipts", forecast_receipt_sha)
+        self._require_committed(receipt)
         enrollment = self._read("pregame/enrollment", receipt["enrollment_sha256"])
         registration = self._read("pregame/registrations", receipt["checkpoint_sha256"])
         forecast = self._read("pregame/forecasts", receipt["forecast_sha256"])
@@ -338,6 +475,11 @@ class ResearchLedger:
                 type(points) not in (int, float) or not math.isfinite(points)
             ):
                 raise ValueError("Invalid settled fantasy score")
+            if row["state"] in ("inactive", "dressed_unused") and (
+                (stats is not None and any(v not in (None, 0) for v in stats.values()))
+                or points not in (None, 0)
+            ):
+                raise ValueError("Nonparticipation contradicts production evidence")
             if row["state"] == "unresolved" and (
                 stats is not None or points is not None
             ):
@@ -351,7 +493,18 @@ class ResearchLedger:
             ):
                 raise ValueError("Invalid outcome revision lineage")
         self._store("protected/raw", outcome_bytes)
-        return self._store("protected/outcomes", identity(outcome)[1])
+        sha = self._store("protected/outcomes", identity(outcome)[1])
+        self._store(
+            f"protected/lineage/{forecast_receipt_sha[:16]}",
+            identity(
+                {
+                    "forecast_receipt_sha256": forecast_receipt_sha,
+                    "sha256": sha,
+                    "previous_sha256": previous,
+                }
+            )[1],
+        )
+        return sha
 
     def read_protected(self, sha, *, authorization):
         if authorization != {
@@ -359,7 +512,27 @@ class ResearchLedger:
             "outcome_sha256": sha,
         }:
             raise ValueError("Protected readout requires separate authorization")
-        return self._read("protected/outcomes", sha)
+        outcome = self._read("protected/outcomes", sha)
+        receipt_sha = outcome["forecast_receipt_sha256"]
+        receipt = self._read("pregame/receipts", receipt_sha)
+        self._require_committed(receipt)
+        path = self.root / "protected/lineage" / receipt_sha[:16]
+        links = [
+            self._read(f"protected/lineage/{receipt_sha[:16]}", p.name)
+            for p in path.iterdir()
+            if digest_text(p.name)
+        ]
+        links = [r for r in links if r.get("forecast_receipt_sha256") == receipt_sha]
+        identities = {r["sha256"] for r in links}
+        parents = [r["previous_sha256"] for r in links]
+        heads = identities - set(parents)
+        if (
+            parents.count(None) != 1
+            or len(parents) != len(set(parents))
+            or heads != {sha}
+        ):
+            raise ValueError("Unresolved settlement conflict or nonterminal revision")
+        return outcome
 
 
 def main():
@@ -368,6 +541,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--trust-config", type=Path, required=True)
     sub = parser.add_subparsers(dest="mode", required=True)
     admit = sub.add_parser("admit-saved")
     for label in (
@@ -378,6 +552,7 @@ def main():
         "enrollment-source",
         "forecast",
         "authorization",
+        "commitment",
     ):
         admit.add_argument("--" + label, type=Path, required=True)
     settle = sub.add_parser("retain-settlement")
@@ -385,7 +560,17 @@ def main():
     for label in ("outcome", "outcome-source", "authorization"):
         settle.add_argument("--" + label, type=Path, required=True)
     args = parser.parse_args()
-    ledger = ResearchLedger(args.output, private_root=Path.cwd() / "outputs")
+    config = json.loads(args.trust_config.read_bytes())
+    authority = TrustedAuthority(
+        config["authority_id"],
+        Path(config["public_key"]),
+        config["public_key_sha256"],
+        Path(config["openssl"]),
+        config["openssl_sha256"],
+    )
+    ledger = ResearchLedger(
+        args.output, private_root=Path.cwd() / "outputs", authority=authority
+    )
 
     def read(p):
         return json.loads(p.read_bytes())
@@ -399,6 +584,7 @@ def main():
             schedule_bytes=args.schedule_source.read_bytes(),
             enrollment_bytes=args.enrollment_source.read_bytes(),
             authorization=read(args.authorization),
+            commitment=read(args.commitment),
         )
     else:
         result = ledger.retain_settlement(

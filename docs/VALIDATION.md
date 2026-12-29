@@ -1098,3 +1098,11 @@ No capture, protected actual outcome, deployment or host operation ran. The
 existing intended-host recovery drill remains blocked on actual host/operator
 access, pinned paths and permissions. Publication-to-forecast rehearsal remains
 separately gated on qualifying authentic publication and explicit forecast grant.
+
+
+Synthetic authority signatures exercise missing, conflicting and changed
+commitments and settlement revision handling. Synthetic NFL outcome bundles
+exercise cross-league scoring, absolute path ordering, tamper rejection and
+exact reopening. These checks do not provision a trusted external authority,
+prove authentic prospective capture, validate an NFL model, demonstrate host
+readiness or authorize cross-snapshot production reuse.

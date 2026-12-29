@@ -494,3 +494,11 @@ Retain protected raw outcome revisions with original scoring identity, final
 settlement and actual kickoff observations and explicit participation/missingness.
 A future live source is admitted only under separate rights, scope and operator
 approval. Existing capture schedules and snapshot authority are unchanged.
+
+
+Protected prospective evidence requires an independently trusted, signed,
+pre-cutoff final commitment and reviewed raw-source/population evidence. Caller
+timestamps and content digests alone establish neither publication time nor
+prospective enrollment. Competing commitments and unresolved terminal settlement
+revisions withhold protected readout. See
+[Trusted prospective commitment](TECHNICAL_REFERENCE.md#trusted-prospective-commitment-and-reusable-statistical-outcomes).

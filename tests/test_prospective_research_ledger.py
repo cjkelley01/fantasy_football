@@ -1,15 +1,114 @@
+import base64
 import gzip
 import hashlib
 import json
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
 from fantasy_football.espn_adapter import _raw_json_bytes
+from fantasy_football.prospective_commitment import TrustedAuthority
 from fantasy_football.prospective_research_ledger import (
     ResearchLedger,
     checkpoint,
     identity,
 )
+
+
+@pytest.fixture
+def trusted(tmp_path):
+    executable = Path(
+        shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
+    ).resolve()
+    if not executable.is_file():
+        pytest.skip("Local OpenSSL verifier unavailable")
+    private = tmp_path / "synthetic-private.pem"
+    public = tmp_path / "synthetic-public.pem"
+    subprocess.run(
+        [
+            str(executable),
+            "genpkey",
+            "-algorithm",
+            "RSA",
+            "-pkeyopt",
+            "rsa_keygen_bits:2048",
+            "-out",
+            str(private),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [str(executable), "pkey", "-in", str(private), "-pubout", "-out", str(public)],
+        check=True,
+        capture_output=True,
+    )
+    h = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+
+    def sign(raw):
+        message = tmp_path / "synthetic-message"
+        message.write_bytes(raw)
+        return base64.b64encode(
+            subprocess.check_output(
+                [
+                    str(executable),
+                    "dgst",
+                    "-sha256",
+                    "-sign",
+                    str(private),
+                    str(message),
+                ]
+            )
+        ).decode()
+
+    return TrustedAuthority(
+        "synthetic-authority", public, h(public), executable, h(executable)
+    ), sign
+
+
+def commitment_for(registration, capture, enrollment, forecast, sign):
+    review = {
+        "capture_sha256": hashlib.sha256(capture).hexdigest(),
+        "enrollment_sha256": identity(enrollment)[0],
+        "canonical_sha256": forecast["canonical_sha256"],
+        "rules_sha256": forecast["rules_sha256"],
+        "population_verified": True,
+        "raw_sources_verified": True,
+    }
+    slot = {
+        "league_id": forecast["league_id"],
+        "season": forecast["season"],
+        "week": forecast["week"],
+        "scope": registration["scope"],
+        "game_ids": sorted(registration["game_ids"]),
+        "provider": forecast["provider"],
+        "series_id": "fixture-series",
+    }
+    statement = {
+        "authority_id": "synthetic-authority",
+        "version": "prospective-final-commitment-v1",
+        "selection_policy": "single_final_pre_cutoff_commitment",
+        "slot_sha256": identity(slot)[0],
+        "series_id": "fixture-series",
+        "checkpoint_sha256": identity(registration)[0],
+        "capture_sha256": review["capture_sha256"],
+        "enrollment_sha256": review["enrollment_sha256"],
+        "forecast_sha256": identity(forecast)[0],
+        "canonical_sha256": forecast["canonical_sha256"],
+        "rules_sha256": forecast["rules_sha256"],
+        "model_sha256": forecast["model_sha256"],
+        "build_sha256": forecast["build_sha256"],
+        "source_verification_sha256": identity(review)[0],
+        "verified_at_utc": "2027-09-09T22:10:00+00:00",
+        "observed_at_utc": "2027-09-09T22:11:00+00:00",
+    }
+    return {
+        "statement": statement,
+        "source_verification": review,
+        "signature": sign(identity(statement)[1]),
+    }
 
 
 def fixture():
@@ -124,9 +223,15 @@ def fixture():
     )
 
 
-def test_checkpoint_identity_and_immutable_protected_revisions(tmp_path):
-    ledger = ResearchLedger(tmp_path / "ledger", private_root=tmp_path)
+def test_checkpoint_identity_and_immutable_protected_revisions(tmp_path, trusted):
+    authority, sign = trusted
+    ledger = ResearchLedger(
+        tmp_path / "ledger", private_root=tmp_path, authority=authority
+    )
     registration, capture, enrollment, forecast, kwargs = fixture()
+    kwargs["commitment"] = commitment_for(
+        registration, capture, enrollment, forecast, sign
+    )
     assert registration["cutoff_utc"] == "2027-09-09T23:00:00+00:00"
     assert (
         checkpoint(registration["schedule"], "game", "g")["cutoff_utc"]
@@ -191,12 +296,31 @@ def test_checkpoint_identity_and_immutable_protected_revisions(tmp_path):
         )
         == outcome
     )
+    contradictory = {
+        **outcome,
+        "labels": [
+            outcome["labels"][0],
+            {**outcome["labels"][1], "state": "inactive", "actual_fantasy_points": 2},
+        ],
+    }
+    with pytest.raises(ValueError, match="Nonparticipation contradicts"):
+        store(contradictory)
     corrected = {
         **outcome,
         "previous_sha256": first,
         "observed_at_utc": "2027-09-11T10:00:00+00:00",
     }
     assert store(corrected) != first
+    # A sibling revision is preserved, but neither branch can enter evaluation.
+    sibling = store({**corrected, "observed_at_utc": "2027-09-12T10:00:00+00:00"})
+    with pytest.raises(ValueError, match="Unresolved settlement conflict"):
+        ledger.read_protected(
+            sibling,
+            authorization={
+                "scope": "reviewed_protected_readout",
+                "outcome_sha256": sibling,
+            },
+        )
     with pytest.raises(ValueError, match="revision lineage"):
         store({**corrected, "observed_at_utc": outcome["observed_at_utc"]})
     with pytest.raises(ValueError, match="invalidates checkpoint"):
@@ -243,3 +367,43 @@ def test_raw_vintage_and_late_forecast_fail_before_writes(tmp_path):
             registration, capture, enrollment, late, **{**kwargs, "authorization": auth}
         )
     assert not ledger.root.exists()
+
+
+def test_signed_commitment_is_required_and_competing_selection_blocks_readout(
+    tmp_path, trusted
+):
+    authority, sign = trusted
+    ledger = ResearchLedger(
+        tmp_path / "ledger", private_root=tmp_path, authority=authority
+    )
+    registration, capture, enrollment, forecast, kwargs = fixture()
+    with pytest.raises(ValueError, match="Trusted pre-cutoff"):
+        ledger.admit_forecast(registration, capture, enrollment, forecast, **kwargs)
+    proof = commitment_for(registration, capture, enrollment, forecast, sign)
+    bad = {**proof, "signature": "AAAA"}
+    with pytest.raises(ValueError, match="Unverified authority"):
+        ledger.admit_forecast(
+            registration, capture, enrollment, forecast, **kwargs, commitment=bad
+        )
+    receipt = ledger.admit_forecast(
+        registration, capture, enrollment, forecast, **kwargs, commitment=proof
+    )
+    newer = {**forecast, "build_sha256": "e" * 64}
+    new_kwargs = {
+        **kwargs,
+        "authorization": {
+            **kwargs["authorization"],
+            "forecast_sha256": identity(newer)[0],
+        },
+    }
+    with pytest.raises(ValueError, match="Conflicting final forecast commitment"):
+        ledger.admit_forecast(
+            registration,
+            capture,
+            enrollment,
+            newer,
+            **new_kwargs,
+            commitment=commitment_for(registration, capture, enrollment, newer, sign),
+        )
+    with pytest.raises(ValueError, match="Unresolved forecast commitment conflict"):
+        ledger._require_committed(ledger._read("pregame/receipts", receipt))

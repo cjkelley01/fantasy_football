@@ -692,9 +692,9 @@ refresh is submitted by reporting or export.
 ### Prospective research collection and intended-host session
 
 The research ledger has no automatic capture or readout. After rights, population
-and checkpoint review and separate authorization, `python -m fantasy_football.prospective_research_ledger --output outputs/prospective-research admit-saved` accepts explicit
+and checkpoint review and separate authorization, `python -m fantasy_football.prospective_research_ledger --output outputs/prospective-research --trust-config <private-trust.json> admit-saved` accepts explicit
 `--registration`, `--capture`, `--schedule-source`, `--enrollment`,
-`--enrollment-source`, `--forecast`, `--authorization` files. Use the existing
+`--enrollment-source`, `--forecast`, `--authorization`, `--commitment` files. Use the existing
 saved capture format; retain the original source bytes. No live retrieval occurs.
 `retain-settlement` requires `--forecast-receipt`, `--outcome`, `--outcome-source`
 and `--authorization` and stores protected bytes separately. Keep manifests,
@@ -721,3 +721,10 @@ startup/restart durations, sampled memory/CPU and observed resource configuratio
 record any unavailable evidence explicitly. Live refresh, publication and real
 forecast need their own exact authorization. No host access or paths have been
 confirmed by this implementation package.
+
+
+A separately approved prospective authority must independently verify the
+population and source bytes and sign one final pre-cutoff commitment per slot.
+Configure its identity, absolute public-key/verifier paths and SHA-256 pins in
+the private trust JSON. Never provision a self-issued key as authentic evidence.
+No authority, automated collection or intended-host operation is approved here.

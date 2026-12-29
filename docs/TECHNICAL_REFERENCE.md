@@ -2095,3 +2095,28 @@ research interface; private filesystem controls remain part of host acceptance.
 Existing publication, maintenance intent, coordinator and retained-delivery
 contracts remain unchanged. Authentic positive enrollment/source eligibility,
 rights, actual host and supervised forecast delivery remain independently gated.
+
+
+### Trusted prospective commitment and reusable statistical outcomes
+
+Protected admission now requires a configured external authority and a signed
+final statement binding checkpoint, enrollment, forecast, reviewed source evidence,
+model/build and a trusted pre-cutoff observation time. Verify the pinned key and
+verifier and exact canonical signed bytes. Atomic single-slot claims are idempotent
+for identical commitments and withhold competing signed revisions; protected
+readout requires a unique terminal nonconflicting settlement correction.
+Contradictory nonparticipation and nonzero production are rejected. The external
+authority must establish actual time, source completeness and globally unique
+selection independently; local self-issued keys and caller assertions cannot
+establish authentic prospective registration. The implementation has no default
+trusted authority.
+
+`nfl_outcome_bundle` seals complete absolute path/game coordinates (up to 128)
+with model/configuration/build, cutoff, source and seed identity, exact team-player
+and linked passing accounting and canonical content digest. Encode/reopen private
+artifacts against an independently pinned digest. A league scoring binding
+requires exact canonical snapshot digest, complete reviewed stat and player
+mapping and supported linear scoring. Result scores retain exact league and
+path identities and may feed existing weekly scoring interfaces. Paired comparisons
+reject incompatible identities; shared NFL outcomes do not share fantasy ownership.
+No automatic admission, reuse authorization or production output is activated.

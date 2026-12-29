@@ -1,0 +1,144 @@
+import json
+from dataclasses import replace
+from hashlib import sha256
+
+import pytest
+
+from fantasy_football.canonical.model import ScoringRule
+from fantasy_football.canonical.serialization import snapshot_to_json
+from fantasy_football.nfl_outcome_bundle import (
+    ForecastIdentity,
+    LeagueScoringBinding,
+    require_paired,
+    score_bundle,
+    seal_bundle,
+)
+from tests.canonical_fixtures import canonical_snapshot
+
+
+def fixture():
+    a = canonical_snapshot()
+    configs = (("game", "a" * 64),)
+    config = sha256(
+        json.dumps(configs, separators=(",", ":"), sort_keys=True).encode()
+    ).hexdigest()
+    identity = ForecastIdentity(
+        a.season,
+        15,
+        ("game",),
+        "2026-10-16T00:00:00+00:00",
+        "b" * 64,
+        "drive-v1",
+        config,
+        configs,
+        "c" * 64,
+        9,
+    )
+    paths = []
+    for i in (7, 8):
+        players = {
+            str(p.player_id): {
+                "team": "A",
+                "participated": True,
+                "stats": {
+                    "passing_yards": 10 + i,
+                    "receiving_yards": 10 + i,
+                    "turnovers": 1,
+                },
+            }
+            for p in a.players
+        }
+        totals = {
+            k: sum(p["stats"][k] for p in players.values())
+            for k in next(iter(players.values()))["stats"]
+        }
+        zero = dict.fromkeys(totals, 0)
+        paths.append(
+            {
+                "model": "drive-v1",
+                "forecast_identity": {
+                    "season": a.season,
+                    "week": 15,
+                    "game_id": "game",
+                    "cutoff_utc": identity.cutoff_utc,
+                    "source_sha256": identity.source_sha256,
+                    "model_id": identity.model_id,
+                    "configuration_sha256": "a" * 64,
+                    "build_sha256": identity.build_sha256,
+                    "seed": identity.seed,
+                },
+                "game_id": "game",
+                "path_index": i,
+                "scenario_sha256": str(i) * 64,
+                "teams": {"A": totals, "B": zero},
+                "players": players,
+                "remainder": {"A": zero, "B": zero},
+            }
+        )
+
+    def binding(s):
+        return LeagueScoringBinding(
+            s.league_id,
+            s.season,
+            sha256(snapshot_to_json(s).encode()).hexdigest(),
+            ((1, "passing_yards"), (2, "turnovers")),
+            tuple((p.player_id, str(p.player_id)) for p in s.players),
+            "synthetic independently mapped scoring",
+        )
+
+    return a, identity, paths, binding
+
+
+def test_same_nfl_paths_across_leagues_different_scores_and_exact_paired_replay():
+    a, identity, paths, binding = fixture()
+    bundle = seal_bundle(identity, 7, 2, paths)
+    assert seal_bundle(identity, 7, 2, reversed(paths)) == bundle
+    b = replace(
+        a,
+        league_id=78,
+        snapshot_id="separate",
+        rules=replace(a.rules, scoring=(ScoringRule(1, 0.1), ScoringRule(2, -1))),
+    )
+    left = score_bundle(bundle, identity, a, binding(a))
+    right = score_bundle(bundle, identity, b, binding(b))
+    assert left[0].scores[0].points != right[0].scores[0].points
+    assert left[0].scenario_sha256 == right[0].scenario_sha256
+    assert require_paired(left, score_bundle(bundle, identity, a, binding(a)))[0] == (
+        left[0],
+        left[0],
+    )
+    with pytest.raises(ValueError, match="Incompatible paired"):
+        require_paired(left, right)
+    with pytest.raises(ValueError, match="League scoring identity mismatch"):
+        score_bundle(bundle, identity, b, binding(a))
+    with pytest.raises(ValueError, match="Forecast identity mismatch"):
+        score_bundle(bundle, replace(identity, seed=10), a, binding(a))
+
+
+def test_reject_duplicate_missing_and_identity_mismatch():
+    _, identity, paths, _ = fixture()
+    with pytest.raises(ValueError, match="Duplicate"):
+        seal_bundle(identity, 7, 2, [paths[0], paths[0]])
+    with pytest.raises(ValueError, match="Incomplete"):
+        seal_bundle(identity, 7, 2, paths[:1])
+    with pytest.raises(ValueError, match="budget"):
+        seal_bundle(identity, 0, 129, [])
+    bad = {
+        **paths[0],
+        "forecast_identity": {**paths[0]["forecast_identity"], "seed": 10},
+    }
+    with pytest.raises(ValueError, match="identity mismatch"):
+        seal_bundle(identity, 7, 2, [bad, paths[1]])
+
+
+def test_private_bundle_round_trip_rejects_changed_bytes():
+    from fantasy_football.nfl_outcome_bundle import encode_bundle, reopen_bundle
+
+    _, identity, paths, _ = fixture()
+    bundle = seal_bundle(identity, 7, 2, paths)
+    raw = encode_bundle(bundle)
+    assert reopen_bundle(raw, bundle.bundle_sha256) == bundle
+    with pytest.raises(ValueError, match="identity mismatch"):
+        reopen_bundle(raw + b" ", bundle.bundle_sha256)
+    with pytest.raises(ValueError, match="identity mismatch"):
+        reopen_bundle(raw, "f" * 64)
