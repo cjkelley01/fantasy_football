@@ -732,6 +732,8 @@ No authority, automated collection or intended-host operation is approved here.
 
 ### Pinned prospective series and NFL bundle v2
 
+Include registration_sha256 in the independent authority configuration. Supply registration and registration_signature with the signed v2 commitment. Freeze the population protocol separately and require the registered digest to reference it. A signature cannot establish that an authority actually enforced pregame timing or unique enrollment. Keep collection disabled pending review.
+
 Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.
 
 ### Configurable league settings

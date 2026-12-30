@@ -1120,6 +1120,8 @@ production promotion has occurred. See the
 
 ### Pinned prospective series and NFL bundle v2
 
+Synthetic signed commitments exercise an alternative signed population protocol, missing correction link, sibling revision and late series registration. Outcome checks reject nonterminal regulation, duplicate path identities and impossible individual events even when team totals balance. No authority or provider is operationally qualified.
+
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Pinned prospective series and NFL bundle v2. Scientific, private-host and release gates remain open.
 
 ### Configurable market reference verification
