@@ -404,24 +404,71 @@ def test_first_week_draw_validation_cannot_be_lost_when_scores_are_split(change)
 def test_historical_v1_fingerprint_matches_accepted_432a85f():
     from tests.legacy_normal_reference import LegacyNormalReference
 
-    # Captured by executing the accepted commit's fingerprint function, not derived from this implementation.
-    assert (
-        simulation_configuration_fingerprint(
-            _snapshot(), _config(0, 4), LegacyNormalReference(2.0, 0.1)
-        )
-        == "9d2a4d074a6e3b3562ef30d6136b7d3a8266d6e40f2c4700b1892c2ddd1eb89a"
+    def digest(obj):
+        raw = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    # Independently captured inputs from 432a85f. Check both identity contracts
+    # before comparing every analytical field against the frozen batch digest.
+    payload = {
+        "contract": "m2.6-simulation-config-v1",
+        "snapshot": {
+            "snapshot_id": "sanitized-2026-15",
+            "league_id": 77,
+            "season": 2026,
+            "schema_version": 4,
+            "canonical_sha256": "6fb8d5c44b015aeefb181d2f2242467059e4f3f2256e83fef682a426a085052a",
+        },
+        "model": {
+            "model_id": "provisional-independent-normal-v1",
+            "parameters": [
+                ["base_stddev", 2.0],
+                ["projection_scale", 0.1],
+                ["conditional_independence", True],
+            ],
+        },
+        "ir_policy": "projection_based",
+        "transaction_policy": {
+            "waiver_boundary": "modeled_weekly_v1",
+            "reject_incomplete_valuations": True,
+        },
+        "postseason_transaction_policy": {
+            "mode": "all_league_teams_v1",
+            "provenance": "approved_v1_assumption",
+            "reference": "all_teams_continue_essential_acquisitions_v1",
+        },
+        "consolation_configuration": None,
+        "require_complete": True,
+        "semantics": [
+            ["fingerprint_contract", "m2.6-simulation-config-v1"],
+            ["deterministic_coordinator", "m2.5-accepted-30435fa"],
+            ["outcome_key_contract", "fantasy-football-player-week-draw-v1"],
+            ["aggregation_contract", "m2.6-path-reconciliation-v2"],
+        ],
+    }
+    historical = digest(payload)
+    assert historical == "9d2a4d074a6e3b3562ef30d6136b7d3a8266d6e40f2c4700b1892c2ddd1eb89a"
+    payload["semantics"].insert(3, ["finite_score_objective", "binary64-exact-order-v1"])
+    payload["transaction_policy"]["incomplete_valuation_policy"] = (
+        "stop_before_unresolved_selection_v1"
     )
-    result = run_monte_carlo_batch(
-        _snapshot(), _config(0, 4), LegacyNormalReference(2.0, 0.1)
-    )
-    assert (
-        hashlib.sha256(
-            json.dumps(
-                asdict(result), sort_keys=True, separators=(",", ":"), ensure_ascii=True
-            ).encode()
-        ).hexdigest()
-        == "94704af6aa56a9efeab59403d4abaa046878c7e439a14dc02842ebf0d8a9bee1"
-    )
+    current = digest(payload)
+    snapshot, config, model = _snapshot(), _config(0, 4), LegacyNormalReference(2.0, 0.1)
+    assert simulation_configuration_fingerprint(snapshot, config, model) == current
+    assert current != historical
+
+    def run_id(identity):
+        return digest({
+            "contract": "m2.6-run-identity-v1",
+            "simulation_config_sha256": identity,
+            "master_seed": config.master_seed,
+        })
+
+    result = asdict(run_monte_carlo_batch(snapshot, config, model))
+    assert result["simulation_config_sha256"] == current
+    assert result["run_identity_sha256"] == run_id(current)
+    result.update(simulation_config_sha256=historical, run_identity_sha256=run_id(historical))
+    assert digest(result) == "94704af6aa56a9efeab59403d4abaa046878c7e439a14dc02842ebf0d8a9bee1"
 
 
 def test_pregame_lock_evidence_still_forbids_lineup_movement():
