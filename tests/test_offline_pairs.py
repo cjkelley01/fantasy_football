@@ -101,6 +101,8 @@ def test_two_leagues(tmp_path):
             tuple((p.player_id, str(p.player_id)) for p in s.players),
             "synthetic",
         )
+        with pytest.raises(ValueError, match="Exact one-path weekly series"):
+            paired_season(s, state, [(b, f, binding) for b, f in weekly[:-1]], None)
         raw, digest = paired_season(
             s,
             state,
@@ -119,3 +121,9 @@ def test_two_leagues(tmp_path):
     assert records[1]["changed"]["balances"][0] == [1, 7]
     assert records[1]["baseline"]["balances"][0] == [1, 10]
     assert records[0]["changed"]["weekly"] != records[0]["baseline"]["weekly"]
+
+    for left, right in zip(records[0]["exposure"], records[1]["exposure"], strict=True):
+        for field in ("bundle_sha256", "absolute_path", "scenario_sha256"):
+            assert left[field] == right[field]
+        for field in ("league_id", "snapshot_sha256", "scoring_binding_sha256"):
+            assert left[field] != right[field]
