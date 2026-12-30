@@ -1205,4 +1205,6 @@ remain gated to the already accepted traditional contract.
 
 ### Experimental chronological markets
 
+Explicit modeled markets select active managers only. Weekly nomination uses a fixed candidate budget without consulting elapsed time. Preserve declared sequence for final ties and require global sequence uniqueness per window. Reuse canonical standings, legal lineups, timing, scoring and bracket rules. No production market promotion.
+
 redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.

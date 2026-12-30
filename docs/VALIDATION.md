@@ -1135,6 +1135,8 @@ remain separate acceptance gates.
 
 ### Experimental chronological markets
 
+MarketPlan v1 synthetic tests compare frozen lineups, placements and final roster with the ordinary deterministic engine in a no-move fixture. Interleaved arrivals, clock independence, duplicate sequences and unresolved nomination are separate checks. Authentic policy qualification and coordinator admission remain open.
+
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Experimental chronological markets. Scientific, private-host and release gates remain open.
 
 ### Offline pairs v1

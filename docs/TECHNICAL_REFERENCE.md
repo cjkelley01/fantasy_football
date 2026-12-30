@@ -2173,6 +2173,8 @@ pending authentic ESPN mode mapping and production season integration.
 
 ### Experimental chronological markets
 
+The five-second deadline applies only to interactive nomination. Offline MarketPlan v1 uses a deterministic 64-choice prefix and fails on incomplete coverage or duplicate global sequence numbers. The canonical deterministic season coordinator validates the initial roster, advances cycles and runs the market at the transaction boundary. Trace provenance hashes the ordered windows, initial state and policy. The private entry rejects native execution, partial weeks, simultaneous effective trades and alternate weekly policies. MarketWeek preserves reports in the reference trace. Production admission remains unchanged.
+
 redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.
 
 ### Isolated offline pairs v1

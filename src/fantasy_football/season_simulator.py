@@ -67,6 +67,7 @@ from fantasy_football.postseason import (
     initialize_postseason,
     score_frozen_postseason_week,
 )
+from fantasy_football.redraft_market import MarketPlan, MarketWeek, simulate_windows
 from fantasy_football.weekly_engine import (
     ModeledStanding,
     RealizedPlayerScore,
@@ -163,7 +164,7 @@ class FrozenTeamWeek:
 class SeasonWeekTransition:
     scoring_week: int
     phase: MatchupPhase
-    transaction_result: WeeklyTransactionResult
+    transaction_result: WeeklyTransactionResult | MarketWeek
     frozen_team_weeks: tuple[FrozenTeamWeek, ...]
     regular_transition: WeeklyTransition | None
     postseason_state: PostseasonState | None
@@ -280,6 +281,7 @@ def _preflight(
     consolation_configuration: ConsolationLadderConfiguration | None,
     partial_week: DeterministicPartialWeekInput | None = None,
     normal_outcomes=None,
+    market_plan: MarketPlan | None = None,
 ) -> Mapping[tuple[int, int], RealizedPlayerScore]:
     validate_snapshot(snapshot)
     if (
@@ -299,7 +301,10 @@ def _preflight(
         raise SeasonSimulationError(
             "season simulation requires a published snapshot ID"
         )
-    require_supported_transaction_rules(snapshot)
+    if market_plan is None:
+        require_supported_transaction_rules(snapshot)
+    else:
+        market_plan.validate(snapshot)
     if snapshot.rules.acquisition.waiver_order_resets is None:
         raise SeasonSimulationError(
             "waiver-order reset behavior is unresolved for deterministic season simulation"
@@ -962,9 +967,21 @@ def simulate_deterministic_season(
     _native_execution: bool = False,
     _retain_native_trace: bool = False,
     _normal_outcomes=None,
+    _market_plan: MarketPlan | None = None,
 ) -> DeterministicSeasonResult:
     """Execute one settings-driven deterministic path without network or randomness."""
 
+    if _market_plan is not None:
+        if (
+            type(_market_plan) is not MarketPlan
+            or _market_plan.initial.roster != initial_evolving_state
+            or _native_execution or _normal_outcomes is not None
+            or effective_trades or partial_week is not None
+            or transaction_policy != WeeklyTransactionPolicy()
+            or postseason_transaction_policy != DEFAULT_POSTSEASON_TRANSACTION_POLICY
+        ):
+            raise SeasonSimulationError("Market plans require isolated full-week reference execution")
+        market_state = _market_plan.initial
     score_index = _preflight(
         snapshot,
         scenario,
@@ -973,6 +990,7 @@ def simulate_deterministic_season(
         consolation_configuration,
         partial_week,
         _normal_outcomes,
+        _market_plan,
     )
     trade_weeks = tuple(trade.scoring_week for trade in effective_trades)
     if trade_weeks != tuple(sorted(trade_weeks)) or any(
@@ -1006,6 +1024,8 @@ def simulate_deterministic_season(
     configuration_provenance = (
         f"postseason_transactions:{postseason_transaction_policy.provenance.value}:{participation_reference}",
     )
+    if _market_plan is not None:
+        configuration_provenance = (f"offline_active_market_v1:{_market_plan.identity()}",)
     fallback_seed = None
     if transaction_policy.automatic_rosters is not None:
         fallback_seed = transaction_policy.automatic_rosters.standings_fallback_seed
@@ -1274,7 +1294,24 @@ def simulate_deterministic_season(
                         evolving = apply_effective_trade(snapshot, evolving, trade)
         if is_partial_week:
             eligible_team_ids = ()
-        if (
+        market_week = None
+        if _market_plan is not None:
+            window = _market_plan.windows[scoring_week - snapshot.first_simulation_week]
+            active = (
+                _regular_teams(snapshot, scoring_week)
+                if phase is MatchupPhase.REGULAR
+                else _active_postseason_teams(postseason, scoring_week)
+            )
+            if set(window[2]) - set(active):
+                raise SeasonSimulationError(f"Inactive manager at week {scoring_week}")
+            reports, cleared = simulate_windows(
+                snapshot, replace(market_state, roster=evolving), (window,)
+            )[0]
+            market_week = MarketWeek(cleared, reports)
+            market_state = cleared.state
+            evolving = market_state.roster
+            transaction_result = None
+        elif (
             native is not None
             and partial_week is None
             and not effective_trades
@@ -1470,7 +1507,7 @@ def simulate_deterministic_season(
                 SeasonWeekTransition(
                     scoring_week,
                     phase,
-                    logical_transaction_result,
+                    market_week if market_week is not None else logical_transaction_result,
                     frozen,
                     regular_transition,
                     postseason,
