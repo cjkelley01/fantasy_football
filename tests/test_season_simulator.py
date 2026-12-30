@@ -157,9 +157,11 @@ def test_v1_cannot_start_in_second_week_of_authoritative_matchup_period() -> Non
 
     snapshot = translate_bundle(source_bundle()).snapshot
     assert snapshot.live_scoring is not None
+    # Preserve the actual execution period IDs and phase boundary. Only
+    # membership of the earlier week changes in this mid-period fixture.
     period_evidence = JsonObject((
-        ("1", JsonArray((1, 2))),
-        ("2", JsonArray((3,))),
+        ("2", JsonArray((1, 2))),
+        ("3", JsonArray((3,))),
     ))
     interpretations = tuple(
         replace(item, raw_value=period_evidence, normalized_value=period_evidence)

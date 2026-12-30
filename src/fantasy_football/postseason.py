@@ -524,6 +524,10 @@ def initialize_postseason(
 ) -> PostseasonState:
     """Initialize settings-driven championship and ESPN consolation graphs."""
 
+    from fantasy_football.canonical.lifecycle import season_blocker
+    blocker = season_blocker(snapshot)
+    if blocker:
+        raise PostseasonError(blocker)
     seeds = resolve_postseason_seeds(snapshot, standings, fallback_seed=fallback_seed)
     championship = snapshot.rules.championship
     tie_rule = next(

@@ -2083,3 +2083,18 @@ Conditional production preparation also binds exact player/game/team/position/
 season/week identity and history window; paired scoring rejects substituted
 targets. A complete independently reviewed schedule is required before empirical
 use of the caller-provided earliest-week date.
+
+### Season projection in schema 4
+
+canonical.lifecycle.complete_periods reads matchup_period_configuration with
+regular_period_count and playoff_round_lengths from the same rule source.
+Both added interpretations absent selects historical validation. Partial
+metadata fails. This additive encoding keeps existing readers and immutable
+document hashes for old records without a bulk migration. New publications
+hash their own evidence. Never attach old retained results to a new identity.
+The existing matchup_periods and championship/consolation round fields remain
+derived execution views for consumers requiring horizon-only coverage. Validate
+them against the complete evidence on read. Snapshot capabilities report gap
+ID, source, reason and confirmed, confirmation_required or unsupported state.
+A season_simulation blocker suppresses automatic baseline dispatch and rejects
+continuation at engine entry. Independent reads keep their own prerequisites.

@@ -534,18 +534,24 @@ class ApplicationService:
         loaded = self._load(selector)
         snapshot = loaded.snapshot
         nfl_teams = {team.nfl_team_id: team.abbreviation for team in snapshot.nfl_teams}
+        from fantasy_football.canonical.lifecycle import rule_confirmations, season_blocker
+
+        blocker = season_blocker(snapshot)
         capabilities = tuple(
             RuleCapability(
                 capability=capability,
-                status="unresolved",
+                status=gap.status,
                 source_id=gap.source_id,
-                detail=gap.reason,
+                detail=(f"{gap.gap_id}: approved manual interpretation on file."
+                        if gap.status == "confirmed" else f"{gap.gap_id}: {gap.reason}"),
             )
-            for gap in snapshot.rule_gaps
-            for capability in gap.affected_capabilities
+            for gap in rule_confirmations(snapshot)
+            for capability in gap.capabilities
         )
+        if blocker:
+            capabilities += (RuleCapability(capability="season_simulation", status="unsupported", detail=blocker),)
         live = snapshot.live_scoring
-        live_ready = live is not None and has_safe_v1_boundary(
+        live_ready = not blocker and live is not None and has_safe_v1_boundary(
             live,
             authoritative_current_matchup_period_scoring_weeks=(
                 authoritative_current_matchup_period_scoring_weeks(snapshot)
@@ -566,7 +572,7 @@ class ApplicationService:
             boundary_rationale=(
                 live.boundary_rationale
                 if live_ready
-                else "Stored live-scoring metadata does not establish a safe V1 boundary; refresh before simulation."
+                else blocker or "Stored live-scoring metadata does not establish a safe V1 boundary; refresh before simulation."
             ),
             weeks=tuple(ScoringWeekStateSummary(
                 scoring_week=item.scoring_week, status=item.status.value, rationale=item.rationale,
@@ -932,6 +938,12 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
     def validate_baseline_scoring_boundary(
         request: BaselineAnalysisRequest, snapshot: LeagueSnapshot
     ) -> None:
+        from fantasy_football.canonical.lifecycle import season_blocker
+
+        blocker = season_blocker(snapshot)
+        if blocker:
+            raise ApplicationServiceError("season_continuation_unsupported", "unsupported_configuration",
+                                          blocker, snapshot_id=snapshot.snapshot_id)
         live = snapshot.live_scoring
         if (
             live is None

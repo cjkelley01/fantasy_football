@@ -73,6 +73,14 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
           <div><dt>Snapshot freshness</dt><dd>{stale?"A newer saved snapshot is available":"No newer saved snapshot is listed"}</dd></div>
         </dl>:<p>{loading?"Loading saved workspace…":"No saved snapshot selected."}</p>}
         <button className="workspace-action" type="button" onClick={openSnapshots}>Browse saved snapshots</button>
+        {snapshot?.capabilities.some(c=>c.capability==="season_simulation" && c.status==="unsupported") &&
+          <p role="status">{snapshot.capabilities.find(c=>c.capability==="season_simulation" && c.status==="unsupported")?.detail}</p>}
+        {snapshot && snapshot.capabilities.length>0 && <details className="settings-evidence">
+          <summary>League rules and available analyses</summary>
+          <p>Review any rules requiring confirmation with the league manager. A confirmed rule does not establish forecast eligibility.</p>
+          <ul>{snapshot.capabilities.map((item,index)=>
+            <li key={index}><strong>{item.capability.replaceAll("_"," ")}</strong> ({item.status.replaceAll("_"," ")}) {item.detail}</li>)}</ul>
+        </details>}
         {snapshot && <details className="settings-evidence"><summary>Snapshot evidence</summary><p>Snapshot <code>{snapshot.snapshot_id}</code></p>
           <p>Canonical SHA-256 <code>{snapshot.canonical_sha256}</code> · {snapshot.source_count} linked sources</p>
           <p>Published {timestamp(snapshot.published_at_utc) ?? "Unavailable"}</p></details>}

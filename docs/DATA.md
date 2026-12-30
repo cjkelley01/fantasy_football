@@ -482,3 +482,19 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
+
+### Complete season evidence and execution periods
+
+**Verified by tests** on synthetic league GET responses through the espn-api
+get_league JSON boundary (mSettings). The adapter reads scoringPeriodId as
+observed context and settings.scheduleSettings.matchupPeriods as the entire
+calendar. matchupPeriodCount supplies the regular-season cutoff and
+playoffMatchupPeriodLengthByRound supplies declared championship durations.
+No library inference of advancement is used. The source's actual late-season
+shape remains **Unverified**. Period IDs through the cutoff are regular.
+Require unique ordered weeks without internal gaps or overlap, source agreement,
+and full duration agreement where supplied. Missing duration evidence cannot
+establish rounds. Check audited manual consolation periods against this same
+map before intersecting with the stored week window. Preserve the original
+confirmation and round indices. A completed NFL schedule cannot prove official
+fantasy settlement.

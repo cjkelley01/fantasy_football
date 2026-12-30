@@ -688,3 +688,16 @@ scope, evidence, comparison and exclusions; CSV exports the displayed period
 performance table. Record Book's historical season and manager comparison
 uses win rates and verified season membership. No analytical work or source
 refresh is submitted by reporting or export.
+
+### Reviewing late-season snapshots and draft recovery
+
+Settings shows the stored horizon, rule gaps and reasons a season analysis
+may be unavailable. Review missing evidence with the commissioner. Keep
+approved manual settings unchanged when an earlier round ends. A confirmed
+rule records approval only. A saved league may still support browsing when a
+season forecast is unavailable.
+
+Preview a mock backup before restoring. Compare the first differing pick,
+the number of existing selections affected and any configuration warning.
+Matching selections do not imply matching notes or shortlists. Download the
+current session before replacing it. Cancel leaves it intact.

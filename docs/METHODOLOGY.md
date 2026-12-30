@@ -1185,3 +1185,13 @@ absolute settled margin rule, including ties, with no claim of historical
 league selection. Historical manager comparisons use verified team-season
 membership, co-owner disclosure and record rates; no cross-era scoring
 normalization or franchise identity inference is authorized.
+
+### Postseason continuation boundary
+
+Intersect each ordered season period with the inclusive execution horizon,
+discard empty intersections and retain original round numbers. This projection
+does not shorten a league round. Withhold continuation after any postseason
+week falls before the horizon until actual advancement and any accumulated
+scores are supported. Never seed from current standings to replace played
+rounds. A finished last week has no future paths. All existing live boundary,
+standings, lineup and scoring prerequisites still apply.

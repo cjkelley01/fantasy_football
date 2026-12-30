@@ -1098,3 +1098,15 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
+
+### Late-season publication regression
+
+At fd3b4ba43e9a7578694e06ff86c6050da0173758 the synthetic week-17 adapter
+rejected approved consolation periods 15, 16, 17 with "matchup period 15 is
+not a canonical postseason period". tests/test_season_lifecycle.py preserves
+the failure input and checks publication across weeks 14 through 18 including
+final NFL games, the two-week championship, retained identities, malformed
+configuration, phase, duration and numbering errors and legacy evidence.
+tests/test_snapshot_refresh.py covers offline refresh. This validates the
+schema-4 projection only. Confirm source shape, final settlement semantics and
+operational publication independently before deployment.

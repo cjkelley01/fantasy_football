@@ -103,6 +103,13 @@ class EspnAdapterError(RuntimeError):
         self.phase = phase
 
 
+class SeasonConfigurationError(EspnAdapterError):
+    """Only allowlisted categories may leave the server."""
+    def __init__(self, category, message):
+        super().__init__(message)
+        self.category = category
+
+
 @dataclass(frozen=True, slots=True)
 class CapturedResponse:
     """One raw response retained in memory for M1.3 persistence."""
@@ -583,6 +590,8 @@ def _settings(raw: Mapping[str, Any], name: str) -> Mapping[str, Any]:
 
 def _parse_periods(raw: Mapping[str, Any], *, first_week: int, final_week: int) -> tuple[tuple[MatchupPeriod, ...], int, dict[int, tuple[int, ...]]]:
     settings = _settings(raw, "scheduleSettings")
+    if settings.get("matchupPeriodCount") is None or settings.get("matchupPeriods") is None:
+        raise SeasonConfigurationError("missing", "Missing season period map or regular-season boundary")
     regular_end = _int(settings.get("matchupPeriodCount"), "schedule settings", "matchupPeriodCount", minimum=1)
     period_map: dict[int, tuple[int, ...]] = {}
     used: set[int] = set()
@@ -602,15 +611,9 @@ def _parse_periods(raw: Mapping[str, Any], *, first_week: int, final_week: int) 
         used.update(weeks)
         period_map[period_id] = weeks
     required = set(range(first_week, final_week + 1))
-    periods = tuple(
-        MatchupPeriod(
-            period_id,
-            tuple(week for week in weeks if week in required),
-            MatchupPhase.REGULAR if period_id <= regular_end else MatchupPhase.POSTSEASON,
-        )
-        for period_id, weeks in sorted(period_map.items())
-        if required.intersection(weeks)
-    )
+    from .canonical.lifecycle import season_periods, execution_periods
+
+    periods = execution_periods(season_periods(period_map, regular_end), first_week, final_week)
     covered = {week for period in periods for week in period.scoring_weeks}
     if covered != required:
         raise EspnAdapterError(
@@ -715,11 +718,13 @@ def _translate_rules(
             round_number = int(raw_round)
         except (TypeError, ValueError) as exc:
             raise EspnAdapterError(f"playoff round lengths: invalid round {raw_round!r}") from exc
+        if str(round_number) != str(raw_round) or round_number in round_lengths or round_number < 1:
+            raise SeasonConfigurationError("rounds", "Invalid playoff round identifier")
         round_lengths[round_number] = _int(raw_length, f"playoff round {round_number}", "duration", minimum=1)
     all_period_map = _mapping(schedule.get("matchupPeriods"), "scheduleSettings.matchupPeriods")
     postseason_ids = sorted(int(key) for key in all_period_map if int(key) > regular_end)
-    if round_lengths and len(round_lengths) != len(postseason_ids):
-        raise EspnAdapterError("playoff round count conflicts with postseason matchup-period count")
+    if round_lengths and sorted(round_lengths) != list(range(1, len(postseason_ids) + 1)):
+        raise SeasonConfigurationError("rounds", "playoff round count conflicts with postseason matchup-period count")
     horizon_period_ids = {period.matchup_period_id for period in periods}
     rounds = tuple(
         PostseasonRound(number, period_id)
@@ -729,14 +734,23 @@ def _translate_rules(
     for item in rounds:
         raw_weeks = _list(all_period_map[str(item.matchup_period_id)], f"matchupPeriods[{item.matchup_period_id}]")
         if len(raw_weeks) != round_lengths[item.round_number]:
-            raise EspnAdapterError(f"playoff round {item.round_number}: duration conflicts with matchup period")
+            raise SeasonConfigurationError("rounds", f"playoff round {item.round_number}: duration conflicts with matchup period")
 
     matchup_tie_raw = _freeze_json(scoring.get("matchupTieRule"), "matchupTieRule")
     playoff_tie_raw = _freeze_json(scoring.get("playoffMatchupTieRule"), "playoffMatchupTieRule")
     consolation_flag = schedule.get("consolationLadderDisabled")
     consolation_enabled = None if consolation_flag is None else not _bool(consolation_flag, "schedule settings", "consolationLadderDisabled")
     seeding_raw = _freeze_json(schedule.get("playoffSeedingRule"), "playoffSeedingRule")
+    durations = _freeze_json(schedule.get("playoffMatchupPeriodLengthByRound"), "playoff round lengths")
     interpretations = (
+        RuleInterpretation(
+            "regular_period_count", "settings.scheduleSettings.matchupPeriodCount",
+            regular_end, regular_end, InterpretationStatus.UNDERSTOOD, source_id,
+        ),
+        RuleInterpretation(
+            "playoff_round_lengths", "settings.scheduleSettings.playoffMatchupPeriodLengthByRound",
+            durations, durations, InterpretationStatus.MISSING if durations is None else InterpretationStatus.UNDERSTOOD, source_id,
+        ),
         RuleInterpretation(
             "matchup_period_configuration",
             "settings.scheduleSettings.matchupPeriods",
@@ -939,7 +953,8 @@ def _apply_manual_overrides(
         for period_id in period_ids:
             period = period_by_id.get(period_id)
             if period is None or period.phase is not MatchupPhase.POSTSEASON:
-                raise EspnAdapterError(
+                raise SeasonConfigurationError(
+                    "absent" if period is None else "phase",
                     "manual rule configuration rule=consolation_structure: "
                     f"matchup period {period_id} is not a canonical postseason period"
                 )
@@ -1409,10 +1424,13 @@ def translate_bundle(
     periods, regular_end, period_map = _parse_periods(
         initial, first_week=bundle.first_simulation_week, final_week=final_week
     )
+    from .canonical.lifecycle import season_periods, execution_rules
+
+    complete = season_periods(period_map, regular_end)
     rules, gaps = _translate_rules(
         initial,
         source_id=bundle.league_initial.source_id,
-        periods=periods,
+        periods=complete,
         regular_end=regular_end,
     )
     rules, manual_sources = _apply_manual_overrides(
@@ -1420,8 +1438,9 @@ def translate_bundle(
         gaps,
         manual_overrides,
         retrieved_at_utc=bundle.retrieval_finished_at_utc,
-        periods=periods,
+        periods=complete,
     )
+    rules = execution_rules(rules, periods)
     teams = _translate_teams(initial, expected_count=rules.team_count)
     rosters = _translate_rosters(initial)
     players, player_weeks, page_lengths = _translate_players_and_weeks(bundle)

@@ -282,6 +282,10 @@ def _preflight(
     normal_outcomes=None,
 ) -> Mapping[tuple[int, int], RealizedPlayerScore]:
     validate_snapshot(snapshot)
+    from fantasy_football.canonical.lifecycle import season_blocker
+    blocker = season_blocker(snapshot)
+    if blocker:
+        raise SeasonSimulationError(blocker)
     if (
         partial_week is None
         and snapshot.live_scoring is not None

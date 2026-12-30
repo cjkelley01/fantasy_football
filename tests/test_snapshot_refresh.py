@@ -604,3 +604,35 @@ def test_unavailable_configured_store_can_recover_at_same_path(refresh_system, t
         assert _wait(coordinator, coordinator.submit(_request_model()).refresh_id).status == "completed"
         assert calls == [True]
         assert len(client.get("/api/v1/snapshots").json()) == 1
+
+
+def test_late_postseason_publication_is_readable_without_baseline(refresh_system):
+    from tests.test_season_lifecycle import calendar, approved
+    store, service, coordinator = refresh_system
+    deps = coordinator.dependencies
+    notified = []
+    coordinator.dependencies = replace(
+        deps, settings_loader=lambda: replace(deps.settings_loader(), auto_baseline_on_refresh=True),
+        adapter=lambda *_args, **_kwargs: translate_bundle(calendar(17), manual_overrides=approved()),
+        on_verified_publication=notified.append,
+    )
+    submission = coordinator.submit(SnapshotRefreshRequest.model_validate(_request(None)))
+    record = _wait(coordinator, submission.refresh_id)
+    assert record.status == "completed" and record.publication_committed
+    summary = coordinator.result(submission.refresh_id).snapshot
+    assert len(summary.teams) == 14 and summary.live_scoring.supported_simulation_week is None
+    assert "verified bracket advancement" in summary.live_scoring.boundary_rationale
+    assert store.verify(record.snapshot_id).snapshot_id == record.snapshot_id
+    coordinator.close()
+    assert not notified
+
+
+@pytest.mark.parametrize("category,expected", [("absent","absent"),("phase","regular season"),("missing","Missing ESPN")])
+def test_schedule_diagnostics_never_echo_raw_payload(refresh_system,category,expected):
+    _,_,coordinator=refresh_system
+    def fail(*args,**kwargs):
+        raise refresh_module.SeasonConfigurationError(category,"secret-payload")
+    coordinator.dependencies=replace(coordinator.dependencies,adapter=fail)
+    record=_wait(coordinator,coordinator.submit(SnapshotRefreshRequest.model_validate(_request(None))).refresh_id)
+    assert record.status=="failed" and not record.publication_committed
+    assert expected in record.error_message and "secret-payload" not in record.error_message

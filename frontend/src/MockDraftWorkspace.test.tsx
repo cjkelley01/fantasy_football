@@ -155,6 +155,7 @@ test("preserves manager shortlist order across reload, picks, undo and backup re
   await user.clear(input);
   await user.paste(JSON.stringify({...backup,picks:["p2"],shortlist:["p1","p2"]}));
   await user.click(screen.getByRole("button",{name:"Preview session backup"}));
+  expect(screen.getByText(/First ledger difference at pick 1/)).toBeVisible();
   expect(localStorage.getItem(key)).toBe(prior);
   await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
   expect(shortlist.getAllByRole("listitem").map(row=>row.querySelector("strong")?.textContent))

@@ -27,6 +27,7 @@ from fantasy_football.config import Settings, SettingsError, load_settings
 from fantasy_football.espn_adapter import (
     AdapterResult,
     EspnAdapterError,
+    SeasonConfigurationError,
     fetch_and_translate,
     load_manual_rule_config,
 )
@@ -299,6 +300,8 @@ class SnapshotRefreshCoordinator:
                     "status": "completed", "stage": "completed", "finished_at_utc": _now(),
                 })
             report = result.report
+            unavailable = tuple(item.detail for item in snapshot.capabilities
+                                if item.capability == "season_simulation" and item.status == "unsupported")
             findings = (
                 f"Teams reconciled: {report.team_count}",
                 f"Players reconciled: {report.player_count}",
@@ -306,19 +309,19 @@ class SnapshotRefreshCoordinator:
                 f"Player-weeks validated: {report.player_week_count}",
                 f"Projection records missing: {report.projection_missing_count}",
                 f"Explicit ESPN zero projections: {report.projection_zero_count}",
-                f"Simulation boundary: week {result.snapshot.first_simulation_week} ({result.snapshot.live_scoring.boundary_method.value if result.snapshot.live_scoring else 'legacy explicit'})",
+                f"Stored horizon begins at week {result.snapshot.first_simulation_week} ({result.snapshot.live_scoring.boundary_method.value if result.snapshot.live_scoring else 'legacy explicit'})",
             )
             completed = SnapshotRefreshResult(
                 refresh=final,
                 snapshot=snapshot,
                 validation_findings=findings,
-                unresolved_capabilities=tuple(report.unresolved_rule_gaps),
+                unresolved_capabilities=tuple(report.unresolved_rule_gaps) + unavailable,
             )
             with self._lock:
                 # Terminal completion and its result become observable atomically.
                 self._jobs[refresh_id] = _Job(final, completed)
             notify = self.dependencies.on_verified_publication
-            if settings.auto_baseline_on_refresh and notify is not None:
+            if settings.auto_baseline_on_refresh and notify is not None and not unavailable:
                 try:
                     notify(snapshot)
                 except Exception:
@@ -360,6 +363,13 @@ class SnapshotRefreshCoordinator:
             }
             code = f"refresh_{category}_failed"
             message = messages[category]
+            if isinstance(exc, SeasonConfigurationError):
+                message = {
+                    "missing": "Missing ESPN season period map or regular-season boundary.",
+                    "rounds": "Playoff rounds conflict with the configured season schedule.",
+                    "absent": "A confirmed consolation period is absent from the complete schedule.",
+                    "phase": "A confirmed consolation period is classified as regular season.",
+                }.get(exc.category, message)
             LOGGER.error(
                 "Snapshot refresh failed code=%s operation=%s exception_type=%s",
                 code,

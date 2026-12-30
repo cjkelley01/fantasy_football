@@ -1,5 +1,13 @@
 import {useState} from "react";
-import {restoreMockDraft,type DraftSession} from "./lib/mockDraft";
+import {mockLedger,restoreMockDraft,type DraftSession} from "./lib/mockDraft";
+
+function LedgerComparison({current,incoming}:{current:DraftSession;incoming:DraftSession}) {
+  const before=mockLedger(current), after=mockLedger(incoming);
+  const changed=before.filter((entry,i)=>JSON.stringify(entry)!==JSON.stringify(after[i]));
+  const first=changed[0]??after[before.length];
+  return <p>{first?`First ledger difference at pick ${first.pick}. ${changed.length} existing picks would change or disappear.`:"Recorded picks match."}
+    {JSON.stringify(current.config)!==JSON.stringify(incoming.config)&&" Draft configurations differ."}</p>;
+}
 
 export function MockDraftTransfer({session,restore}:{
   session?:DraftSession;restore:(draft:DraftSession)=>boolean;
@@ -32,6 +40,7 @@ export function MockDraftTransfer({session,restore}:{
     {error && <p role="alert">{error}</p>}
     {preview && <section aria-label="Session restore preview">
       <h2>Session restore preview</h2>
+      {session&&<LedgerComparison current={session} incoming={preview}/> }
       <p>{preview.picks.length} of {preview.config.pickOrder.length} picks recorded. {nextTeam
         ?`Next pick: ${preview.config.teams.find(team=>team.id===nextTeam)?.name}.`:"Mock draft complete."}</p>
       {preview.config.rules&&<p>Rules: {preview.config.rules.leagueId} ? {preview.config.rules.season} ? revision {preview.config.rules.revision} ? {preview.config.rules.keepers.length} keepers.</p>}
