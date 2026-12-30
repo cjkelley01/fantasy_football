@@ -990,3 +990,38 @@ dependencies.
 nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
 
 [Release metadata](https://github.com/nflverse/nflverse-data/releases/expanded_assets/pbp) identifies play_by_play_2020.parquet through play_by_play_2023.parquet under releases/download/pbp/. SHA-256 pins in nfl_drive_history.PBP cover about 83.7 MB total. Reserve 2023 for validation. Require schedule and game dates, reviewed possession and play eligibility, player identifiers, roles and time-appropriate availability. No asset bytes verified.
+
+### Consolidated authorization request for evidence collection
+
+Pending approval. Require independent rights and protocol review before
+execution. Request one private retrieval each of play_by_play_2020.parquet,
+play_by_play_2021.parquet, play_by_play_2022.parquet and
+play_by_play_2023.parquet under
+https://github.com/nflverse/nflverse-data/releases/download/pbp/
+with exact SHA-256 pins in nfl_drive_history.PBP. Confirm release identities,
+upstream terms, attribution and permitted private use before downloading.
+Participation permission does not establish PBP rights. Exclude injury data.
+Proposed combined ceilings are 128 MiB download, 2 GiB private scratch and
+outputs, 4 GiB working memory, one worker and two hours total. Honor tighter
+frozen limits. Preserve receipts and stop on any excess.
+
+Request a supervised participation and play census, then a single preregistered
+regular-season comparison after decoder, inventory and eligibility review.
+Use 2020-22 as reused development, 2023 as validation only under its frozen
+scope, strict prior weeks and seven-day embargo. Exclude 2024-25 and all final
+partitions. Compare historical versus contextual ridge profiles crossed with
+aggregate-v1 and drive-v1 on matched paths. Freeze keys, targets, seed, path
+count, exclusions and uncertainty procedure before any evaluation. Retain
+the prior negative team-volume and #314 findings. Compare ESPN, independent
+and frozen hybrid estimates only where timestamps, scoring and population
+align. Historical structural matches cannot authenticate pregame capture.
+Keep exposed 2026 weeks and disputed actuals out of fresh qualification.
+
+Request one separately supervised conditional role-ridge retry under
+[evidence freeze](evidence/conditional-role-ridge-freeze-v1.json) after
+matching the no-data probe hierarchy in VALIDATION. Preserve the closed
+attempt. No automatic retries. Stop for unexpected processes, digest drift,
+leakage, ambiguous semantics, missing keys, inconsistent totals or resource
+breaches. Deliver immutable manifests, population reconciliation, matched
+loss reports and supervisor receipts under the VALIDATION comparison gate.
+No forecast promotion, publication or protected evaluation is included.

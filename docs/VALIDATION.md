@@ -1103,3 +1103,21 @@ production promotion has occurred. See the
 ### Development possession preparation
 
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Development possession preparation. Scientific, private-host and release gates remain open.
+
+### Intake and comparison gate
+
+The pinned participation assets and receipt passed byte checks. Windows
+Application Control blocked the Parquet extension before row inspection.
+Use an approved compatible research environment. No policy exception is
+assumed. Synthetic tests in test_nfl_drive_history verify complete versus
+truncated games, bad receipt, protected season rejection, side assignment and
+duplicate keys. No authentic population or empirical win is established.
+
+For each frozen task retain source and protocol hashes, cutoff, horizon,
+scoring signature, exact eligible and excluded keys with reasons, provider
+coverage and matched predictions and outcomes. Reject duplicate or inconsistent
+settlements. Report mean signed error, MAE and RMSE on identical keys by
+position, component, horizon and week, distributional CRPS where defined,
+and paired loss differences with week-level uncertainty. Preserve zeroes,
+missingness and negative results. Report unmatched coverage separately.
+Do not promote from reused development evidence.

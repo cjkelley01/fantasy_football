@@ -45,6 +45,13 @@ def test_prepare_compare():
         expected_plays=range(6),
     )
     detail, obs = prepare_game(rows, **args)
+    from fantasy_football.nfl_play_intake import reviewed_game
+
+    raw = [dict(r, season_type="REG", home_team="A", away_team="B") for r in rows]
+    raw.append(dict(raw[0], play_id=6, play_type="no_play"))
+    assert reviewed_game(raw, all_plays=range(7), **args) == (detail, obs)
+    with pytest.raises(ValueError, match="Incomplete raw population"):
+        reviewed_game(raw[:-1], all_plays=range(7), **args)
     assert (
         detail["A", 1] == (3, 60)
         and obs[1].defense_faced.pass_yards_per_completion == 9
@@ -70,3 +77,34 @@ def test_prepare_compare():
         len(compare(req, history, model, roles, {t: (1, 1, 1, 1) for t in "AB"}, 0))
         == 4
     )
+
+
+def test_intake(tmp_path):
+    from fantasy_football.nfl_play_intake import checked_rows, audit_participation
+
+    with pytest.raises(ValueError, match="Unsupported NFL research partition"):
+        checked_rows(tmp_path, 2024, family="pbp")
+    (tmp_path / "receipt.json").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="Unapproved bytes"):
+        checked_rows(tmp_path, 2020, family="participation")
+    row = dict(
+        nflverse_game_id="2020_X",
+        play_id=1,
+        possession_team="A",
+        offense_players="00-0000001",
+        defense_players="00-0000002",
+        n_offense=1,
+        n_defense=1,
+    )
+    expected = {("2020_X", 1): ("A", {"00-0000001"}, {"00-0000002"})}
+
+    def audit(rows):
+        return audit_participation(rows, season=2020, expected=expected)
+
+    assert audit([row])["appearances"] == dict(offense=1, defense=1)
+    with pytest.raises(ValueError, match="Invalid offense"):
+        audit([dict(row, offense_players=row["defense_players"])])
+    with pytest.raises(ValueError, match="Missing participation plays"):
+        audit([])
+    with pytest.raises(ValueError, match="duplicate participation"):
+        audit([row, row])

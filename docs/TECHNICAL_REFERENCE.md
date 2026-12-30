@@ -2088,3 +2088,14 @@ use of the caller-provided earliest-week date.
 ### Development possession preparation
 
 nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
+
+### Research-only Parquet reader
+
+research-decoder.lock pins the CPython 3.12 Windows x64 wheel outside the
+application runtime. checked_rows verifies receipt where applicable and hashes
+the same bounded bytes it passes to PyArrow 27.0.0. Require unambiguous
+projected fields, at most 32 MiB and 100,000 rows per file, and exact nonzero
+footer count before returning rows. Single-threaded batches contain up to 1,024
+rows. audit_participation returns game, play and side appearance counts.
+reviewed_game restricts 2020-22 raw rows by independently supplied keys before
+prepare_game. These functions confer no access grant.

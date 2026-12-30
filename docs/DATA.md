@@ -482,3 +482,15 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
+
+### Offline play intake
+
+nfl_play_intake pins the participation receipt and four annual files.
+Preserve attribution and the reviewed CC BY-SA 4.0 restrictions, including
+the NGS to FTN source transition in 2023. No redistribution. Independently
+inventory game/play keys, possession and disjoint team rosters. Require
+semicolon-delimited unique side IDs and exact declared counts. This proposed
+schema is **Verified by tests** only. Actual columns, exceptions and population
+remain **Unverified**. Stop on mismatch. Independently inventory every raw
+regular-season play and the eligible subset before calling reviewed_game.
+A successful filter alone cannot establish coverage.
