@@ -46,6 +46,26 @@
   - [Coverage, precision and ranking conditions](#coverage-precision-and-ranking-conditions)
   - [Evidence and remaining decision limits](#evidence-and-remaining-decision-limits)
 
+## Future roster evolution study
+
+Research proposal only. Keep the current canonical coordinator and reference transitions. Test the following on the same eligible origins, legal current action and hold alternative, player outcome paths and lineup objective.
+
+| Arm | Future intervention | Main risk |
+|---|---|---|
+| A | Freeze acquisitions, evolve availability and legal lineups for owned players | Empty positions persist. Flag origins requiring mandatory moves as unsupported for A. |
+| B | Replay explicit essential acquisitions. Separately label the proposed market variant with finite menus, bid, drop and priority rules | Demand, target and activity assumptions compound. Menu truncation can change the winner. |
+| C | Estimate a joint distribution of changes in feasible starting value, depth and replacement supply conditional on prior state | Independent team shocks violate exclusivity. Restrict to aggregate diagnostic targets without player settlement. |
+| D | Allocate finite opportunity units by position, eligibility set, quality and release window, with joint demand and path-local budgets | Latent slots may invent eligibility, hide a drop or duplicate an NFL outcome. |
+| Hybrid | Keep exact actions through the next known window, then use D to screen demand and resolve scarce wins to unique eligible player IDs before scoring | Extra matching cost and discontinuity at the handoff. Test several fixed cutovers. |
+
+At information time t, condition on known injuries, roster vacancies, bye schedule, observed role or snap changes, prior activity, remaining resources and supply. Estimate generalized participation and conditional need by league context. Compare pooled activity against no personalization on held-out leagues before adding manager effects. Prediction of another manager's demand is separate from optimal advice. Never condition on the next realization. Reveal a breakout or injury only after the simulated observation window. A change to a future hidden score must leave all earlier requests identical. NFL role trajectories already price workload. Estimate acquisition effects relative to the same evolving owned players to avoid adding that gain twice.
+
+For D test a shared inventory with unique units and an eligibility mask per unit. Multi-position eligibility is one unit. For each authorized event release eligible inventory, then submit feasible requests from the same visible state. Resolve zero or one winner per unit in league order. For FAAB sample willingness conditional on remaining budget, enforce bid floors and affordability and apply the exact tie rule. Debit only successful awards. Apply reverse-standings resets at specified boundaries or rotate successful rolling claims. Use an explicit comparator for any other supported order. If clearing price, precedence or contingent bids affect legality, retain exact bids and queues. Remove awards, release only eligible unclaimed units to ordered free agency, quarantine drops until their release and carry continuous waivers to the next process. Daily windows within a week require ordered events. Never collapse a window across a lock. Limit season and period counts, positions, IR and capacity after each atomic drop/add. Reject unknown rules.
+
+Conservation checks per path require closing supply equal opening plus eligible releases and new supply minus awards and withdrawals. Closing budgets equal opening plus authorized credits minus charges. One player cannot be held twice or represent both anonymous and named value. If a unit cannot be mapped consistently to one unused player path, withhold player-level points, trade, lineup and bracket output. A synthetic boost to an already optimized score cannot represent flex, correlation or injury substitution.
+
+For today's waiver, trade or draft comparison apply the actual player moves, losses, priority, costs, timing and legal roster constraints first. Pair against doing nothing using identical compatible NFL paths and exogenous market draws keyed by event and opportunity. Recompute competition and feasible choices after divergence. Never force identical winners. Report immediate lineup, weekly result, qualification, title, future starter value, depth, resilience, costs and feasibility separately. Preserve inconclusive and unsupported outcomes without scalar weighting.
+
 ## Analytical framework and objective
 
 ### Experiment, inputs and estimand

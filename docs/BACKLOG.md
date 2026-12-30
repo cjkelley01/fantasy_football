@@ -11,6 +11,12 @@ This is the authoritative list of **outstanding development work** in `tdkelley2
 
 Types: Bug, Enhancement, Documentation, Technical debt, Research, Security. Priorities: **P0 critical**, **P1 high**, **P2 normal**, **P3 low**; no P0 is asserted here. Statuses: Backlog, Ready, In Progress, In Review, Blocked. Ready requires scope approval and satisfied dependencies; Blocked records the reason and unblocking step. Owner `—` means unassigned. Follow [CONTRIBUTING](../CONTRIBUTING.md) for branch/fork workflow and verification.
 
+## Generalized simulation review gates
+
+- Preserve WR-008/017/018/025/027 decision and release gates. Review the [future roster study](METHODOLOGY.md#future-roster-evolution-study) and [comparison design](VALIDATION.md#roster-evolution-evaluation) before implementation. Require matched explicit and static baselines before considering an abstract replacement.
+- Against the lifecycle candidate verify complete regular counts, early and late rounds, missing settlement, unaltered historical bytes, capability-specific admission and unsupported diagnostics. Require independent technical acceptance before deployment.
+- Review prospective registration trust, canonical market equivalence, drive intake and the combined league replay separately. Reconcile the integration child only after both parent dispositions. Recheck the LeagueStructure registry against the accepted parent. Reserve separate approval for data, benchmarks, probability display and host changes.
+
 ## Strategic sequence
 
 The [Master Plan](MASTER_PLAN.md) sets delivery order. Retain integration stabilization, refresh/baseline reliability and the initial weekly journey as the foundation. Deliver the supported [single-manager launch targets](MASTER_PLAN.md#minimum-private-beta-and-broader-2027-objectives) as coherent Product increments: weekly outlook and lineup, proactive acquisition discovery, realistic trade opportunities and mixed-action analysis, plus draft preparation and live assistance. Progress observed league intelligence alongside the core workflow as capacity permits. Science and Platform advance separately with bounded research/host authorizations; blockers in one track do not prohibit unrelated approved work in another. Keep all defect severities, acceptance gates and existing statuses; roadmap priority is not approval to implement. Broader multi-manager access and automated mock simulations are optional launch expansion, not substitutes for required live-board or single-manager acceptance.

@@ -16,6 +16,10 @@ This guide owns current operating procedures. [INTERFACE](INTERFACE.md) owns pro
 8. [Local persistence, troubleshooting and safe shutdown](#local-persistence-troubleshooting-and-safe-shutdown)
 9. [Advanced existing CLI workflows](#advanced-existing-cli-workflows)
 
+## Protecting draft preparation during recovery
+
+Preview a saved mock draft before restoring. The preview flags changes to shortlist order or membership, player research, personal notes, preseason sources, rule history and season handoff inputs. Download the current session if you need either version. Cancel leaves the saved session unchanged. A matching pick ledger alone does not guarantee identical preparation.
+
 ## What you can do and how to read this guide
 
 Use the guide in order for a first session, or jump to the task you need:

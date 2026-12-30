@@ -39,6 +39,46 @@ under a reviewed protocol and execution grant.
 
 See the [launch milestones](MASTER_PLAN.md#delivery-sequence-and-release).
 
+## Supervised execution proposal for the pinned intake
+
+Pending review and separate authorization. Pin the [PBP release](https://github.com/nflverse/nflverse-data/releases/tag/pbp) assets at https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_YEAR.parquet and existing pbp_participation_YEAR.parquet by SHA-256. Require exact receipt 2559d37ea3eeb22409db20540c4866fdb02a0c88bcf1cca8c76fdebf0d7df7dd.
+
+| Year | PBP | Participation |
+|---|---|---|
+|2020|05542194fdf3eed4b99d52847bba784bea3bea77448efa3b3acd6b640b5ab554|dbabfbef30c7e1657d566cad44dd1a9db434ae6aab1321b38b6a87f0fd963dba|
+|2021|4fa691f7e5db3c4ddb61b244f221e993779380166ed6cd20da7673a5bf3cc176|bc16b14c7043e780f995f914331e2f7ebd6661d024e61a2c892d560af04d9af1|
+|2022|0016adff5a7aa07463042cabea026fd2e002d2fa013f54ee7a4650b90181e59f|5f8d349316bf68de487ee0eb926706e65f5a8e37078c1faa37cb07cda2bf9e5e|
+|2023|9e829a9dc15d240de5254e4c1dc965507a980bc30db59ec80293505c09c0005f|b157736972248e6f71e0c5ad6c1010b71375a500a63944dc4956c65de263e5a6|
+
+[nflverse terms](https://github.com/nflverse) indicate general CC BY 4.0 coverage subject to exceptions. Verify release-specific notices before acquisition. Apply [participation-specific terms](https://nflreadr.nflverse.com/reference/load_participation.html) CC BY-SA 4.0, NFL NextGenStats via nflverse through 2022 and FTN Data via nflverse for 2023. Keep provenance and changes with outputs. Private analysis only, no redistribution or commercial clearance implied.
+
+Windows Code Integrity events 3077 and 3033 rejected the CPython 3.12 x64 Parquet extension with SHA-256 da487af1b078df512b4a642cad5597189bf6cfe324867b55117199e354b40818. The project venv lacks PyArrow. Use an administrator-approved environment with the reviewed build and a successful isolated import. Relocation alone cannot establish signing approval. An isolated research VM requires independent authorization for environment and private inputs. A different wheel requires a new dependency review and fixture parity. Never change enforcement. Keep the role-ridge environment separate.
+
+Command templates after authorization only. Use absolute approved executables and directories, the #350 source installed in the decoder environment, and an offline wheelhouse containing the preverified wheel. The supervisor must enforce cumulative bytes, elapsed time and process-tree limits externally. No shell command below provides those controls.
+
+```powershell
+& $DecoderPython -I -m pip install --no-index --no-deps --require-hashes --find-links $Wheelhouse -r .\research-decoder.lock
+if ($LASTEXITCODE) { throw 'Decoder install failed' }
+& $DecoderPython -I -B -c "import pyarrow as p, pyarrow.parquet as q, sys; print(sys.executable,p.__version__,q.__file__); assert p.__version__=='27.0.0'"
+if ($LASTEXITCODE) { throw 'Decoder unavailable' }
+& $DecoderPython -I -B -c "from fantasy_football.nfl_play_intake import checked_rows; import sys; print(len(checked_rows(sys.argv[1],int(sys.argv[2]),family=sys.argv[3])))" $AssetDir $AuthorizedYear $Family
+if ($LASTEXITCODE) { throw 'Intake failed' }
+```
+
+The last command is a count check per authorized file only. Require independent raw and eligible keys, team/side assignments, drive durations, schedule reconciliation and exact anti-joins before comparison. No autonomous downloader or validated end-to-end drive evaluator exists. reviewed_game and prepare_game exclude 2023. A separately reviewed validation reader, frozen role/remainder bindings, player and drive eligibility, seeds and sample size remain prerequisites. Do not widen development admission.
+
+Proposed matched game study uses prior four settled team games strictly before the target week and strictly earlier than the earliest week date minus seven days. Historical offense means versus standardized own-offense and opponent-defense ridge with 0.1 penalty and unpenalized intercept, fit on 2020-22 only. Cross each with aggregate-v1 and drive-v1 on common eligible games and path indices. Freeze exclusions, forecast-time player roles and the remainder pool. Score matched team plays, yards, touchdowns and player components with bias, MAE, RMSE and CRPS, by season, position, component and horizon. Preserve prior negative findings. Report fraction excluded, week-block uncertainty and paired deltas. No protected data or validation-driven tuning.
+
+Role ridge is a separate single attempt. Pin [freeze](evidence/conditional-role-ridge-freeze-v1.json) 65b07ab91389332b864b8bbc52c7f94666649a3b7234992fe3b014195e4baf40 and cohort a940721f28545e899d466deb131c0e8636003fff3253fc78770253908497f0ce. Verify all five source hashes and Windows 11 build 26300, Python 3.12.10 and SQLite 3.49.1. Use a fresh supervisor-owned receipt directory with exact freeze.json and separately issued authorization.json. Preserve the closed attempt. The following is the evaluator child command only, never launch directly.
+
+```powershell
+& $RidgePython -I -B -m fantasy_football.nfl_role_ridge evaluate $Catalog 7fb3998ad6f67b723eef9c5e754e364911ded74e63d6633559dc3fbfe24fa38f $ReceiptDir
+```
+
+Enforce the probe process hierarchy, 600 s, 512 MiB, 40,000 games and 100 MiB artifacts. Require exclusive execution-start.json and results.json or failure.json plus an independent supervision receipt. Stop without retry on any discrepancy.
+
+Budget assessment across all phases: approximately 84 MB compressed PBP fits 128 MiB if release sizes agree. Four 32 MiB maxima exhaust that allowance, so count all transfers and reject oversized inputs before writes. Existing participation and wheelhouse must be local. Of 2 GiB working storage reserve 128 MiB for PBP, 100 MiB ridge artifacts, 512 MiB manifests and matched outputs and 1,308 MiB scratch. Process one file at a time. Python objects and native decoder buffers expand compressed input. A 4 GiB tree and two hours on one worker are ceilings, not proven sufficient. Proposed time split is 10 minutes ridge, 30 intake, 70 matched comparisons and 10 closeout. Require an authorized development-only resource pilot before freezing the full workload. Stop on projected excess, digest or permission drift, missing evidence, leakage or unsupported semantics. Retain counts, hashes, exclusions, timings, peak tree memory and partial coverage. Never report a partial comparison as qualified.
+
 ## Historical-first feasibility
 
 Use the existing historical projection audit, dataset materialization, trust gates, and calibration tooling. The prior bounded ESPN study found 5,000 structural weekly forecast/actual pairs and zero authenticated-pregame pairs. [Retained evidence](VALIDATION.md#what-the-retained-evidence-supports) distinguishes what was retrieved from what can be claimed at a particular cutoff.

@@ -18,6 +18,14 @@ export function MockDraftTransfer({session,restore}:{
     }
   }
 
+  const preparationFields = [
+    ["shortlist","shortlist order or membership"],["research","player research"],
+    ["researchNotes","personal notes"],["preseasonDatasets","preseason sources"],
+    ["ruleRevisions","rule history"],["handoffInputs","season handoff"]
+  ] as const;
+  const changes=session && preview ? preparationFields
+    .filter(([field])=>JSON.stringify(session[field])!==JSON.stringify(preview[field]))
+    .map(([,label])=>label) : [];
   const nextTeam=preview?.config.pickOrder[preview.picks.length];
   return <details className="scenario-analysis">
     <summary>Back up or restore a mock session</summary>
@@ -38,6 +46,7 @@ export function MockDraftTransfer({session,restore}:{
       {preview.preseasonDatasets&&<p>{preview.preseasonDatasets.length} independent preseason sources.</p>}
       {preview.research&&<p>Research: {preview.research.source} ? {preview.research.season} ? {preview.research.players.length} supplied rows.</p>}
       <p>Shortlist: {preview.shortlist.length?preview.shortlist.map(id=>`${preview.config.players.find(player=>player.id===id)?.name ?? "Player"} (${id})`).join(", "):"Empty"}.</p>
+      {changes.length>0 && <p>Restoring will change your saved preparation ({changes.join(", ")}).</p>}
       <p>{session?"Restoring replaces the current browser-local draft. Download it first if you want to keep it.":"Restoring saves the previewed draft to this browser."}</p>
       <button type="button" onClick={()=>{
         if (restore(preview)) {

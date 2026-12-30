@@ -39,6 +39,34 @@ incomplete candidate rejection, source reread contradictions, deterministic
 replay, and preservation of an existing disposable snapshot.
 [Acceptance checks](VALIDATION.md#offline-settlement-classification-r1)
 
+## Private host rehearsal checklist
+
+Planning only. Before lifecycle integration prepare identity and ACL matrices, signed build inventory, offline recovery fixtures, access tests and a rollback manifest. Do not run against the deployed host without authorization. Use absolute paths from the approved host manifest. Never log credential values.
+
+1. Under the intended operator and service identities record `whoami /all`, `Get-Acl -LiteralPath $Path | Format-List Owner,AccessToString,AreAccessRulesProtected` and `icacls.exe $Path /verify` for each parent, executable, config, store, logs, runtime and backup. ACL syntax alone cannot establish effective access. On isolated fixtures verify service read-only executable/config access and create, read, rename and delete only inside granted writable roots. Require denied read and write canaries for an unrelated principal and denied service modification of code. Stop on unexpected inheritance, reparse points, owner or group access.
+2. Keep loopback only. Review a private TLS gateway with named identity, MFA, revocation, expiry, protected cookies, CSRF defense, origin validation and application checks on league, manager, run and export ownership. Deny anonymous, wrong-manager, spoofed-header and direct backend attempts. Confirm intended browser access without RDP. Gateway access alone cannot establish API authorization.
+3. After approval rehearse an unattended dedicated account with explicit working directory, no interactive login, absolute interpreter and auto actions disabled. Against an isolated fixture use the commands below. Require one listener on loopback, correct revision, PID and launch identity, UI assets and recognized fixture snapshot. A health response alone is insufficient.
+4. Exercise clean shutdown and separately authorized interruption on disposable data. Verify bounded restart, no duplicate writers, interrupted-run accounting, stale lease rejection and no partial promotion. Block retries on uncertain ownership.
+5. Only after publication acceptance rehearse scheduled acquisition using fake inputs first. Require single-flight exclusion, freshness, bounded backoff and a durable failure record. Separately gate baseline admission on compatible evidence, resource and freshness limits. No action on passive browsing.
+6. Quiesce the service and verify no writers, outstanding jobs or leases. Back up both stores to a fresh destination, verify, copy encrypted to independently restricted off-device storage, compare independently held digests and rehearse isolated restore. Verify identifiers, counts and recovery time. Protect configuration separately. Never overwrite the last good pair.
+7. Pin immutable build and dependency hashes, record the prior build and compatible data pair. Stage side by side. On a failed check stop the candidate, select the prior build and its compatible isolated pair and reverify before releasing access. Preserve failed evidence. No in-place downgrade.
+
+```powershell
+$env:WAR_ROOM_AUTO_REFRESH='false'
+$env:WAR_ROOM_AUTO_BASELINE='false'
+.\scripts\start-local.ps1 -NoBrowser -Port $Port -Database $FixtureDb -LogDirectory $Logs -RuntimeDirectory $Runtime -PythonExecutable $Python
+Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/health"
+Get-NetTCPConnection -LocalPort $Port -State Listen
+.\scripts\stop-local.ps1 -RuntimeDirectory $Runtime
+# Separate offline phase after confirmed shutdown
+& $Python -m fantasy_football.app.local_recovery backup $FixtureDb $FixtureRuns $NewBundle
+if ($LASTEXITCODE) { throw 'Backup failed' }
+& $Python -m fantasy_football.app.local_recovery verify $NewBundle
+if ($LASTEXITCODE) { throw 'Verification failed' }
+& $Python -m fantasy_football.app.local_recovery stage-restore $NewBundle $NewRehearsal
+if ($LASTEXITCODE) { throw 'Restore rehearsal failed' }
+```
+
 ## R2 durable offline publication and recovery
 
 R1 was accepted for the December 15 offline replay, including the two

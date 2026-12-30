@@ -274,8 +274,16 @@ def _route_contracts() -> list[tuple[str, str, str, str, int]]:
             response = (
                 ast.unparse(options["response_model"])
                 if "response_model" in options
-                else "empty"
+                else None
             )
+            if response is None:
+                if decorator.func.attr == "delete":
+                    response = "empty"
+                else:
+                    assert path == "/api/v1/analyses/transaction-plan", (
+                        f"Review missing response model for {path}"
+                    )
+                    response = "untyped JSON"
             response = (
                 response.replace(" | None", " or null")
                 .replace("tuple[", "array[")
