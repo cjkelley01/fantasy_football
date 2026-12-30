@@ -994,6 +994,16 @@ Progressive evaluation discovers eligible unique states first. A completed initi
 
 M7 owns paired deltas, candidate-versus-leader allocation, all-team championship precision and Progressive Inference Coverage. Reuse those equations; no new estimator or confidence allocation belongs in search enumeration. A fixed or progressive result must distinguish generation, screening, evaluation, precision and ranking status. Report requested/effective budgets and actual exposure. Path budgets in current orchestration are **per state**, not total baseline-plus-all-state work; nominal deadlines are checked at safe boundaries and expensive active calls can overrun. Bounded generation/indexing does not mean constant total memory or concurrent statistical evaluation before discovery completes. Exact queues/index/export/checkpoint protocols remain in [orchestration](TECHNICAL_REFERENCE.md#preflight-bounded-execution-and-trusted-indexing), not a new scheduler here.
 
+## Postseason continuation boundary
+
+Intersect each ordered season period with the inclusive execution horizon,
+discard empty intersections and retain original round numbers. This projection
+does not shorten a league round. Withhold continuation after any postseason
+week falls before the horizon until actual advancement and any accumulated
+scores are supported. Never seed from current standings to replace played
+rounds. A finished last week has no future paths. All existing live boundary,
+standings, lineup and scoring prerequisites still apply.
+
 ## Decision evaluation, ranking and limitations
 
 M8 constructs and completes hypothetical actions; M9 interprets their season consequences. Legality, proxy value, probability estimate, precision and real-world desirability are separate claims. [Action search](METHODOLOGY.md#fixed-versus-progressive-evaluation-and-coverage), [paired inference](METHODOLOGY.md#paired-comparisons-and-probability-units) and [research promotion](VALIDATION.md#independent-component-specific-promotion) remain current owners. This chapter introduces no acceptance probability, action policy or statistical guarantee.
@@ -1185,13 +1195,3 @@ absolute settled margin rule, including ties, with no claim of historical
 league selection. Historical manager comparisons use verified team-season
 membership, co-owner disclosure and record rates; no cross-era scoring
 normalization or franchise identity inference is authorized.
-
-### Postseason continuation boundary
-
-Intersect each ordered season period with the inclusive execution horizon,
-discard empty intersections and retain original round numbers. This projection
-does not shorten a league round. Withhold continuation after any postseason
-week falls before the horizon until actual advancement and any accumulated
-scores are supported. Never seed from current standings to replace played
-rounds. A finished last week has no future paths. All existing live boundary,
-standings, lineup and scoring prerequisites still apply.

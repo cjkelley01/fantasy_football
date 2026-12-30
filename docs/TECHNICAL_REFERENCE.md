@@ -1483,6 +1483,21 @@ Source is [launcher](../scripts/start-local.ps1), [server](../src/fantasy_footba
 
 [Release Acceptance](VALIDATION.md#release-acceptance-remains-pending) retains terminal-expiry/count-purge evidence, numerical success cleanup/abandoned expiry, complete provenance/output, representative storage/runtime/parent-and-child memory, cancellation/lease/reference cleanup and recovery evidence. Refresh submission compensation and truthful committed-publication failure inspection remain open under the [application limitations](TECHNICAL_REFERENCE.md#open-lifecycle-and-acceptance-obligations). The exact p95/admission/cleanup, P0/P1, manual-rule/configuration and independent signoff requirements remain in [BACKLOG release acceptance](BACKLOG.md#release-acceptance) and [Operational validation and release limitations](VALIDATION.md#operational-validation-and-release-limitations); this chapter neither replaces their criteria with generic links nor marks them passed. No new failure-window certification, continuous storage bound or release follows from documentation.
 
+## Season projection in schema 4
+
+canonical.lifecycle.complete_periods reads matchup_period_configuration with
+regular_period_count and playoff_round_lengths from the same rule source.
+Both added interpretations absent selects historical validation. Partial
+metadata fails. This additive encoding keeps existing readers and immutable
+document hashes for old records without a bulk migration. New publications
+hash their own evidence. Never attach old retained results to a new identity.
+The existing matchup_periods and championship/consolation round fields remain
+derived execution views for consumers requiring horizon-only coverage. Validate
+them against the complete evidence on read. Snapshot capabilities report gap
+ID, source, reason and confirmed, confirmation_required or unsupported state.
+A season_simulation blocker suppresses automatic baseline dispatch and rejects
+continuation at engine entry. Independent reads keep their own prerequisites.
+
 ## Application and frontend security/integration contracts
 
 ### Local request and static-file boundary
@@ -2083,18 +2098,3 @@ Conditional production preparation also binds exact player/game/team/position/
 season/week identity and history window; paired scoring rejects substituted
 targets. A complete independently reviewed schedule is required before empirical
 use of the caller-provided earliest-week date.
-
-### Season projection in schema 4
-
-canonical.lifecycle.complete_periods reads matchup_period_configuration with
-regular_period_count and playoff_round_lengths from the same rule source.
-Both added interpretations absent selects historical validation. Partial
-metadata fails. This additive encoding keeps existing readers and immutable
-document hashes for old records without a bulk migration. New publications
-hash their own evidence. Never attach old retained results to a new identity.
-The existing matchup_periods and championship/consolation round fields remain
-derived execution views for consumers requiring horizon-only coverage. Validate
-them against the complete evidence on read. Snapshot capabilities report gap
-ID, source, reason and confirmed, confirmation_required or unsupported state.
-A season_simulation blocker suppresses automatic baseline dispatch and rejects
-continuation at engine entry. Independent reads keep their own prerequisites.

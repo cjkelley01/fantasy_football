@@ -386,6 +386,18 @@ Legal hypothetical completion/trades/claims are not ESPN execution, counterparty
 
 Finalist validation must compare recall against broad/full evaluation, retaining the user-selected minimum plus every statistically competitive state. Proposed competitiveness/tolerance/optional maximum controls need explicit scope; a cap dropping contenders leaves ranking unresolved. Keep candidate coverage, paired precision/display and selected-state ranking families distinct under Progressive Inference Coverage. Future manager attentiveness, offer acceptance, waiver propensity, discretionary trades/streaming, extra projection sources, expanded league profiles, autonomous harvesting and advanced dashboards are proposals requiring separate evidence and approval, not V1 prerequisites.
 
+## Late-season publication regression
+
+At fd3b4ba43e9a7578694e06ff86c6050da0173758 the synthetic week-17 adapter
+rejected approved consolation periods 15, 16, 17 with "matchup period 15 is
+not a canonical postseason period". tests/test_season_lifecycle.py preserves
+the failure input and checks publication across weeks 14 through 18 including
+final NFL games, the two-week championship, retained identities, malformed
+configuration, phase, duration and numbering errors and legacy evidence.
+tests/test_snapshot_refresh.py covers offline refresh. This validates the
+schema-4 projection only. Confirm source shape, final settlement semantics and
+operational publication independently before deployment.
+
 ## Operational validation and release limitations
 
 Operational evidence must identify revision/working tree, environment, workload dimensions, policies, paths/workers, sample method, repeated-run counts, commands/results, exclusions and independent disposition. [CONTRIBUTING](../CONTRIBUTING.md#tier-4-release-verification) owns procedures and [integration selection](../CONTRIBUTING.md#tier-5-explicitly-authorized-integration); [application contracts](TECHNICAL_REFERENCE.md#http-api-dtos-and-evolution) owns runtime/API/storage behavior. This chapter states acceptance and evidence limits, not new developer commands, runtime defaults or integration authorization.
@@ -1098,15 +1110,3 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
-
-### Late-season publication regression
-
-At fd3b4ba43e9a7578694e06ff86c6050da0173758 the synthetic week-17 adapter
-rejected approved consolation periods 15, 16, 17 with "matchup period 15 is
-not a canonical postseason period". tests/test_season_lifecycle.py preserves
-the failure input and checks publication across weeks 14 through 18 including
-final NFL games, the two-week championship, retained identities, malformed
-configuration, phase, duration and numbering errors and legacy evidence.
-tests/test_snapshot_refresh.py covers offline refresh. This validates the
-schema-4 projection only. Confirm source shape, final settlement semantics and
-operational publication independently before deployment.
