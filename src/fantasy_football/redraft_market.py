@@ -416,7 +416,23 @@ def score_stat_components(snapshot, stat_components, stat_mapping):
 def nominate_manager_claim(
     snapshot, state, team_id, choices, *, maximum_candidates, objective
 ):
-    """Bounded read-only modeled manager decision; no automatic submission."""
+    """Interactive ranking retains the cooperative resource limit."""
+    from time import monotonic
+
+    return _rank_manager_claim(
+        snapshot,
+        state,
+        team_id,
+        choices,
+        maximum_candidates=maximum_candidates,
+        objective=objective,
+        deadline=monotonic() + 5,
+    )
+
+
+def _rank_manager_claim(
+    snapshot, state, team_id, choices, *, maximum_candidates, objective, deadline
+):
     from time import monotonic
 
     if (
@@ -425,15 +441,17 @@ def nominate_manager_claim(
         or objective not in ("vacancy_then_weekly", "vacancy_then_future")
         or any(c.team_id != team_id for c in choices)
         or len(set(choices)) != len(choices)
+        or len({c.sequence for c in choices}) != len(choices)
     ):
         raise ValueError("Explicit bounded manager objective required")
-    deadline = monotonic() + 5
     reports = []
     for choice in choices[:maximum_candidates]:
-        if monotonic() >= deadline:
+        if deadline is not None and monotonic() >= deadline:
             break
         reports.append((choice, evaluate_choice(snapshot, state, choice)))
-    complete = len(reports) == len(choices) and monotonic() < deadline
+    complete = len(reports) == len(choices) and (
+        deadline is None or monotonic() < deadline
+    )
     ranked = []
     unresolved = 0
     for claim, report in reports:
@@ -488,16 +506,20 @@ def simulate_windows(snapshot, state, windows):
             c.player_id for choices, _ in menus.values() for c in choices
         }:
             raise ValueError(f"Invalid declared market population week {week}")
+        sequences = [c.sequence for choices, _ in menus.values() for c in choices]
+        if len(sequences) != len(set(sequences)):
+            raise ValueError(f"Duplicate claim sequence in week {week}")
         reports = {
-            team: nominate_manager_claim(
+            team: _rank_manager_claim(
                 snapshot,
                 state,
                 team,
                 choices,
                 maximum_candidates=64,
+                deadline=None,
                 objective=objective,
             )
-            for team, (choices, objective) in menus.items()
+            for team, (choices, objective) in sorted(menus.items())
         }
         if any(r["unresolved"] or not r["coverage_complete"] for r in reports.values()):
             raise ValueError(f"Unresolved market window week {week}: {reports}")
@@ -513,69 +535,69 @@ def simulate_windows(snapshot, state, windows):
     return tuple(history)
 
 
+@dataclass(frozen=True)
+class MarketWeek:
+    result: MarketResult
+    reports: dict
+
+
+@dataclass(frozen=True)
+class MarketPlan:
+    initial: MarketState
+    windows: tuple
+
+    def validate(self, snapshot):
+        _validate_market(snapshot, self.initial)
+        if snapshot.rules.acquisition.waiver_order_resets is not False:
+            raise ValueError("Explicit persistent priority required")
+        weeks = tuple(
+            range(snapshot.first_simulation_week, snapshot.final_simulation_week + 1)
+        )
+        if (
+            tuple(w for w, _, _ in self.windows) != weeks
+            or self.initial.roster.scoring_week != weeks[0]
+        ):
+            raise ValueError("Exact chronological season windows required")
+
+    def identity(self):
+        import hashlib, json
+        from dataclasses import asdict
+
+        return hashlib.sha256(
+            json.dumps(
+                asdict(self), sort_keys=True, separators=(",", ":"), allow_nan=False
+            ).encode()
+        ).hexdigest()
+
+
 def market_season(snapshot, state, windows, scenario):
-    """Full unplayed regular-to-postseason reference with explicit weekly menus."""
+    """Project the canonical deterministic season trace onto the offline market interface."""
     from fantasy_football import season_simulator as engine
 
-    weeks = tuple(
-        range(snapshot.first_simulation_week, snapshot.final_simulation_week + 1)
+    season = engine.simulate_deterministic_season(
+        snapshot,
+        scenario,
+        ir_policy=state.roster.ir_policy,
+        transaction_policy=engine.WeeklyTransactionPolicy(),
+        initial_evolving_state=state.roster,
+        _market_plan=MarketPlan(state, tuple(windows)),
     )
-    if (
-        tuple(w for w, _, _ in windows) != weeks
-        or state.roster.scoring_week != weeks[0]
-    ):
-        raise ValueError("Exact chronological season windows required")
-    if snapshot.live_scoring is not None and not engine.has_safe_v1_boundary(
-        snapshot.live_scoring,
-        authoritative_current_matchup_period_scoring_weeks=engine.authoritative_current_matchup_period_scoring_weeks(
-            snapshot
-        ),
-    ):
-        raise ValueError("Fully unplayed season boundary required")
-    if snapshot.rules.acquisition.waiver_order_resets is not False:
-        raise ValueError("Explicit persistent priority required")
-    phases = engine._phase_by_week(snapshot)
-    index = engine._validate_scenario(snapshot, scenario)
-    standings = engine.initialize_standings(snapshot)
-    post = None
-    trace = []
-    for window in windows:
-        week, _, menus = window
-        if phases[week] == engine.MatchupPhase.REGULAR:
-            teams = engine._regular_teams(snapshot, week)
-        else:
-            if post is None:
-                post = engine.initialize_postseason(snapshot, standings)
-            teams = engine._active_postseason_teams(post, week)
-        if set(menus) - set(teams):
-            raise ValueError(f"Inactive manager at week {week}")
-        reports, result = simulate_windows(snapshot, state, (window,))[0]
-        state = result.state
-        lineups, frozen = engine._freeze_and_score(
-            snapshot, state.roster, week, teams, index, None
+    if season.status != engine.SeasonCompletionStatus.COMPLETE:
+        raise ValueError(
+            f"Incomplete modeled market season: {season.unresolved_capabilities}"
         )
-        if post is None:
-            transition = engine.resolve_regular_season_week(
-                snapshot,
-                week,
-                standings,
-                lineups,
-                tuple(s for s in scenario.scores if s.scoring_week == week),
-                roster_entries=state.roster.roster_entries,
-            )
-            standings = transition.standings
-        else:
-            post = engine.apply_postseason_team_scores(
-                snapshot,
-                post,
-                week,
-                tuple(
-                    engine.WeeklyTeamScore(week, f.team_id, f.realized_points)
-                    for f in frozen
-                ),
-            )
-        trace.append((result, frozen, standings, post, reports))
-    return tuple(trace)
+    return tuple(
+        (
+            w.transaction_result.result,
+            w.frozen_team_weeks,
+            w.regular_transition.standings
+            if w.regular_transition
+            else season.final_regular_standings,
+            w.postseason_state,
+            w.transaction_result.reports,
+        )
+        for w in season.weeks
+    )
 
 
 def experimental_seeds(order, divisions, qualifiers):

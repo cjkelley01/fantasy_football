@@ -297,6 +297,14 @@ def test_market_season():
     rows = market_season(
         snapshot, state, tuple((w, (), {}) for w in (15, 16, 17)), _scenario(snapshot)
     )
+    from tests.test_season_simulator import _run
+
+    reference = _run(snapshot)
+    assert tuple(r[1] for r in rows) == tuple(
+        w.frozen_team_weeks for w in reference.weeks
+    )
+    assert rows[-1][3] == reference.final_postseason_state
+    assert rows[-1][0].state.roster == reference.final_evolving_state
     assert len(rows[-1][3].placements) == 4
     assert experimental_seeds((1, 2, 3, 4), {1: "A", 2: "A", 3: "B", 4: "B"}, 3) == (
         1,
@@ -304,3 +312,28 @@ def test_market_season():
         2,
     )
     assert reseed_round((1, 2, 3, 4, 5, 6), (2, 4, 5, 6)) == ((2, 6), (4, 5))
+
+
+def test_simulation_uses_declared_exposure_only(monkeypatch):
+    from fantasy_football.redraft_market import simulate_windows
+    import time
+
+    snapshot, state = market(MarketKind.TRADITIONAL)
+    choice = Claim(3, 4, 20, None, 0)
+    window = (15, (4,), {3: ((choice,), "vacancy_then_weekly")})
+    expected = simulate_windows(snapshot, state, (window,))
+    assert expected[0][0][3]["selected"] == choice
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            time,
+            "monotonic",
+            lambda: pytest.fail("clock affected deterministic nomination"),
+        )
+        assert simulate_windows(snapshot, state, (window,)) == expected
+    duplicate = (
+        15,
+        (4,),
+        {**window[2], 2: ((replace(choice, team_id=2),), "vacancy_then_weekly")},
+    )
+    with pytest.raises(ValueError, match="Duplicate claim sequence in week 15"):
+        simulate_windows(snapshot, state, (duplicate,))
