@@ -610,6 +610,8 @@ def _parse_periods(raw: Mapping[str, Any], *, first_week: int, final_week: int) 
             raise EspnAdapterError(f"matchup periods overlap on scoring weeks {sorted(overlap)}")
         used.update(weeks)
         period_map[period_id] = weeks
+    if sum(pid <= regular_end for pid in period_map) != regular_end:
+        raise SeasonConfigurationError("missing", "Incomplete regular period map for matchupPeriodCount")
     required = set(range(first_week, final_week + 1))
     from .canonical.lifecycle import season_periods, execution_periods
 

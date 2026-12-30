@@ -117,6 +117,8 @@ def complete_periods(snapshot):
         or len(seen) != max(seen) - min(seen) + 1
     ):
         raise ValueError("incomplete full-season week coverage")
+    if sum(pid <= boundary.raw_value for pid in period_map) != boundary.raw_value:
+        raise ValueError("regular period population disagrees with matchupPeriodCount")
     full = season_periods(period_map, boundary.raw_value)
     if [w for p in full for w in p.scoring_weeks] != sorted(seen):
         raise ValueError("out-of-order full-season periods")

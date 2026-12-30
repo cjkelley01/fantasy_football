@@ -257,7 +257,8 @@ calendar. matchupPeriodCount supplies the regular-season cutoff and
 playoffMatchupPeriodLengthByRound supplies declared championship durations.
 No library inference of advancement is used. The source's actual late-season
 shape remains **Unverified**. Period IDs through the cutoff are regular.
-Require unique ordered weeks without internal gaps or overlap, source agreement,
+Require the declared count of regular periods through the cutoff,
+unique ordered weeks without internal gaps or overlap, source agreement,
 and full duration agreement where supplied. Missing duration evidence cannot
 establish rounds. Check audited manual consolation periods against this same
 map before intersecting with the stored week window. Preserve the original

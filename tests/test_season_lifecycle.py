@@ -209,3 +209,21 @@ def test_missing_boundary():
     del b.league_initial.payload["settings"]["scheduleSettings"]["matchupPeriodCount"]
     with pytest.raises(SeasonConfigurationError, match="boundary"):
         translate_bundle(b, manual_overrides=approved())
+
+
+def test_missing_leading_regular_period_rejected_before_and_after_projection():
+    b = calendar(17)
+    s = translate_bundle(b, manual_overrides=approved()).snapshot
+    del b.league_initial.payload["settings"]["scheduleSettings"]["matchupPeriods"]["1"]
+    with pytest.raises(SeasonConfigurationError, match="Incomplete regular period map"):
+        translate_bundle(b, manual_overrides=approved())
+
+    def truncate(item):
+        if item.rule_id != "matchup_period_configuration":
+            return item
+        value = JsonObject(tuple(pair for pair in item.raw_value.items if pair[0] != "1"))
+        return replace(item, raw_value=value, normalized_value=value)
+
+    rules = replace(s.rules, interpretations=tuple(map(truncate, s.rules.interpretations)))
+    with pytest.raises(CanonicalValidationError, match="regular period population"):
+        validate_snapshot(replace(s, rules=rules))
