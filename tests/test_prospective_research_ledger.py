@@ -72,7 +72,25 @@ def trusted(tmp_path):
         "fixture-series",
         "single_final_pre_cutoff_commitment",
         "2027-01-01T00:00:00+00:00",
+        identity(series_spec())[0],
     ), sign
+
+
+def series_spec():
+    registration, _, _, forecast, _ = fixture()
+    return {
+        "version": "evaluation-series-v1",
+        "authority_id": "synthetic-authority",
+        "series_id": "fixture-series",
+        "registered_at_utc": "2027-01-01T00:00:00+00:00",
+        "selection_policy": "single_final_pre_cutoff_commitment",
+        "league_id": forecast["league_id"],
+        "season": forecast["season"],
+        "provider": forecast["provider"],
+        "horizon": forecast["horizon"],
+        "scope": registration["scope"],
+        "population_protocol_sha256": "e" * 64,
+    }
 
 
 def commitment_for(registration, capture, enrollment, forecast, sign):
@@ -95,7 +113,8 @@ def commitment_for(registration, capture, enrollment, forecast, sign):
     }
     statement = {
         "authority_id": "synthetic-authority",
-        "version": "prospective-final-commitment-v1",
+        "version": "prospective-final-commitment-v2",
+        "registration_sha256": identity(series_spec())[0],
         "registered_at_utc": "2027-01-01T00:00:00+00:00",
         "selection_policy": "single_final_pre_cutoff_commitment",
         "slot_sha256": identity(slot)[0],
@@ -115,6 +134,8 @@ def commitment_for(registration, capture, enrollment, forecast, sign):
     return {
         "statement": statement,
         "source_verification": review,
+        "registration": series_spec(),
+        "registration_signature": sign(identity(series_spec())[1]),
         "signature": sign(identity(statement)[1]),
     }
 
@@ -318,7 +339,21 @@ def test_checkpoint_identity_and_immutable_protected_revisions(tmp_path, trusted
         "previous_sha256": first,
         "observed_at_utc": "2027-09-11T10:00:00+00:00",
     }
-    assert store(corrected) != first
+    with pytest.raises(ValueError, match="Invalid evidence digest"):
+        store({**corrected, "previous_sha256": ""})
+    second = store(corrected)
+    assert second != first
+    read = {"scope": "reviewed_protected_readout", "outcome_sha256": second}
+    assert ledger.read_protected(second, authorization=read) == corrected
+    lineage = ledger.root / "protected/lineage" / receipt[:16]
+    original = next(
+        p for p in lineage.iterdir() if json.loads(p.read_bytes())["sha256"] == first
+    )
+    raw_link = original.read_bytes()
+    original.unlink()
+    with pytest.raises(ValueError, match="Unresolved settlement conflict"):
+        ledger.read_protected(second, authorization=read)
+    original.write_bytes(raw_link)
     # A sibling revision is preserved, but neither branch can enter evaluation.
     sibling = store({**corrected, "observed_at_utc": "2027-09-12T10:00:00+00:00"})
     with pytest.raises(ValueError, match="Unresolved settlement conflict"):
@@ -403,6 +438,21 @@ def test_signed_commitment_is_required_and_competing_selection_blocks_readout(
             other.admit_forecast(
                 registration, capture, enrollment, forecast, **kwargs, commitment=proof
             )
+    rogue = {**series_spec(), "population_protocol_sha256": "f" * 64}
+    signed_elsewhere = {
+        **proof,
+        "registration": rogue,
+        "registration_signature": sign(identity(rogue)[1]),
+    }
+    with pytest.raises(ValueError, match="independently pinned"):
+        ledger.admit_forecast(
+            registration,
+            capture,
+            enrollment,
+            forecast,
+            **kwargs,
+            commitment=signed_elsewhere,
+        )
     bad = {**proof, "signature": "AAAA"}
     with pytest.raises(ValueError, match="Unverified authority"):
         ledger.admit_forecast(

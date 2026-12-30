@@ -79,6 +79,7 @@ def fixture():
                 },
                 "game_id": "game",
                 "path_index": i,
+                "remaining_seconds": 0,
                 "scenario_sha256": str(i) * 64,
                 "teams": {"A": totals, "B": zero},
                 "players": players,
@@ -169,4 +170,18 @@ def test_scenario_schema_and_support():
         )
     paths[0]["teams"]["A"].pop("targets")
     with pytest.raises(ValueError, match="statistical"):
+        seal_bundle(f, 7, 2, paths)
+
+
+def test_exact_complete_scenario_and_player_accounting():
+    _, f, paths, _ = fixture()
+    with pytest.raises(ValueError, match="regulation game schema"):
+        seal_bundle(f, 7, 2, [dict(paths[0], remaining_seconds=4), paths[1]])
+    with pytest.raises(ValueError, match="forecast identity"):
+        replace(f, scenarios=(("game", 7, "a" * 64), ("game", 8, "a" * 64)))
+    # Team conservation can hold despite impossible attribution to players.
+    left, right, *_ = paths[0]["players"].values()
+    left["stats"]["receptions"] += 1
+    right["stats"]["receptions"] -= 1
+    with pytest.raises(ValueError, match="contradictory statistical"):
         seal_bundle(f, 7, 2, paths)

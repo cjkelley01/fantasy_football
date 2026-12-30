@@ -26,6 +26,7 @@ class TrustedAuthority:
     series_id: str
     selection_policy: str
     registered_at_utc: str
+    registration_sha256: str
 
     def verify(self, raw: bytes, signature: str):
         def digest(path):

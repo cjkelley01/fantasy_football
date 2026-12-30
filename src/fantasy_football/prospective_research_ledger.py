@@ -129,6 +129,43 @@ class ResearchLedger:
             raise ValueError("Stored evidence changed")
         return json.loads(raw)
 
+    def _check_registration(self, proof, forecast, registration):
+        """The operator pins the signed series independently of any forecast."""
+        authority = self.authority
+        series = proof.get("registration")
+        if authority is None or not isinstance(series, dict):
+            raise ValueError("Independently pinned signed series required")
+        digest, raw = identity(series)
+        expected = {
+            "version": "evaluation-series-v1",
+            "authority_id": authority.authority_id,
+            "series_id": authority.series_id,
+            "registered_at_utc": authority.registered_at_utc,
+            "selection_policy": authority.selection_policy,
+            "league_id": forecast["league_id"],
+            "season": forecast["season"],
+            "provider": forecast["provider"],
+            "horizon": forecast["horizon"],
+            "scope": registration["scope"],
+            "population_protocol_sha256": series.get("population_protocol_sha256"),
+        }
+        statement = proof["statement"]
+        if (
+            raw != identity(expected)[1]
+            or digest != authority.registration_sha256
+            or not digest_text(series.get("population_protocol_sha256"))
+            or statement.get("registration_sha256") != digest
+            or not utc(authority.registered_at_utc)
+            < utc(forecast["frozen_at_utc"])
+            <= utc(statement["verified_at_utc"])
+            <= utc(statement["observed_at_utc"])
+            < utc(registration["cutoff_utc"])
+        ):
+            raise ValueError(
+                "Series differs from independently pinned pre-cutoff registration"
+            )
+        authority.verify(raw, proof.get("registration_signature"))
+
     def admit_forecast(
         self,
         registration,
@@ -273,7 +310,8 @@ class ResearchLedger:
         slot, _ = identity(slot_identity)
         expected_statement = {
             "authority_id": self.authority.authority_id,
-            "version": "prospective-final-commitment-v1",
+            "version": "prospective-final-commitment-v2",
+            "registration_sha256": self.authority.registration_sha256,
             "selection_policy": self.authority.selection_policy,
             "registered_at_utc": self.authority.registered_at_utc,
             "slot_sha256": slot,
@@ -304,6 +342,7 @@ class ResearchLedger:
             raise ValueError(
                 "Commitment does not bind the exact reviewed pre-cutoff evidence"
             )
+        self._check_registration(commitment, forecast, registration)
         self.authority.verify(identity(statement)[1], commitment["signature"])
         commitment_sha, commitment_raw = identity(commitment)
         # A trusted authority attests to the unique final selection. Local repeats
@@ -379,7 +418,8 @@ class ResearchLedger:
         proof = self._read("pregame/commitments", receipt["commitment_sha256"])
         statement = proof["statement"]
         if (
-            statement.get("authority_id") != self.authority.authority_id
+            statement.get("version") != "prospective-final-commitment-v2"
+            or statement.get("authority_id") != self.authority.authority_id
             or statement.get("series_id") != self.authority.series_id
             or statement.get("registered_at_utc") != self.authority.registered_at_utc
             or statement.get("selection_policy") != self.authority.selection_policy
@@ -398,6 +438,11 @@ class ResearchLedger:
             != statement.get("source_verification_sha256")
         ):
             raise ValueError("Committed evidence identity mismatch")
+        self._check_registration(
+            proof,
+            self._read("pregame/forecasts", receipt["forecast_sha256"]),
+            self._read("pregame/registrations", receipt["checkpoint_sha256"]),
+        )
         self.authority.verify(identity(statement)[1], proof["signature"])
 
     def retain_settlement(
@@ -492,7 +537,7 @@ class ResearchLedger:
             ):
                 raise ValueError("Unresolved outcome cannot imply production")
         previous = outcome.get("previous_sha256")
-        if previous:
+        if previous is not None:
             old = self._read("protected/outcomes", previous)
             if (
                 old["forecast_receipt_sha256"] != forecast_receipt_sha
@@ -535,10 +580,27 @@ class ResearchLedger:
         heads = identities - set(parents)
         if (
             parents.count(None) != 1
+            or len(links) != len(identities)
+            or not set(parents) <= identities | {None}
             or len(parents) != len(set(parents))
             or heads != {sha}
         ):
             raise ValueError("Unresolved settlement conflict or nonterminal revision")
+        cursor = sha
+        chain = {link["sha256"]: link["previous_sha256"] for link in links}
+        while cursor is not None:
+            if cursor not in chain:
+                raise ValueError("Broken settlement revision chain")
+            parent = chain.pop(cursor)
+            record = self._read("protected/outcomes", cursor)
+            if (
+                record.get("previous_sha256") != parent
+                or record["forecast_receipt_sha256"] != receipt_sha
+            ):
+                raise ValueError("Broken settlement revision chain")
+            cursor = parent
+        if chain:
+            raise ValueError("Disconnected settlement revision chain")
         return outcome
 
 
@@ -577,6 +639,7 @@ def main():
         config["series_id"],
         config["selection_policy"],
         config["registered_at_utc"],
+        config["registration_sha256"],
     )
     ledger = ResearchLedger(
         args.output, private_root=Path.cwd() / "outputs", authority=authority

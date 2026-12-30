@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 
 from fantasy_football.canonical.serialization import snapshot_to_json
+from fantasy_football.weekly_engine import RealizedPlayerScore
 from fantasy_football.nfl_game_forecast import STATS, configuration_digest, _identity
 
 UNSUPPORTED = {"sack_fumbles_lost", "receiving_fumbles_lost"}
@@ -21,8 +22,6 @@ PLAYER_STATS = (
     - UNSUPPORTED
     - {"points", "drives", "plays", "first_downs", "red_zone_entries"}
 )
-
-from fantasy_football.weekly_engine import RealizedPlayerScore
 
 
 def _canonical(value):
@@ -66,17 +65,23 @@ class ForecastIdentity:
             or not 1 <= self.week <= 18
             or any(type(g) is not str or not g for g in self.game_ids)
             or not self.game_ids
+            or not self.scenarios
+            or len({h for _, _, h in self.scenarios}) != len(self.scenarios)
             or tuple(sorted(set(self.game_ids))) != self.game_ids
             or tuple(g for g, _ in self.game_configurations) != self.game_ids
             or any(not _digest(h) for _, h in self.game_configurations)
             or self.configuration_sha256 != _sha(_canonical(self.game_configurations))
             or self.model_id not in ("drive-v1", "aggregate-v1")
             or tuple(g for g, _, _ in self.teams) != self.game_ids
-            or any(not a or not b or a == b for _, a, b in self.teams)
+            or any(
+                type(a) is not str or type(b) is not str or not a or not b or a >= b
+                for _, a, b in self.teams
+            )
             or len({p for _, p, _ in self.populations}) != len(self.populations)
             or {g for g, _, _ in self.populations} != set(self.game_ids)
             or any(
-                not p
+                type(p) is not str
+                or not p
                 or (g, t)
                 not in {(id_, team) for id_, a, b in self.teams for team in (a, b)}
                 for g, p, t in self.populations
@@ -106,7 +111,38 @@ class OutcomeBundle:
     bundle_sha256: str
 
 
+def _valid_events(row):
+    return (
+        row["passing_tds"] <= row["completions"]
+        and row["completions"] + row["passing_interceptions"] <= row["attempts"]
+        and row["receiving_tds"] <= row["receptions"] <= row["targets"]
+        and row["rushing_tds"] + row["rushing_fumbles_lost"] <= row["carries"]
+        and row["field_goals_made"] <= row["field_goals_attempted"]
+        and (row["completions"] or not row["passing_yards"])
+        and (row["receptions"] or not row["receiving_yards"])
+        and (row["carries"] or not row["rushing_yards"])
+    )
+
+
 def _validate_game(payload, game_id, index, forecast):
+    if (
+        set(payload)
+        != {
+            "game_id",
+            "model",
+            "forecast_identity",
+            "scenario_sha256",
+            "path_index",
+            "teams",
+            "players",
+            "remainder",
+            "remaining_seconds",
+        }
+        or type(payload["remaining_seconds"]) is not int
+        or payload["remaining_seconds"] != 0
+    ):
+        raise ValueError("Expected complete regulation game schema")
+
     if (
         payload.get("game_id") != game_id
         or payload.get("path_index") != index
@@ -138,7 +174,11 @@ def _validate_game(payload, game_id, index, forecast):
     players = payload["players"]
     remainder = payload["remainder"]
     if (
-        (game_id, *sorted(teams)) not in forecast.teams
+        any(
+            not isinstance(p, dict) or set(p) != {"team", "participated", "stats"}
+            for p in players.values()
+        )
+        or (game_id, *sorted(teams)) not in forecast.teams
         or {pid: p["team"] for pid, p in players.items()}
         != {pid: t for g, pid, t in forecast.populations if g == game_id}
         or len(teams) != 2
@@ -158,6 +198,7 @@ def _validate_game(payload, game_id, index, forecast):
                 set(row) != set(STATS) or any(type(v) is not int for v in row.values())
                 for row in (counts, *records)
             )
+            or any(not _valid_events(row) for row in (counts, *records))
             or any(counts[k] != 0 for k in UNSUPPORTED)
             or counts["attempts"] != counts["targets"]
             or counts["plays"]
