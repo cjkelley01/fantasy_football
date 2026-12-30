@@ -1275,6 +1275,10 @@ rows. audit_participation returns game, play and side appearance counts.
 reviewed_game restricts 2020-22 raw rows by independently supplied keys before
 prepare_game. These functions confer no access grant.
 
+### Development possession preparation
+
+nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
+
 ## Search interfaces, indexing and query/export contracts
 
 [Manual scenarios and action-search methodology](METHODOLOGY.md#manual-scenarios-and-action-search-methodology) and [Decision evaluation, ranking and limitations](METHODOLOGY.md#decision-evaluation-ranking-and-limitations) define hypothetical meaning, chronology, estimands and ranking. Here the interface maps that experiment to existing [unified_actions.py](../src/fantasy_football/unified_actions.py), [trade_evaluation.py](../src/fantasy_football/trade_evaluation.py), [trade_search.py](../src/fantasy_football/trade_search.py) and [search_orchestration.py](../src/fantasy_football/search_orchestration.py). [action-search methodology](METHODOLOGY.md#manual-scenarios-and-action-search-methodology) retains its current binding contract; this is no action-grammar expansion.
@@ -2094,8 +2098,3 @@ Conditional production preparation also binds exact player/game/team/position/
 season/week identity and history window; paired scoring rejects substituted
 targets. A complete independently reviewed schedule is required before empirical
 use of the caller-provided earliest-week date.
-
-
-### Development possession preparation
-
-nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.

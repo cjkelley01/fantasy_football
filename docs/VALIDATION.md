@@ -315,6 +315,10 @@ and paired loss differences with week-level uncertainty. Preserve zeroes,
 missingness and negative results. Report unmatched coverage separately.
 Do not promote from reused development evidence.
 
+### Development possession preparation
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Development possession preparation. Scientific, private-host and release gates remain open.
+
 ## Empirical validity
 
 The question is whether a method predicts or supports decisions on authentic, representative future cases. A synthetic oracle can prove that code implements an equation or preserves path identity; it cannot prove that an ESPN forecast existed before kickoff, that its error distribution is calibrated, or that a decision proxy improves championships. [Player outcome generation and assumptions](METHODOLOGY.md#player-outcome-generation-and-assumptions), [Monte Carlo simulation and estimators](METHODOLOGY.md#monte-carlo-simulation-and-estimators) and [Statistical inference, precision and uncertainty](METHODOLOGY.md#statistical-inference-precision-and-uncertainty) describe the mathematical experiment. Monte Carlo sampling uncertainty conditional on a model is separate from empirical model/data uncertainty.
@@ -1116,8 +1120,3 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
-
-
-### Development possession preparation
-
-Synthetic reference checks only. See TECHNICAL_REFERENCE, Development possession preparation. Scientific, private-host and release gates remain open.
