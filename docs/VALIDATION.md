@@ -297,6 +297,24 @@ Required diagnostic work includes aggregate essential-transaction frequencies/co
 
 An optional pre-run estimate must sample bounded current-engine/snapshot/worker/hardware work, separately measure generation/legality, completion/V(R) and paired simulation, estimate a finite universe where combinatorially possible and sample screen survival where needed. Report runtime ranges, bottlenecks, startup/nonlinear/adaptive uncertainty, ceilings and revised measured progress. If skipped, provide no estimate; do not substitute saved timing histories. Report benchmark/preflight cost and exposure separately. Scope and evidence review are required before adding this functionality.
 
+## Intake and comparison gate
+
+The pinned participation assets and receipt passed byte checks. Windows
+Application Control blocked the Parquet extension before row inspection.
+Use an approved compatible research environment. No policy exception is
+assumed. Synthetic tests in test_nfl_drive_history verify complete versus
+truncated games, bad receipt, protected season rejection, side assignment and
+duplicate keys. No authentic population or empirical win is established.
+
+For each frozen task retain source and protocol hashes, cutoff, horizon,
+scoring signature, exact eligible and excluded keys with reasons, provider
+coverage and matched predictions and outcomes. Reject duplicate or inconsistent
+settlements. Report mean signed error, MAE and RMSE on identical keys by
+position, component, horizon and week, distributional CRPS where defined,
+and paired loss differences with week-level uncertainty. Preserve zeroes,
+missingness and negative results. Report unmatched coverage separately.
+Do not promote from reused development evidence.
+
 ## Empirical validity
 
 The question is whether a method predicts or supports decisions on authentic, representative future cases. A synthetic oracle can prove that code implements an equation or preserves path identity; it cannot prove that an ESPN forecast existed before kickoff, that its error distribution is calibrated, or that a decision proxy improves championships. [Player outcome generation and assumptions](METHODOLOGY.md#player-outcome-generation-and-assumptions), [Monte Carlo simulation and estimators](METHODOLOGY.md#monte-carlo-simulation-and-estimators) and [Statistical inference, precision and uncertainty](METHODOLOGY.md#statistical-inference-precision-and-uncertainty) describe the mathematical experiment. Monte Carlo sampling uncertainty conditional on a model is separate from empirical model/data uncertainty.
@@ -1103,21 +1121,3 @@ production promotion has occurred. See the
 ### Development possession preparation
 
 Synthetic reference checks only. See TECHNICAL_REFERENCE, Development possession preparation. Scientific, private-host and release gates remain open.
-
-### Intake and comparison gate
-
-The pinned participation assets and receipt passed byte checks. Windows
-Application Control blocked the Parquet extension before row inspection.
-Use an approved compatible research environment. No policy exception is
-assumed. Synthetic tests in test_nfl_drive_history verify complete versus
-truncated games, bad receipt, protected season rejection, side assignment and
-duplicate keys. No authentic population or empirical win is established.
-
-For each frozen task retain source and protocol hashes, cutoff, horizon,
-scoring signature, exact eligible and excluded keys with reasons, provider
-coverage and matched predictions and outcomes. Reject duplicate or inconsistent
-settlements. Report mean signed error, MAE and RMSE on identical keys by
-position, component, horizon and week, distributional CRPS where defined,
-and paired loss differences with week-level uncertainty. Preserve zeroes,
-missingness and negative results. Report unmatched coverage separately.
-Do not promote from reused development evidence.

@@ -152,6 +152,18 @@ Availability is derived as `effective_projection > 0`. Values are finite, neithe
 
 M8.2's retained 2026 evidence had common periods 15/16/17 (weeks 15,16,17-18), championship durations, but no future postseason rows or separate consolation-period field. An audited manual mapping bound the retained periods; retranslation/publish appended a new UUID without another ESPN refresh or changing prior snapshots. These numbers are historical context, not defaults. The source observation is Verified live for the retained response; mapping is separately approved configuration. [M8.2 source record](https://github.com/tdkelley2001/fantasy_football/blob/14fd6dba46cfe5827c0b3da110bfefa4a683b647/docs/M8_2_REAL_LEAGUE_VALIDATION.md) is preserved in immutable Git history; DATA owns this current interpretation, not its old explicit-browser-week recipe or numerical optimization chronology.
 
+## Offline play intake
+
+nfl_play_intake pins the participation receipt and four annual files.
+Preserve attribution and the reviewed CC BY-SA 4.0 restrictions, including
+the NGS to FTN source transition in 2023. No redistribution. Independently
+inventory game/play keys, possession and disjoint team rosters. Require
+semicolon-delimited unique side IDs and exact declared counts. This proposed
+schema is **Verified by tests** only. Actual columns, exceptions and population
+remain **Unverified**. Stop on mismatch. Independently inventory every raw
+regular-season play and the eligible subset before calling reviewed_game.
+A successful filter alone cannot establish coverage.
+
 ## Quality, canonical invariants and immutable publication
 
 ### Canonical validation and serialization
@@ -482,15 +494,3 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
-
-### Offline play intake
-
-nfl_play_intake pins the participation receipt and four annual files.
-Preserve attribution and the reviewed CC BY-SA 4.0 restrictions, including
-the NGS to FTN source transition in 2023. No redistribution. Independently
-inventory game/play keys, possession and disjoint team rosters. Require
-semicolon-delimited unique side IDs and exact declared counts. This proposed
-schema is **Verified by tests** only. Actual columns, exceptions and population
-remain **Unverified**. Stop on mismatch. Independently inventory every raw
-regular-season play and the eligible subset before calling reviewed_game.
-A successful filter alone cannot establish coverage.

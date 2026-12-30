@@ -1264,6 +1264,17 @@ Engine resume is distinct from HTTP restart classification, launcher recovery an
 
 [Focused T6 checks](../tests/test_numerical_execution_documentation.py) connect the documented schedule/envelope to real execution, test shuffled paths and partition equivalence, separate configuration/run/execution identities, and exercise incompatible or checksum-valid corrupt recovery without rewriting stored bytes. Existing [batch](../tests/test_monte_carlo.py), [worker](../tests/test_monte_carlo_parallel.py), [precision](../tests/test_monte_carlo_precision.py), [recovery](../tests/test_monte_carlo_execution.py), [partial](../tests/test_partial_monte_carlo.py) and [historical numerical identity](../tests/test_missing_projection_zero.py) tests retain independent references/goldens. These are **Verified by tests**, not actual-browser/process-recovery, scientific calibration or release acceptance.
 
+## Research-only Parquet reader
+
+research-decoder.lock pins the CPython 3.12 Windows x64 wheel outside the
+application runtime. checked_rows verifies receipt where applicable and hashes
+the same bounded bytes it passes to PyArrow 27.0.0. Require unambiguous
+projected fields, at most 32 MiB and 100,000 rows per file, and exact nonzero
+footer count before returning rows. Single-threaded batches contain up to 1,024
+rows. audit_participation returns game, play and side appearance counts.
+reviewed_game restricts 2020-22 raw rows by independently supplied keys before
+prepare_game. These functions confer no access grant.
+
 ## Search interfaces, indexing and query/export contracts
 
 [Manual scenarios and action-search methodology](METHODOLOGY.md#manual-scenarios-and-action-search-methodology) and [Decision evaluation, ranking and limitations](METHODOLOGY.md#decision-evaluation-ranking-and-limitations) define hypothetical meaning, chronology, estimands and ranking. Here the interface maps that experiment to existing [unified_actions.py](../src/fantasy_football/unified_actions.py), [trade_evaluation.py](../src/fantasy_football/trade_evaluation.py), [trade_search.py](../src/fantasy_football/trade_search.py) and [search_orchestration.py](../src/fantasy_football/search_orchestration.py). [action-search methodology](METHODOLOGY.md#manual-scenarios-and-action-search-methodology) retains its current binding contract; this is no action-grammar expansion.
@@ -2088,14 +2099,3 @@ use of the caller-provided earliest-week date.
 ### Development possession preparation
 
 nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
-
-### Research-only Parquet reader
-
-research-decoder.lock pins the CPython 3.12 Windows x64 wheel outside the
-application runtime. checked_rows verifies receipt where applicable and hashes
-the same bounded bytes it passes to PyArrow 27.0.0. Require unambiguous
-projected fields, at most 32 MiB and 100,000 rows per file, and exact nonzero
-footer count before returning rows. Single-threaded batches contain up to 1,024
-rows. audit_participation returns game, play and side appearance counts.
-reviewed_game restricts 2020-22 raw rows by independently supplied keys before
-prepare_game. These functions confer no access grant.
