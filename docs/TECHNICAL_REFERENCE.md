@@ -1617,8 +1617,11 @@ by the actual receiving socket and client IP. The local port rejects proxy
 headers and retains its original private launcher contract. For every shared
 request, check the only matching established outbound TCP tuple in the
 Windows owner table against the running Tailscale service PID before and
-after enumeration. Missing or ambiguous ownership denies access. Only that
-service may assert the single allowed Tailscale-User-Login. Require the
+after enumeration. Windows Tailscale may supervise a direct daemon child;
+accept it only with matching executable path and account, valid parentage,
+creation order and live process identity. Missing or ambiguous ownership
+denies access. Only the verified service or daemon may assert the single
+allowed Tailscale-User-Login. Require the
 configured Host and X-Forwarded-Host plus HTTPS X-Forwarded-Proto. Match
 every supplied Origin exactly to https:// followed by the configured name.
 Require Origin and application/json on POST. No cross-origin API or WebSocket.
