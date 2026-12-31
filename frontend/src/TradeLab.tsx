@@ -29,7 +29,12 @@ export function replayDraft(snapshot:SnapshotSummary,steps:readonly DraftStep[])
 }
 export function draftStepsToRosterChanges(snapshot:SnapshotSummary,steps:readonly DraftStep[]){return replayDraft(snapshot,steps).changes}
 
+function seasonUnavailable(snapshot: SnapshotSummary) {
+  return snapshot.capabilities.some(c=>c.capability==="season_simulation" && c.status==="unsupported");
+}
+
 function supportsUntimedTrade(snapshot: SnapshotSummary): boolean {
+  if (seasonUnavailable(snapshot)) return false;
   const live = snapshot.live_scoring;
   return !live || (!live.partial_week_simulation_required &&
     live.supported_simulation_week === snapshot.first_simulation_week);
@@ -92,7 +97,7 @@ function TradeWorkspace({snapshot,preferredRunId,reopenVersion,embedded,managerT
   const tradeWeeks = snapshot.live_scoring?.supported_trade_weeks ?? [];
   const playerWeeks = new Map(snapshot.live_scoring?.player_earliest_trade_weeks ?? []);
   const canTime = tradeWeeks.length > 0;
-  const canScoreTimed = snapshot.live_scoring?.current_week_execution_available === true;
+  const canScoreTimed = !seasonUnavailable(snapshot) && snapshot.live_scoring?.current_week_execution_available === true;
   const timed = steps.some(step => step.timing !== undefined);
   const untimedSupported = supportsUntimedTrade(snapshot);
   let precedingWeek = snapshot.first_simulation_week;

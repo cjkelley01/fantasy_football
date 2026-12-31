@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from ..live_scoring import NFLGameStatus, ScoringPeriodStatus
 from .model import (
     InterpretationStatus,
     JsonArray,
@@ -10,7 +11,6 @@ from .model import (
     MatchupPhase,
     PostseasonRound,
 )
-from ..live_scoring import ScoringPeriodStatus, NFLGameStatus
 
 
 def season_periods(period_map, regular_end):
@@ -169,6 +169,52 @@ def complete_periods(snapshot):
     return full
 
 
+def championship_calendar(snapshot):
+    """Present the validated source rounds without expanding the execution view."""
+    full = complete_periods(snapshot)
+    rules = snapshot.rules.championship
+    if full is None:
+        return snapshot.matchup_periods, rules.rounds
+    # Missing durations do not establish a championship calendar.
+    declaration = next(
+        r
+        for r in snapshot.rules.interpretations
+        if r.rule_id == "playoff_round_lengths"
+    )
+    if (
+        not isinstance(declaration.raw_value, JsonObject)
+        or not declaration.raw_value.items
+    ):
+        return full, ()
+    ids = (p.matchup_period_id for p in full if p.phase == MatchupPhase.POSTSEASON)
+    return full, tuple(PostseasonRound(n, pid) for n, pid in enumerate(ids, 1))
+
+
+def final_schedule_complete(snapshot):
+    """Require the last scoring period and a complete, final NFL game inventory."""
+    live = snapshot.live_scoring
+    if not live or live.current_scoring_period != snapshot.final_simulation_week:
+        return False
+    games = [
+        g
+        for g in snapshot.nfl_games
+        if g.scoring_week == snapshot.final_simulation_week
+    ]
+    expected = {
+        t.nfl_team_id
+        for t in snapshot.nfl_teams
+        if t.bye_week != snapshot.final_simulation_week
+    }
+    observed = {
+        team for g in games for team in (g.home_nfl_team_id, g.away_nfl_team_id)
+    }
+    return (
+        bool(games)
+        and observed == expected
+        and all(g.status == NFLGameStatus.COMPLETED for g in games)
+    )
+
+
 def season_blocker(snapshot):
     """Additional continuation gates. Passing here never authorizes simulation."""
     live = snapshot.live_scoring
@@ -183,14 +229,7 @@ def season_blocker(snapshot):
         )
         if state == ScoringPeriodStatus.COMPLETED:
             return "Final scoring week completed. No future season simulation remains."
-        final_games = [
-            g
-            for g in snapshot.nfl_games
-            if g.scoring_week == snapshot.final_simulation_week
-        ]
-        if final_games and all(
-            g.status == NFLGameStatus.COMPLETED for g in final_games
-        ):
+        if final_schedule_complete(snapshot):
             return "Final NFL games completed. Fantasy settlement is unverified. No future season simulation remains."
     full = complete_periods(snapshot)
     if full and any(

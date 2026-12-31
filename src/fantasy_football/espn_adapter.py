@@ -1132,6 +1132,14 @@ def _translate_players_and_weeks(
     return tuple(players), tuple(sorted(weeks_result, key=lambda item: (item.player_id, item.scoring_week))), current_lengths
 
 
+def _check_provider_period(current: int, final: int) -> None:
+    if current > final:
+        raise EspnAdapterError(
+            f"ESPN scoring period {current} exceeds final configured week {final}. "
+            "Post-season refresh unsupported. Retain the last snapshot. Settlement unverified."
+        )
+
+
 def _bundle_final_week(bundle: EspnSourceBundle) -> int:
     schedule = _settings(bundle.league_initial.payload, "scheduleSettings")
     weeks = [
@@ -1419,6 +1427,10 @@ def translate_bundle(
     if bundle.retrieval_finished_at_utc < bundle.retrieval_started_at_utc:
         raise EspnAdapterError("retrieval interval ends before it begins")
     final_week = _bundle_final_week(bundle)
+    _check_provider_period(
+        _int(initial.get("scoringPeriodId"), "league response", "scoringPeriodId", minimum=1),
+        final_week,
+    )
     if bundle.first_simulation_week > final_week:
         raise EspnAdapterError(
             f"first_simulation_week={bundle.first_simulation_week} exceeds final required scoring week={final_week}"
@@ -2145,6 +2157,7 @@ def retrieve_bundle(
     if not all_weeks:
         raise EspnAdapterError("scheduleSettings.matchupPeriods contains no weeks")
     final_week = max(all_weeks)
+    _check_provider_period(current_week, final_week)
     if first_simulation_week is not None and first_simulation_week < current_week:
         raise EspnAdapterError(
             f"first_simulation_week={first_simulation_week} precedes ESPN current scoring week={current_week}"

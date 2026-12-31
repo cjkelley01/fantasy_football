@@ -534,7 +534,7 @@ class ApplicationService:
         loaded = self._load(selector)
         snapshot = loaded.snapshot
         nfl_teams = {team.nfl_team_id: team.abbreviation for team in snapshot.nfl_teams}
-        from fantasy_football.canonical.lifecycle import rule_confirmations, season_blocker
+        from fantasy_football.canonical.lifecycle import final_schedule_complete, rule_confirmations, season_blocker
 
         blocker = season_blocker(snapshot)
         capabilities = tuple(
@@ -551,7 +551,12 @@ class ApplicationService:
         if blocker:
             capabilities += (RuleCapability(capability="season_simulation", status="unsupported", detail=blocker),)
         live = snapshot.live_scoring
-        live_ready = not blocker and live is not None and has_safe_v1_boundary(
+        if final_schedule_complete(snapshot):
+            capabilities += (RuleCapability(
+                capability="season_schedule", status="complete",
+                detail="All final-week NFL games have ended. Official fantasy settlement remains unverified.",
+            ),)
+        live_ready = live is not None and has_safe_v1_boundary(
             live,
             authoritative_current_matchup_period_scoring_weeks=(
                 authoritative_current_matchup_period_scoring_weeks(snapshot)
@@ -584,6 +589,7 @@ class ApplicationService:
         )
         if (
             live_summary is not None
+            and not final_schedule_complete(snapshot)
             and snapshot.first_simulation_week == live.current_scoring_period
         ):
             from fantasy_football.current_week import (
@@ -626,6 +632,7 @@ class ApplicationService:
                 live_summary = live_summary.model_copy(
                     update={"current_week_limitations": (str(exc),)}
                 )
+        championship = _saved_championship_structure(snapshot)
         return SnapshotSummary(
             snapshot_id=loaded.metadata.snapshot_id,
             league_id=snapshot.league_id,
@@ -640,7 +647,7 @@ class ApplicationService:
             first_simulation_week=snapshot.first_simulation_week,
             final_simulation_week=snapshot.final_simulation_week,
             team_count=snapshot.rules.team_count,
-            championship_structure=_saved_championship_structure(snapshot),
+            championship_structure=championship,
             league_structure=LeagueStructure(
                 lineup_slot_capacities=tuple(
                     (item.slot_id, item.capacity, item.kind.value)
@@ -655,7 +662,7 @@ class ApplicationService:
                     if item.kind is SlotKind.RESERVE
                 ),
                 championship_qualifier_count=snapshot.rules.championship.qualifier_count,
-                championship_round_count=len(snapshot.rules.championship.rounds),
+                championship_round_count=len(championship.rounds) if championship else 0,
                 consolation_enabled=snapshot.rules.consolation.enabled,
                 acquisition_type=snapshot.rules.acquisition.acquisition_type,
                 acquisition_uses_budget=snapshot.rules.acquisition.uses_budget,
@@ -857,6 +864,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         from fantasy_football.app.projected_baseline import project_baseline
 
         loaded = self._load(request.snapshot)
+        self._require_season(loaded.snapshot)
         if request.canonical_sha256 != loaded.metadata.canonical_sha256:
             raise ApplicationServiceError(
                 "snapshot_identity_mismatch", "invalid_request",
@@ -896,6 +904,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         from fantasy_football.season_simulator import SeasonSimulationError
 
         loaded = self._load(request.snapshot)
+        self._require_season(loaded.snapshot)
         digest = loaded.metadata.canonical_sha256
         if request.canonical_sha256 != digest:
             raise ApplicationServiceError(
@@ -935,15 +944,19 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         )
 
     @staticmethod
-    def validate_baseline_scoring_boundary(
-        request: BaselineAnalysisRequest, snapshot: LeagueSnapshot
-    ) -> None:
+    def _require_season(snapshot: LeagueSnapshot) -> None:
         from fantasy_football.canonical.lifecycle import season_blocker
 
         blocker = season_blocker(snapshot)
         if blocker:
             raise ApplicationServiceError("season_continuation_unsupported", "unsupported_configuration",
                                           blocker, snapshot_id=snapshot.snapshot_id)
+
+    @staticmethod
+    def validate_baseline_scoring_boundary(
+        request: BaselineAnalysisRequest, snapshot: LeagueSnapshot
+    ) -> None:
+        ApplicationService._require_season(snapshot)
         live = snapshot.live_scoring
         if (
             live is None
@@ -1038,6 +1051,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             raise ApplicationServiceError("mixed_plan_background_required", "invalid_request",
                                           "Mixed plan analysis requires explicit background admission.")
         loaded = self._load(request.snapshot)
+        self._require_season(loaded.snapshot)
         if not request.scenario.effective_trades:
             state = initialize_evolving_state(
                 loaded.snapshot, scoring_week=loaded.snapshot.first_simulation_week,
@@ -1199,6 +1213,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
         from fantasy_football.season_simulator import SeasonSimulationError
 
         loaded = self._load(request.snapshot)
+        self._require_season(loaded.snapshot)
         digest = loaded.metadata.canonical_sha256
         if request.canonical_sha256 != digest:
             raise ApplicationServiceError(
@@ -1359,6 +1374,7 @@ self, request: ProjectedBaselineRequest, *, observed_lineup: bool = False
             observed_bench_overflow_teams,
         )
 
+        self._require_season(loaded.snapshot)
         overflow_teams = observed_bench_overflow_teams(loaded.snapshot)
         candidate = request.candidate_search
         if overflow_teams:
@@ -1657,12 +1673,14 @@ def _saved_championship_structure(snapshot: LeagueSnapshot) -> SavedChampionship
     rules = snapshot.rules.championship
     if not rules.enabled:
         return None
+    from fantasy_football.canonical.lifecycle import championship_calendar
+    calendar, configured = championship_calendar(snapshot)
     periods = {
         period.matchup_period_id: period.scoring_weeks
-        for period in snapshot.matchup_periods
+        for period in calendar
         if period.phase is MatchupPhase.POSTSEASON
     }
-    rounds = sorted(rules.rounds, key=lambda row: row.round_number)
+    rounds = sorted(configured, key=lambda row: row.round_number)
     graph = None
     if (
         rules.reseed is False

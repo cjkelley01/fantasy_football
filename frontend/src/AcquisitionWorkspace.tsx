@@ -74,7 +74,7 @@ function AcquisitionDraft({snapshot,team,openResult,onPlan}:AcquisitionProps) {
   const add = pool.find(player=>player.player_id===picked);
   const roster = snapshot.players.filter(player=>owners.get(player.player_id)===team &&
     team!==undefined && player.is_undroppable!==true).sort((a,b)=>name(a).localeCompare(name(b)));
-  const blocked = snapshot.live_scoring && (snapshot.live_scoring.partial_week_simulation_required ||
+  const blocked = snapshot.capabilities.some(c=>c.capability==="season_simulation" && c.status==="unsupported") || snapshot.live_scoring && (snapshot.live_scoring.partial_week_simulation_required ||
     snapshot.live_scoring.supported_simulation_week!==snapshot.first_simulation_week);
   const reserveSlots = new Set(snapshot.league_structure?.lineup_slot_capacities.filter(([, ,kind])=>kind==="reserve").map(([id])=>id));
   const ordinaryCount=team===undefined?0:snapshot.roster_assignments.filter(row=>row.team_id===team && !reserveSlots.has(row.lineup_slot_id)).length;

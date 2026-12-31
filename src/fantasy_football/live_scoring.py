@@ -139,6 +139,11 @@ def resolve_live_scoring_state(
     """Resolve V1 and future partial-week boundaries from immutable evidence."""
 
     weeks = tuple(sorted(set(scoring_weeks)))
+    if weeks and current_scoring_period > weeks[-1]:
+        raise LiveScoringError(
+            f"current scoring period {current_scoring_period} exceeds final configured week "
+            f"{weeks[-1]} and is absent from the calendar. Settlement unverified."
+        )
     if not weeks or current_scoring_period not in weeks:
         raise LiveScoringError(
             f"current scoring period {current_scoring_period} is absent from configured scoring weeks"

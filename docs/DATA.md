@@ -265,6 +265,13 @@ map before intersecting with the stored week window. Preserve the original
 confirmation and round indices. A completed NFL schedule cannot prove official
 fantasy settlement.
 
+**Unsupported** beyond the configured calendar. If the initial league
+scoringPeriodId exceeds the largest configured week, stop before player
+pagination. Translation independently rejects that value even with an earlier
+requested horizon. Live scoring reports the same boundary. Retain the last
+published evidence without clamping, rolling over, or inferring winners.
+Provider behavior after the final period is **Unverified**.
+
 ## Evidence-role register and verification references
 
 ### M0 consumer dependency

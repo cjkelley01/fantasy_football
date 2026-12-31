@@ -2,7 +2,9 @@
 
 from copy import deepcopy
 from dataclasses import replace
+
 import pytest
+
 from fantasy_football.canonical.lifecycle import (
     complete_periods,
     rule_confirmations,
@@ -10,18 +12,18 @@ from fantasy_football.canonical.lifecycle import (
 )
 from fantasy_football.canonical.model import JsonArray, JsonObject
 from fantasy_football.canonical.validation import (
-    validate_snapshot,
     CanonicalValidationError,
+    validate_snapshot,
 )
 from fantasy_football.espn_adapter import (
-    capture_response,
-    translate_bundle,
     PlayerPage,
     SeasonConfigurationError,
+    capture_response,
+    translate_bundle,
 )
+from fantasy_football.postseason import PostseasonError, initialize_postseason
 from fantasy_football.snapshot_store import SnapshotStore, publish_and_verify
-from fantasy_football.postseason import initialize_postseason, PostseasonError
-from tests.adapter_fixtures import source_bundle, _player
+from tests.adapter_fixtures import _player, source_bundle
 from tests.test_espn_adapter import _consolation_period_override
 
 
@@ -54,28 +56,102 @@ def calendar(week, *, final=False, count=14):
         entry = t["roster"]["entries"][0]
         entry.update(playerId=i, playerPoolEntry=_player(i, "ONTEAM", i, 1.0, week))
         payload["teams"].append(t)
-    payload["schedule"] = [
-        dict(
-            id=100 + i,
-            matchupPeriodId=14,
-            home={"teamId": i},
-            away={"teamId": i + 1},
-            winner="UNDECIDED",
+    assert count == 14
+    # Independently captured standings reflect completed regular games only.
+    through = min(14, week - 1)
+    for team in payload["teams"]:
+        i = team["id"]
+        team["roster"]["entries"] = [
+            dict(
+                playerId=pid,
+                lineupSlotId=slot,
+                playerPoolEntry=_player(pid, "ONTEAM", i, 5.0, week),
+            )
+            for pid, slot in ((i, 0), (-100 - i, 16))
+        ]
+        wins = (through + (team["id"] % 2)) // 2
+        team["record"]["overall"].update(
+            wins=wins,
+            losses=through - wins,
+            ties=0,
+            pointsFor=100 * through + wins,
+            pointsAgainst=101 * through - wins,
         )
-        for i in range(1, count, 2)
-    ]
+        for entry in team["roster"]["entries"]:
+            entry["playerPoolEntry"].update(
+                lineupLocked=final, rosterLocked=final, tradeLocked=False
+            )
+    schedule = []
+    for pid in range(1, 18):
+        order = list(range(1, 15))
+        if pid == 15:
+            # Two top seeds have byes. The remaining field and the lower
+            # bracket have actual pairings without invented bracket labels.
+            order = [3, 6, 4, 5, 7, 14, 8, 13, 9, 12, 10, 11]
+        if pid == 16:
+            order = [1, 4, 2, 3, 5, 6, 7, 10, 8, 9, 11, 14, 12, 13]
+        for a, bid in zip(order[::2], order[1::2], strict=True):
+            settled = pid < min(week, 17) or final
+
+            def side(t, won):
+                if pid > min(week, 17):
+                    return {}
+                data = {"teamId": t}
+                if settled:
+                    data["totalPoints"] = 100 + int(won)
+                if pid == min(week, 17):
+                    actual = (101 if won else 100) - (60 + t) if final else 0.0
+                    data["pointsByScoringPeriod"] = {str(week): actual}
+                    if week == 18:
+                        data["pointsByScoringPeriod"]["17"] = float(60 + t)
+                    data["rosterForCurrentScoringPeriod"] = {
+                        "entries": deepcopy(
+                            payload["teams"][t - 1]["roster"]["entries"]
+                        ),
+                        "appliedStatTotal": actual,
+                    }
+                return data
+
+            home_wins = pid % 2 == 1 or pid > 14
+            schedule.append(
+                dict(
+                    id=pid * 100 + a,
+                    matchupPeriodId=pid,
+                    home=side(a, home_wins),
+                    away=side(bid, not home_wins),
+                    winner=("HOME" if home_wins else "AWAY")
+                    if settled
+                    else "UNDECIDED",
+                )
+            )
+    payload["schedule"] = schedule
 
     def page(w, role):
         players = [
             _player(
-                -101 if i == 1 else i,
+                pid,
                 "ONTEAM",
                 i,
                 None if role == "current" else 5.0,
                 w,
             )
             for i in range(1, count + 1)
+            for pid in (i, -100 - i)
         ]
+        for player in players:
+            player.update(lineupLocked=final, rosterLocked=final, tradeLocked=False)
+            if final and role == "current":
+                team_id = player["onTeamId"]
+                player["player"]["stats"].append(
+                    dict(
+                        seasonId=2026,
+                        scoringPeriodId=w,
+                        statSourceId=0,
+                        statSplitTypeId=1,
+                        appliedTotal=((101 if team_id % 2 else 100) - (60 + team_id))
+                        / 2,
+                    )
+                )
         response = capture_response(
             {"players": players},
             source_id=f"player-{role}-{w}",
@@ -90,7 +166,7 @@ def calendar(week, *, final=False, count=14):
     pro = deepcopy(b.pro_schedule.payload)
     for team in pro["settings"]["proTeams"]:
         template = team["proGamesByScoringPeriod"].get("1", [])
-        team["byeWeek"] = 10
+        team["byeWeek"] = 10 if team["id"] <= 16 else 11
         team["proGamesByScoringPeriod"] = {
             str(w): [
                 dict(
@@ -100,7 +176,7 @@ def calendar(week, *, final=False, count=14):
                     status="STATUS_FINAL" if w < week or final else "STATUS_SCHEDULED",
                 )
                 for g in template
-                if w != 10
+                if w != team["byeWeek"]
             ]
             for w in range(1, 19)
         }
@@ -221,9 +297,46 @@ def test_missing_leading_regular_period_rejected_before_and_after_projection():
     def truncate(item):
         if item.rule_id != "matchup_period_configuration":
             return item
-        value = JsonObject(tuple(pair for pair in item.raw_value.items if pair[0] != "1"))
+        value = JsonObject(
+            tuple(pair for pair in item.raw_value.items if pair[0] != "1")
+        )
         return replace(item, raw_value=value, normalized_value=value)
 
-    rules = replace(s.rules, interpretations=tuple(map(truncate, s.rules.interpretations)))
+    rules = replace(
+        s.rules, interpretations=tuple(map(truncate, s.rules.interpretations))
+    )
     with pytest.raises(CanonicalValidationError, match="regular period population"):
         validate_snapshot(replace(s, rules=rules))
+
+
+def test_after_final_period_stops_before_player_requests(monkeypatch):
+    from unittest.mock import Mock
+
+    from fantasy_football import espn_adapter as adapter
+    from fantasy_football.live_scoring import (
+        LiveScoringError,
+        resolve_live_scoring_state,
+    )
+
+    bundle = calendar(18, final=True)
+    payload = dict(bundle.league_initial.payload, scoringPeriodId=19)
+    league = Mock()
+    request = league.return_value.espn_request
+    request.LEAGUE_ENDPOINT = bundle.league_initial.endpoint
+    request.get_league.return_value = payload
+    monkeypatch.setattr(adapter, "League", league)
+    reason = "period 19 exceeds final configured week 18.*Settlement unverified"
+    with pytest.raises(adapter.EspnAdapterError, match=reason):
+        adapter.retrieve_bundle(Mock(credentials=None), first_simulation_week=None)
+    assert len(request.method_calls) == 1
+    with pytest.raises(adapter.EspnAdapterError, match=reason):
+        translate_bundle(
+            replace(bundle, league_initial=recapture(bundle.league_initial, payload))
+        )
+    with pytest.raises(LiveScoringError, match=reason):
+        resolve_live_scoring_state(
+            current_scoring_period=19,
+            scoring_weeks=range(1, 19),
+            games=(),
+            matchup_period_scoring_weeks=((17, 18),),
+        )

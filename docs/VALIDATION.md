@@ -1110,3 +1110,16 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
+
+
+### Season lifecycle review gate
+
+WR-027 snapshot freshness and Release Acceptance remain open. Exercise
+test_season_lifecycle and test_snapshot_refresh on schema 4 fixtures through
+the two-week final, including earlier completed contests, opening byes,
+blocked advancement with usable weekly lineups, and final games without
+official settlement. Reject period 19 before pagination and independently at
+translation and live scoring. LeagueOverview checks the full three-round
+bracket at Week 18, App checks weekly matchup projections during a season
+block, and SimulationCenter checks submission gating. Synthetic fixtures
+leave authentic provider rollover and host acceptance open.

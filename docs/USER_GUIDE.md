@@ -701,3 +701,41 @@ scope, evidence, comparison and exclusions; CSV exports the displayed period
 performance table. Record Book's historical season and manager comparison
 uses win rates and verified season membership. No analytical work or source
 refresh is submitted by reporting or export.
+
+
+### Final weeks and release rehearsal
+
+The saved bracket can include earlier rounds outside the simulation window.
+A current weekly lineup can remain available while earlier playoff advancement
+is unresolved. A final NFL schedule does not certify fantasy results. If ESPN
+reports a period past the last configured week, retain the last saved snapshot
+and investigate the new league calendar before another refresh.
+
+Mini-PC activation remains on hold. After independent lifecycle acceptance
+and separate operator approval, record the approved integrated and rollback
+commits, build hashes, interpreter paths, restricted paths and paired store
+identities. Verify the candidate in a separate clean directory, including
+imports, frontend build and tests. Preserve the old installation and settings.
+Keep automatic refresh and baseline disabled, credentials absent and tasks unchanged.
+
+1. Use the documented authenticated stop with the actual runtime directory
+   during the approved outage. Verify no writers, leases or unfinished runs.
+   With the prior absolute interpreter run the recovery backup and verify
+   commands above on both stores in a new restricted directory. Independently
+   pin the manifest and stage-restore to a fresh rehearsal directory.
+2. With the candidate absolute interpreter verify the bundle, staged integrity,
+   snapshot IDs, document and source digests, run linkage, archive, crosswalk
+   and rule confirmations against the recorded inventory. Never open the
+   original pair for candidate testing. With separate startup approval use
+   scripts/start-local.ps1 with -NoBrowser, -PythonExecutable, -Database,
+   -LogDirectory, -RuntimeDirectory and -Port 8000 pointing to isolated
+   rehearsal paths. Confirm loopback only, owning process, health, build,
+   saved history, full bracket, weekly eligibility and blocked continuation.
+   Require zero retrievals and zero queued work.
+3. Stop on any mismatch or unexpected write. Use scripts/stop-local.ps1
+   with the rehearsal -RuntimeDirectory. Preserve diagnostic evidence.
+   If ownership is uncertain leave the process untouched and escalate.
+   Reverify the prior build and untouched pair before an authorized return.
+   If the pair changed, stage both stores together from the verified backup,
+   reconcile intervening writes and require operator approval before switching.
+   Repeat read-only checks. Neither rehearsal nor rollback authorizes cutover.

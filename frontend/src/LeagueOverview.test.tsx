@@ -1,3 +1,4 @@
+import {SavedChampionshipBracket} from "./SavedChampionshipBracket";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -787,6 +788,18 @@ test("saved bracket supports period and keyboard team focus without requesting a
   await user.click(screen.getByText("Projected season details",{selector:"summary"}));
   expect(screen.getByText("Projected postseason matchups are unavailable.")).toBeVisible();
   expect(prepare).not.toHaveBeenCalled();
+});
+
+test("Week 18 retains all configured rounds and the entire final",()=>{
+  const detail={...snapshot,matchup_periods:[{matchup_period_id:17,phase:"postseason",scoring_weeks:[18]}],
+    championship_structure:{routing:"fixed" as const,rounds:[[15],[16],[17,18]].map((scoring_weeks,i)=>({
+      scoring_weeks,matchup_period_id:i+15,round_number:i+1,nodes:[],
+    }))}};
+  render(<SavedChampionshipBracket snapshot={detail} teamId={1}/>);
+  const rounds=within(screen.getByRole("region",{name:"Saved championship rounds"}));
+  for(const label of ["Week 15","Week 16","Week 17/18"])
+    expect(rounds.getByText(label,{selector:"p"})).toBeVisible();
+  expect(rounds.getByRole("heading",{name:"Championship"})).toBeVisible();
 });
 
 test.each([3,4])("a %i-qualifier bracket labels semifinals only when two contests route to the final",async qualifierCount=>{
