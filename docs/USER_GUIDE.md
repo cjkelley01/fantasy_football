@@ -114,6 +114,14 @@ Use manual rules only when independently supported evidence fills an allowed gap
 
 Profile availability requires YAML to parse and validate for the configured league/season before it is advertised. Do not copy synthetic fixture league settings, override known ESPN facts or invent bracket, tie, IR or acquisition mechanics to make a run start. Some valid league formats remain unsupported. [Rule authority](DATA.md#rules-and-manual-authority) explains the boundary. Advanced retrieval CLIs require their own explicit `--manual-config`; they do not inherit that browser rule-path setting.
 
+### Configurable league settings
+
+Settings shows saved scoring and acquisition restrictions and the supported
+production market boundary. An unavailable restriction differs from an explicitly
+unlimited saved restriction. Other redraft market modes remain offline modeled
+research; existing manager decision and explicit submission workflows remain
+available within their supported league settings.
+
 ## Refresh and choose validated data
 
 If the app reports that the configured store is unavailable, restore access to the original database and choose **Try again**. If the database moved, restart with the correct database path. **Open refresh** shows refresh status and allows a retry after storage is available. Refresh uses the same configured store and checks it before contacting ESPN.
@@ -735,11 +743,3 @@ No authority, automated collection or intended-host operation is approved here.
 Include registration_sha256 in the independent authority configuration. Supply registration and registration_signature with the signed v2 commitment. Freeze the population protocol separately and require the registered digest to reference it. A signature cannot establish that an authority actually enforced pregame timing or unique enrollment. Keep collection disabled pending review.
 
 Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.
-
-### Configurable league settings
-
-Settings shows saved scoring and acquisition restrictions and the supported
-production market boundary. An unavailable restriction differs from an explicitly
-unlimited saved restriction. Other redraft market modes remain offline modeled
-research; existing manager decision and explicit submission workflows remain
-available within their supported league settings.

@@ -136,6 +136,14 @@ Availability is derived as `effective_projection > 0`. Values are finite, neithe
 | game status if supplied; otherwise scoreboard event id, status.type.name/completed/state; otherwise statsOfficial | Supported explicit status branch is Verified by tests. Actual schedule status field was absent live. Scoreboard exact-ID join supplies scheduled/in-progress/completed status with consistent pre/in/post and completed flags. statsOfficial=true supports completed; false alone -> unknown. Conflicts fail, unknown tokens are not guessed. |
 | repository request capture | SourceReference fields source_id, HTTPS endpoint, view, parameters, retrieved_at_utc and payload_sha256. Retrieval interval bounds requests but is not an ESPN transaction timestamp. AdapterReport retains library context; no invented canonical field for an old proposed dictionary name. |
 
+### Generalized redraft setting evidence
+
+Saved canonical league rules retain authoritative raw acquisition mode, scoring
+IDs/overrides, capacity, division and postseason configuration. Nontraditional
+market interpretation, budgets, arrival sequence and tiebreaks supplied to the
+offline market are modeled assumptions requiring review. They do not authenticate
+ESPN behavior. Unknown scoring components and rules are withheld.
+
 ### Rules and manual authority
 
 | Source/evidence | Consumer boundary (algorithms owned elsewhere) |
@@ -502,11 +510,3 @@ timestamps and content digests alone establish neither publication time nor
 prospective enrollment. Competing commitments and unresolved terminal settlement
 revisions withhold protected readout. See
 [Trusted prospective commitment](TECHNICAL_REFERENCE.md#trusted-prospective-commitment-and-reusable-statistical-outcomes).
-
-### Generalized redraft setting evidence
-
-Saved canonical league rules retain authoritative raw acquisition mode, scoring
-IDs/overrides, capacity, division and postseason configuration. Nontraditional
-market interpretation, budgets, arrival sequence and tiebreaks supplied to the
-offline market are modeled assumptions requiring review. They do not authenticate
-ESPN behavior. Unknown scoring components and rules are withheld.
