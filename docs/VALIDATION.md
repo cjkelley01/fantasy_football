@@ -34,6 +34,18 @@ Use [D2's evidence vocabulary](DATA.md#evidence-vocabulary) exactly: **Verified 
 
 Outstanding Live Scoring and Lineup-Lock Evidence; Standings Cutoff and Matchup Carry Evidence live source/settlement authority, Partial-Season History and Multiweek Support unsupported multiweek regular behavior, League Rules and Transaction Timing Evidence league semantics, Outcome Calibration and Scientific Promotion scientific evidence, Release Acceptance release/output/provenance, Exact Finite-Score Objective Ordering; Incomplete-Valuation Transaction Selection mechanics, and Progressive Inference Coverage inference remain explicit. An incomplete capability must suppress the dependent success/probability claim; it must not be replaced by a guessed rule, zero or complete-only denominator. Approval of a future investigation is not approval of its method or a new feature.
 
+## Proposed minimum pull request checks
+
+The six integration heads reported no automated statuses or check runs.
+For future releases propose one read-only pull request workflow on a pinned
+Windows runner with locked dependencies, no deployment secrets and no live
+league requests. Run offline repository and wire-contract tests, synthetic
+calendar, admission, publication and recovery fixtures, frontend typecheck
+and focused affected components. Report the tested commit, skipped cases,
+failure logs and exit status. Reject stale results after head changes.
+Keep expensive numerical, host and empirical gates separate. No CI workflow
+or branch protection change is enabled by this proposal.
+
 ## Roster evolution evaluation
 
 Proposed authorization in two stages. First inventory approved, pseudonymized historical league snapshots, chronological rosters, lineups, transaction logs, eligibility, waiver calendars, availability, balances, priority and scoring vintages. Request separate consent for additional leagues stratified by rostered fraction of the eligible pool, competition size and market type. CGL can establish local counts and realized turnover where covered. A season-end roster cannot recover unsuccessful bids, historical availability, locked lineups or manager intent. A single league cannot identify cross-format effects. Record missing fields and deny affected comparisons. No acquisition or replay granted.

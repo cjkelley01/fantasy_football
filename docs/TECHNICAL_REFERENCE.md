@@ -74,12 +74,21 @@ The canonical season_simulator preflights the scenario, initializes standings an
 
 Keep lineup_optimizer as legality and projected assignment authority. roster_value assesses marginal future ordering with competing demand for available players. It is computationally distinct from simple current-week lineup improvement. transaction_cycle enumerates finite feasible cycles, weekly_transactions applies essential need policies and evolving_state maintains ownership, priority and limits. Preserve the explicit ledger for actionable plans and trade evaluation. Profile repeated lineup and drop valuation before replacing transaction logic.
 
-Review boundaries for the pending changes:
+The integrated reference tree `cd122c9ee70e34e9abe5f99d0962eff46a172d2f`
+at `987c4fb7d1863e049c72be8517f269cdd0140b62` uses base `fd3b4ba`.
+It includes #346 `f71da3b` through #351 `15f546f`, the corrected #349
+`5149d95`, #350 `21d832d`, #352 `4938732` and #353 `5a0e52b`.
+DATA and USER_GUIDE preserve the prospective and redraft sections once.
+The wire registry already includes the eight added LeagueStructure fields.
+Do not reapply the retired standalone patch. Use the accepted upstream
+merge revision for deployment.
 
-1. NFL forecasts produce path-indexed statistical events. The proposed outcome bundle binds source, configuration and scenario digests. Prospective verification also needs independently pinned registration, key and verifier, one pre-cutoff commitment and reconciled settlement. A local signature check cannot establish independent authority.
+The following boundaries apply to the integrated implementation.
+
+1. NFL forecasts produce path-indexed statistical events. The offline outcome bundle binds source, configuration and scenario digests. Prospective verification also needs independently pinned registration, key and verifier, one pre-cutoff commitment and reconciled settlement. A local signature check cannot establish independent authority.
 2. Bind exact player/stat mappings, scoring, league and snapshot at consumption. Missing components block scoring. Reuse only identical NFL exposure. Never share scored paths or private results by NFL identity alone.
 3. Derive the execution horizon from full period evidence. Preserve canonical advancement, standings, transactions and accumulated-score requirements.
-4. The proposed redraft_market ranks declared choices by vacancies and weekly or future ordering, then resolves declared player precedence, bids, priority and free-agent sequence. Withhold incomplete nomination. It cannot infer future menus or provider release times. Its MarketPlan uses the season coordinator. offline_pairs covers one shared path and one immediate proposal with no later menus.
+4. The experimental redraft_market ranks declared choices by vacancies and weekly or future ordering, then resolves declared player precedence, bids, priority and free-agent sequence. Withhold incomplete nomination. It cannot infer future menus or provider release times. Its MarketPlan uses the season coordinator. offline_pairs covers one shared path and one immediate proposal with no later menus.
 5. A future policy could take observed state, reviewed rules, event time and indexed exogenous draws and return ordered legal intents plus coverage and resource deltas. Resolve via the reference ledger. Version policy, market seed, rule binding, cutover and player identities in cache, checkpoint and retained-result keys. A different policy invalidates reuse. No new execution mode is approved.
 6. Keep private counterfactual comparisons scoped to manager, objective and action. Product renders evidence and distinct limits. No opponent-policy score becomes a recommendation automatically.
 
