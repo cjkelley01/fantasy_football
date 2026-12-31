@@ -114,6 +114,14 @@ Use manual rules only when independently supported evidence fills an allowed gap
 
 Profile availability requires YAML to parse and validate for the configured league/season before it is advertised. Do not copy synthetic fixture league settings, override known ESPN facts or invent bracket, tie, IR or acquisition mechanics to make a run start. Some valid league formats remain unsupported. [Rule authority](DATA.md#rules-and-manual-authority) explains the boundary. Advanced retrieval CLIs require their own explicit `--manual-config`; they do not inherit that browser rule-path setting.
 
+### Configurable league settings
+
+Settings shows saved scoring and acquisition restrictions and the supported
+production market boundary. An unavailable restriction differs from an explicitly
+unlimited saved restriction. Other redraft market modes remain offline modeled
+research; existing manager decision and explicit submission workflows remain
+available within their supported league settings.
+
 ## Refresh and choose validated data
 
 If the app reports that the configured store is unavailable, restore access to the original database and choose **Try again**. If the database moved, restart with the correct database path. **Open refresh** shows refresh status and allows a retry after storage is available. Refresh uses the same configured store and checks it before contacting ESPN.
@@ -688,12 +696,3 @@ scope, evidence, comparison and exclusions; CSV exports the displayed period
 performance table. Record Book's historical season and manager comparison
 uses win rates and verified season membership. No analytical work or source
 refresh is submitted by reporting or export.
-
-
-### Configurable league settings
-
-Settings shows saved scoring and acquisition restrictions and the supported
-production market boundary. An unavailable restriction differs from an explicitly
-unlimited saved restriction. Other redraft market modes remain offline modeled
-research; existing manager decision and explicit submission workflows remain
-available within their supported league settings.

@@ -152,6 +152,14 @@ Availability is derived as `effective_projection > 0`. Values are finite, neithe
 
 M8.2's retained 2026 evidence had common periods 15/16/17 (weeks 15,16,17-18), championship durations, but no future postseason rows or separate consolation-period field. An audited manual mapping bound the retained periods; retranslation/publish appended a new UUID without another ESPN refresh or changing prior snapshots. These numbers are historical context, not defaults. The source observation is Verified live for the retained response; mapping is separately approved configuration. [M8.2 source record](https://github.com/tdkelley2001/fantasy_football/blob/14fd6dba46cfe5827c0b3da110bfefa4a683b647/docs/M8_2_REAL_LEAGUE_VALIDATION.md) is preserved in immutable Git history; DATA owns this current interpretation, not its old explicit-browser-week recipe or numerical optimization chronology.
 
+### Generalized redraft setting evidence
+
+Saved canonical league rules retain authoritative raw acquisition mode, scoring
+IDs/overrides, capacity, division and postseason configuration. Nontraditional
+market interpretation, budgets, arrival sequence and tiebreaks supplied to the
+offline market are modeled assumptions requiring review. They do not authenticate
+ESPN behavior. Unknown scoring components and rules are withheld.
+
 ## Quality, canonical invariants and immutable publication
 
 ### Canonical validation and serialization
@@ -482,12 +490,3 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
-
-
-### Generalized redraft setting evidence
-
-Saved canonical league rules retain authoritative raw acquisition mode, scoring
-IDs/overrides, capacity, division and postseason configuration. Nontraditional
-market interpretation, budgets, arrival sequence and tiebreaks supplied to the
-offline market are modeled assumptions requiring review. They do not authenticate
-ESPN behavior. Unknown scoring components and rules are withheld.
