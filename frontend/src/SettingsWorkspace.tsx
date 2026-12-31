@@ -1,3 +1,4 @@
+import {privateBrowser} from "./privateBrowser";
 import type {MouseEvent} from "react";
 import type {useManagerPerspective} from "./ManagerPerspective";
 import type {Destination,WorkspaceRoute} from "./workspaceRoutes";
@@ -86,6 +87,7 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
           <p>Published {timestamp(snapshot.published_at_utc) ?? "Unavailable"}</p></details>}
       </section>
       <section className="card"><h2>ESPN source</h2>
+        {privateBrowser?<p>Shared saved data. Only the server operator can refresh ESPN.</p>:<>
         {profile?<dl className="settings-facts">
           <div><dt>Configured refresh target</dt><dd>League {profile.league_id} · {profile.season}</dd></div>
           <div><dt>Access configuration</dt><dd>{profile.credential_mode==="public"?"Public league access":"Private credentials configured on this service"}</dd></div>
@@ -93,7 +95,7 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
         </dl>:<p>{loading?"Checking the refresh profile…":"Configured ESPN profile unavailable. Saved evidence remains available when present."}</p>}
         {profile && snapshot && !matching && <p role="status">The selected saved workspace differs from the ESPN refresh target.</p>}
         {failed && <p role="status">The latest observed refresh failed or was interrupted. Review refresh details before relying on newer data.</p>}
-        <button id="settings-refresh" className="workspace-action" type="button" onClick={openRefresh}>Refresh details</button>
+        <button id="settings-refresh" className="workspace-action" type="button" onClick={openRefresh}>Refresh details</button></>}
       </section>
       <section className="card"><h2>Retained forecast</h2>
         {snapshot?<ForecastSettings snapshot={snapshot} lookup={lookup} openForecast={openForecast}/>:<p>No snapshot selected for forecast lookup.</p>}
@@ -130,13 +132,13 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
       </section>
     </div>
     <div className="settings-grid">
-      <section className="card"><h2>About and local service</h2>
+      {!privateBrowser && <section className="card"><h2>About and local service</h2>
         <p><strong>FantasyOS</strong> · Manage Smarter. Win More.</p>
         <dl className="settings-facts"><div><dt>Local service</dt><dd>{health?"Connected":loading?"Checking…":"Unavailable"}</dd></div>
           <div><dt>Package / API</dt><dd>{health?health.package_version+" / "+health.api_schema_version:"Unavailable"}</dd></div>
           <div><dt>Build revision</dt><dd><code>{health?.build_revision ?? "Unavailable"}</code></dd></div></dl>
         <p>Service reachability does not verify ESPN connectivity or worker health.</p>
-      </section>
+      </section>}
       <details className="card settings-tools" id="settings-advanced-tools">
         <summary>Advanced Tools</summary>
         <h3>Analysis and saved results</h3>

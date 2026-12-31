@@ -1,3 +1,4 @@
+import {privateBrowser} from "./privateBrowser";
 import {markOutlookNavigation} from "./outlookPerformance";
 import {MockDraftWorkspace} from "./MockDraftWorkspace";
 import {SettingsWorkspace} from "./SettingsWorkspace";
@@ -116,11 +117,11 @@ export function App() {
     const version=++requestVersion.current;
     setLoading(true); setError(undefined);
     try {
-      const [nextHealth, nextSnapshots, profile] = await Promise.all([api.health(signal).then(value=>{if(!signal?.aborted&&version===requestVersion.current)setHealth(value);return value}), api.snapshots(signal), api.refreshProfile(signal).catch(()=>undefined)]);
+      const [nextHealth, nextSnapshots, profile] = await Promise.all([privateBrowser ? undefined : api.health(signal).then(value=>{if(!signal?.aborted&&version===requestVersion.current)setHealth(value);return value}), api.snapshots(signal), privateBrowser ? undefined : api.refreshProfile(signal).catch(()=>undefined)]);
       if(signal?.aborted||version!==requestVersion.current)return;
       setHealth(nextHealth); setSnapshots(nextSnapshots); setProfile(profile);
       setAutomaticRefresh(profile?.automatic_refresh_enabled===true);
-      setProfileUnavailable(profile===undefined);
+      setProfileUnavailable(!privateBrowser && profile===undefined);
       setLastCheck(profile?.last_successful_check_at_utc ? {leagueId:profile.league_id, season:profile.season, finishedAt:profile.last_successful_check_at_utc} : undefined);
       const startupDefaults=startup?readStartupDefaults():{};
       const savedContext = localStorage.getItem(contextPreference);
@@ -337,7 +338,7 @@ export function App() {
           <small>{profileUnavailable?"ESPN source status unavailable":matchingCheck
             ? `ESPN verified ${formatDate(matchingCheck)}`
             : "No verified ESPN check for this league / season"}</small></div>
-        <button className="icon-button" aria-label="Refresh ESPN league" onClick={()=>setRefreshOpen(true)}><RefreshCw/></button>
+        {!privateBrowser && <button className="icon-button" aria-label="Refresh ESPN league" onClick={()=>setRefreshOpen(true)}><RefreshCw/></button>}
         <button id="run-operations" type="button" className="run-indicator" aria-label="Open run operations" onClick={()=>navigate("simulation")}><Activity aria-hidden="true"/><span aria-live="polite"><span>{runListStatus==="loading"?"Loading run list":runListStatus==="unavailable"?"Run list unavailable":activeRuns.length?`${activeRuns.length} active`:"No active runs"}</span></span></button>
         <button className="icon-button" aria-label="Open league context" onClick={event=>openContext(event.currentTarget)}><Settings/></button>
         <button id="open-workspace-menu" ref={menuTrigger} className="icon-button menu-trigger" aria-label="Open navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)}><Menu/></button>
@@ -352,10 +353,10 @@ export function App() {
         {!collapsed ? contextChooser : <button type="button" className="sidebar-context-toggle" title="Choose league and season"
           aria-label="Choose league and season" onClick={event=>openContext(event.currentTarget)}><Users aria-hidden="true"/></button>}
         <NavButtons destination={actionSearch?"opportunities":destination} navigate={navigate}/>
-        <p className="sidebar-footer"><span>{health?"Local service connected":loading?"Connecting to local service":"Local service unavailable"}</span><br/>Private beta</p>
+        <p className="sidebar-footer"><span>{privateBrowser?"Private league website":health?"Local service connected":loading?"Connecting to local service":"Local service unavailable"}</span><br/>Private beta</p>
       </aside>
       <div className="workspace-content">
-    <LeagueRefresh onObserved={setLastRefresh} open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>
+    {!privateBrowser && <LeagueRefresh onObserved={setLastRefresh} open={refreshOpen} onClose={()=>setRefreshOpen(false)} onPublished={acceptPublication} automaticStart={automaticRefresh} leagueName={selected?.league_name} onOpen={()=>setRefreshOpen(true)}/>}
     {profileUnavailable&&(!homeRoute||!selected)&&<p role="status" className="runtime-caveat">Configured ESPN connection is unavailable. Displayed saved data has not been verified as the current configured league; open Refresh details to check configuration.</p>}<main id="main-content" tabIndex={-1}>{runListStatus==="unavailable"&&<p role="status" className="runtime-caveat">The run list could not be loaded. <button onClick={retryRuns}>Retry run list</button></p>}{error&&selected&&<p role="alert" className="runtime-caveat">{error.message} <button onClick={retry}>Try again</button></p>}{destination==="mockDraft"?<MockDraftWorkspace snapshot={selected} openHandoff={navigate}/>:destination==="records"?<RecordsLeaderboards
       view={route.destination==="records"?route.view:undefined} year={route.destination==="records"?route.year:undefined}
       managerContext={selected?{leagueId:selected.league_id,choices:managerState.choices}:undefined}
@@ -503,8 +504,8 @@ function drawerFocus(open:boolean,panel:React.RefObject<HTMLElement|null>,close:
   return()=>{background.forEach(item=>item.inert=false);document.removeEventListener("keydown",handler);if(panel.current?.contains(document.activeElement))trigger.current?.focus();};
 }
 
-function FailureState({error,retry,refresh}:{error:ApiError;retry:()=>void;refresh:()=>void}) { const disconnected=error.status===0;const storage=error.code==="snapshot_store_unavailable"||error.code==="snapshot_integrity_failure";return <div className="state-card" role="alert"><div className="state-icon">{disconnected?<Database/>:<ShieldCheck/>}</div><span className="eyebrow">{disconnected?"Local service disconnected":"Request failed"}</span><h1>{disconnected?"Reconnect FantasyOS":"FantasyOS could not load"}</h1><p>{error.message}</p>{storage&&<p>Check that the configured snapshot database is accessible. Restore access to that file, then try again. If its location changed, restart FantasyOS with the correct database path.</p>}<button className="primary-button" onClick={retry}><RefreshCw/>Try again</button>{storage&&<button onClick={refresh}>Open refresh</button>}</div>; }
-function EmptyState({refresh,openArchive}:{refresh:()=>void;openArchive:()=>void}){return <div className="state-card"><div className="state-icon"><Database/></div><span className="eyebrow">Your league</span><h1>No league data yet</h1><p>Refresh your configured ESPN league to get started with FantasyOS.</p><button className="primary-button" onClick={refresh}><RefreshCw/>Refresh ESPN league</button><button id="empty-past-seasons" className="workspace-action" type="button" onClick={openArchive}>Past seasons</button></div>;}
+function FailureState({error,retry,refresh}:{error:ApiError;retry:()=>void;refresh:()=>void}) { const disconnected=error.status===0;const storage=error.code==="snapshot_store_unavailable"||error.code==="snapshot_integrity_failure";return <div className="state-card" role="alert"><div className="state-icon">{disconnected?<Database/>:<ShieldCheck/>}</div><span className="eyebrow">{disconnected?"Local service disconnected":"Request failed"}</span><h1>{disconnected?"Reconnect FantasyOS":"FantasyOS could not load"}</h1><p>{error.message}</p>{storage&&<p>Check that the configured snapshot database is accessible. Restore access to that file, then try again. If its location changed, restart FantasyOS with the correct database path.</p>}<button className="primary-button" onClick={retry}><RefreshCw/>Try again</button>{!privateBrowser&&storage&&<button onClick={refresh}>Open refresh</button>}</div>; }
+function EmptyState({refresh,openArchive}:{refresh:()=>void;openArchive:()=>void}){return <div className="state-card"><div className="state-icon"><Database/></div><span className="eyebrow">Your league</span><h1>No league data yet</h1>{privateBrowser?<p>Ask the server operator to publish a league snapshot.</p>:<><p>Refresh your configured ESPN league to get started with FantasyOS.</p><button className="primary-button" onClick={refresh}><RefreshCw/>Refresh ESPN league</button></>}<button id="empty-past-seasons" className="workspace-action" type="button" onClick={openArchive}>Past seasons</button></div>;}
 function LoadingState({connected}:{connected:boolean}){return <div className="surface" aria-busy="true" aria-label="Loading FantasyOS"><p role="status">{connected?"Loading saved league snapshot...":"Connecting to the local analytical service..."}</p><div className="skeleton hero-skeleton"/><div className="league-grid"><div className="skeleton card"/><div className="skeleton card"/></div></div>;}
 function Info({label,value}:{label:string;value:string}){return <div className="info-row"><span>{label}</span><strong>{value}</strong></div>;}
 function formatDate(value:string){return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));}

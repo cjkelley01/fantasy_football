@@ -219,6 +219,11 @@ power test leaves unexpected interruption untested.
 
 #### Browser and service boundaries
 
+The [shared Serve website](USER_GUIDE.md#private-https-website) has two
+equal league readers and analysis users. Only the local operator can perform
+administration. The following individually scoped hosting proposal remains
+separate and unimplemented. Never use shared mode for partitioned data.
+
 1. Review one private HTTPS origin reachable only from an approved device
    and named private network identity. Reject public ingress and direct
    remote access to the backend. Require application authentication using

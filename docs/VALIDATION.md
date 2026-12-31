@@ -34,6 +34,18 @@ Use [D2's evidence vocabulary](DATA.md#evidence-vocabulary) exactly: **Verified 
 
 Outstanding Live Scoring and Lineup-Lock Evidence; Standings Cutoff and Matchup Carry Evidence live source/settlement authority, Partial-Season History and Multiweek Support unsupported multiweek regular behavior, League Rules and Transaction Timing Evidence league semantics, Outcome Calibration and Scientific Promotion scientific evidence, Release Acceptance release/output/provenance, Exact Finite-Score Objective Ordering; Incomplete-Valuation Transaction Selection mechanics, and Progressive Inference Coverage inference remain explicit. An incomplete capability must suppress the dependent success/probability claim; it must not be replaced by a guessed rule, zero or complete-only denominator. Approval of a future investigation is not approval of its method or a new feature.
 
+## Private Serve acceptance
+
+For BACKLOG private host operation and TECHNICAL_REFERENCE private Serve
+ingress v1, test_private_access covers invalid configuration, real loopback
+socket separation, owner changes, forged and duplicate headers, foreign
+origins, typed writes, denial of operator routes, both allowed identities
+and a shared synthetic baseline. The TCP fixture substitutes a process ID
+for the Windows service. App.test checks shared startup without administrative
+fetches. These tests cannot establish live Tailscale behavior. Require a
+separate security review and the USER_GUIDE two-client and negative access
+matrix on the intended host, including restart, revocation and rollback.
+
 ## Proposed minimum pull request checks
 
 The six integration heads reported no automated statuses or check runs.
