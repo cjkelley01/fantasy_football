@@ -603,6 +603,12 @@ def _validate_snapshot(snapshot: LeagueSnapshot) -> None:
     if set(week_to_period) != required_weeks:
         _fail("LeagueSnapshot", snapshot.snapshot_id, "matchup periods", f"weeks covered {sorted(week_to_period)}, expected {sorted(required_weeks)}")
 
+    from .lifecycle import complete_periods
+
+    try:
+        complete_periods(snapshot)
+    except ValueError as exc:
+        _fail("LeagueRules", snapshot.snapshot_id, "season_configuration", str(exc))
     period_by_id = {period.matchup_period_id: period for period in snapshot.matchup_periods}
     for group, rounds in (("championship", rules.championship.rounds), ("consolation", rules.consolation.rounds)):
         _unique((item.round_number for item in rounds), entity=f"{group} round", field="round_number")

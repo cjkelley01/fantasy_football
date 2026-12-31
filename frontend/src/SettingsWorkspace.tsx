@@ -73,6 +73,14 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
           <div><dt>Snapshot freshness</dt><dd>{stale?"A newer saved snapshot is available":"No newer saved snapshot is listed"}</dd></div>
         </dl>:<p>{loading?"Loading saved workspace…":"No saved snapshot selected."}</p>}
         <button className="workspace-action" type="button" onClick={openSnapshots}>Browse saved snapshots</button>
+        {snapshot?.capabilities.some(c=>c.capability==="season_simulation" && c.status==="unsupported") &&
+          <p role="status">{snapshot.capabilities.find(c=>c.capability==="season_simulation" && c.status==="unsupported")?.detail}</p>}
+        {snapshot && snapshot.capabilities.length>0 && <details className="settings-evidence">
+          <summary>League rules and available analyses</summary>
+          <p>Review any rules requiring confirmation with the league manager. A confirmed rule does not establish forecast eligibility.</p>
+          <ul>{snapshot.capabilities.map((item,index)=>
+            <li key={index}><strong>{item.capability.replaceAll("_"," ")}</strong> ({item.status.replaceAll("_"," ")}) {item.detail}</li>)}</ul>
+        </details>}
         {snapshot && <details className="settings-evidence"><summary>Snapshot evidence</summary><p>Snapshot <code>{snapshot.snapshot_id}</code></p>
           <p>Canonical SHA-256 <code>{snapshot.canonical_sha256}</code> · {snapshot.source_count} linked sources</p>
           <p>Published {timestamp(snapshot.published_at_utc) ?? "Unavailable"}</p></details>}
@@ -99,6 +107,13 @@ export function SettingsWorkspace({snapshot,snapshots,manager,health,profile,las
             <div><dt>Championship rounds</dt><dd>{rules.championship_round_count}</dd></div>
             <div><dt>Acquisition mode</dt><dd>{rules.acquisition_type.replaceAll("_"," ")}</dd></div>
             <div><dt>Uses acquisition budget</dt><dd>{rules.acquisition_uses_budget?"Yes":"No"}</dd></div>
+            <div><dt>Scoring rules</dt><dd>{rules.scoring_rule_count??"Unavailable"}</dd></div>
+            <div><dt>Divisions</dt><dd>{rules.division_ids?.length??"Unavailable"}</dd></div>
+            <div><dt>Playoff reseeding</dt><dd>{rules.playoff_reseed==null?"Unresolved":rules.playoff_reseed?"Enabled":"Disabled"}</dd></div>
+            <div><dt>Season acquisition limit</dt><dd>{rules.season_acquisition_limit===undefined?"Unavailable":rules.season_acquisition_limit??"No finite saved limit"}</dd></div>
+            <div><dt>Matchup acquisition limit</dt><dd>{rules.matchup_acquisition_limit===undefined?"Unavailable":rules.matchup_acquisition_limit??"No finite saved limit"}</dd></div>
+            <div><dt>First seeding tiebreak</dt><dd>{rules.first_seeding_tiebreak??"Unresolved"}</dd></div>
+            <div><dt>Production acquisition execution</dt><dd>{rules.production_market_supported==null?"Unavailable":rules.production_market_supported?"Traditional policy; other eligibility gates apply":"Unsupported under active policy"}</dd></div>
           </dl>
           <details className="settings-evidence"><summary>Saved lineup slots</summary>
             <ul>{rules.lineup_slot_capacities.map(([id,capacity,label])=><li key={id}>{label} · {capacity}</li>)}</ul>

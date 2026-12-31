@@ -116,6 +116,14 @@ export interface LeagueStructure {
   readonly consolation_enabled: boolean | null;
   readonly acquisition_type: string;
   readonly acquisition_uses_budget: boolean;
+  readonly lineup_slot_labels?: readonly (readonly [number,string|null])[];
+  readonly scoring_rule_count?: number|null;
+  readonly division_ids?: readonly number[];
+  readonly playoff_reseed?: boolean|null;
+  readonly season_acquisition_limit?: number|null;
+  readonly matchup_acquisition_limit?: number|null;
+  readonly first_seeding_tiebreak?: string|null;
+  readonly production_market_supported?: boolean|null;
 }
 
 export interface LiveScoringSummary {

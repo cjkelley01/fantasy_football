@@ -1,0 +1,2 @@
+# CPython 3.12 Windows x86-64 offline research only, excluded from application setup.
+pyarrow==27.0.0 --hash=sha256:8710545f7422c83fffd6e94483ecbdfb9e88d8dbf66c09aa6ba69c8d5c152f24

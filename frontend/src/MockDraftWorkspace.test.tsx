@@ -98,12 +98,17 @@ test("exports a confirmed ledger and only restores a validated, explicitly confi
   expect(screen.getByRole("alert")).toBeVisible();
   expect(localStorage.getItem(key)).toEqual(JSON.stringify(original));
 
-  const replacement=makeMockPick(configureMockDraft(config),"y");
+  const replacement={...makeMockPick(configureMockDraft(config),"y"),shortlist:["x"]};
   await user.clear(input);
   await user.click(input);
   await user.paste(JSON.stringify(replacement));
   await user.click(screen.getByRole("button",{name:"Preview session backup"}));
   expect(screen.getByRole("region",{name:"Session restore preview"})).toBeVisible();
+  expect(screen.getByText(/saved preparation .*shortlist order or membership/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Cancel restore"}));
+  expect(screen.queryByText(/saved preparation/)).toBeNull();
+  expect(localStorage.getItem(key)).toEqual(JSON.stringify(original));
+  await user.click(screen.getByRole("button",{name:"Preview session backup"}));
   expect(localStorage.getItem(key)).toEqual(JSON.stringify(original));
   await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
   expect(screen.getByRole("status")).toHaveTextContent("Mock session restored.");
@@ -155,6 +160,7 @@ test("preserves manager shortlist order across reload, picks, undo and backup re
   await user.clear(input);
   await user.paste(JSON.stringify({...backup,picks:["p2"],shortlist:["p1","p2"]}));
   await user.click(screen.getByRole("button",{name:"Preview session backup"}));
+  expect(screen.getByText(/First ledger difference at pick 1/)).toBeVisible();
   expect(localStorage.getItem(key)).toBe(prior);
   await user.click(screen.getByRole("button",{name:"Restore previewed session"}));
   expect(shortlist.getAllByRole("listitem").map(row=>row.querySelector("strong")?.textContent))

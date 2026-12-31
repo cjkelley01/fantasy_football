@@ -16,6 +16,10 @@ This guide owns current operating procedures. [INTERFACE](INTERFACE.md) owns pro
 8. [Local persistence, troubleshooting and safe shutdown](#local-persistence-troubleshooting-and-safe-shutdown)
 9. [Advanced existing CLI workflows](#advanced-existing-cli-workflows)
 
+## Protecting draft preparation during recovery
+
+Preview a saved mock draft before restoring. The preview flags changes to shortlist order or membership, player research, personal notes, preseason sources, rule history and season handoff inputs. Download the current session if you need either version. Cancel leaves the saved session unchanged. A matching pick ledger alone does not guarantee identical preparation.
+
 ## What you can do and how to read this guide
 
 Use the guide in order for a first session, or jump to the task you need:
@@ -113,6 +117,14 @@ Start refuses a foreign occupied port or a matching owned instance with differen
 Use manual rules only when independently supported evidence fills an allowed gap. For browser refresh, place validated YAML in an ignored local file such as `config/league_rules.local.yaml`, set `FANTASY_FOOTBALL_RULE_CONFIG_PATH`, then restart. Relative rule paths resolve from the working directory, not the settings file's parent. A valid profile does not prove a rule was applied: inspect the published capability/provenance findings.
 
 Profile availability requires YAML to parse and validate for the configured league/season before it is advertised. Do not copy synthetic fixture league settings, override known ESPN facts or invent bracket, tie, IR or acquisition mechanics to make a run start. Some valid league formats remain unsupported. [Rule authority](DATA.md#rules-and-manual-authority) explains the boundary. Advanced retrieval CLIs require their own explicit `--manual-config`; they do not inherit that browser rule-path setting.
+
+### Configurable league settings
+
+Settings shows saved scoring and acquisition restrictions and the supported
+production market boundary. An unavailable restriction differs from an explicitly
+unlimited saved restriction. Other redraft market modes remain offline modeled
+research; existing manager decision and explicit submission workflows remain
+available within their supported league settings.
 
 ## Refresh and choose validated data
 
@@ -532,6 +544,56 @@ available and shows unmet precision where applicable.
 Normal application startup leaves this service off. It does not register a
 scheduled task or retrieve ESPN data.
 
+## Reviewing late-season snapshots and draft recovery
+
+Settings shows the stored horizon, rule gaps and reasons a season analysis
+may be unavailable. Review missing evidence with the commissioner. Keep
+approved manual settings unchanged when an earlier round ends. A confirmed
+rule records approval only. A saved league may still support browsing when a
+season forecast is unavailable.
+
+Preview a mock backup before restoring. Compare the first differing pick,
+the number of existing selections affected and any configuration warning.
+Matching selections do not imply matching notes or shortlists. Download the
+current session before replacing it. Cancel leaves it intact.
+
+### Final weeks and release rehearsal
+
+The saved bracket can include earlier rounds outside the simulation window.
+A current weekly lineup can remain available while earlier playoff advancement
+is unresolved. A final NFL schedule does not certify fantasy results. If ESPN
+reports a period past the last configured week, retain the last saved snapshot
+and investigate the new league calendar before another refresh.
+
+Mini-PC activation remains on hold. After independent lifecycle acceptance
+and separate operator approval, record the approved integrated and rollback
+commits, build hashes, interpreter paths, restricted paths and paired store
+identities. Verify the candidate in a separate clean directory, including
+imports, frontend build and tests. Preserve the old installation and settings.
+Keep automatic refresh and baseline disabled, credentials absent and tasks unchanged.
+
+1. Use the documented authenticated stop with the actual runtime directory
+   during the approved outage. Verify no writers, leases or unfinished runs.
+   With the prior absolute interpreter run the recovery backup and verify
+   commands above on both stores in a new restricted directory. Independently
+   pin the manifest and stage-restore to a fresh rehearsal directory.
+2. With the candidate absolute interpreter verify the bundle, staged integrity,
+   snapshot IDs, document and source digests, run linkage, archive, crosswalk
+   and rule confirmations against the recorded inventory. Never open the
+   original pair for candidate testing. With separate startup approval use
+   scripts/start-local.ps1 with -NoBrowser, -PythonExecutable, -Database,
+   -LogDirectory, -RuntimeDirectory and -Port 8000 pointing to isolated
+   rehearsal paths. Confirm loopback only, owning process, health, build,
+   saved history, full bracket, weekly eligibility and blocked continuation.
+   Require zero retrievals and zero queued work.
+3. Stop on any mismatch or unexpected write. Use scripts/stop-local.ps1
+   with the rehearsal -RuntimeDirectory. Preserve diagnostic evidence.
+   If ownership is uncertain leave the process untouched and escalate.
+   Reverify the prior build and untouched pair before an authorized return.
+   If the pair changed, stage both stores together from the verified backup,
+   reconcile intervening writes and require operator approval before switching.
+   Repeat read-only checks. Neither rehearsal nor rollback authorizes cutover.
+
 ## Offline mock draft
 
 For a rules-aware rehearsal, open **Import explicit configuration JSON** and
@@ -688,3 +750,50 @@ scope, evidence, comparison and exclusions; CSV exports the displayed period
 performance table. Record Book's historical season and manager comparison
 uses win rates and verified season membership. No analytical work or source
 refresh is submitted by reporting or export.
+
+### Prospective research collection and intended-host session
+
+The research ledger has no automatic capture or readout. After rights, population
+and checkpoint review and separate authorization, `python -m fantasy_football.prospective_research_ledger --output outputs/prospective-research --trust-config <private-trust.json> admit-saved` accepts explicit
+`--registration`, `--capture`, `--schedule-source`, `--enrollment`,
+`--enrollment-source`, `--forecast`, `--authorization`, `--commitment` files. Use the existing
+saved capture format; retain the original source bytes. No live retrieval occurs.
+`retain-settlement` requires `--forecast-receipt`, `--outcome`, `--outcome-source`
+and `--authorization` and stores protected bytes separately. Keep manifests,
+raw assets and receipts in private recovery scope.
+
+For the intended mini-PC session, first obtain the actual operator, host/session
+identity and access window, approved checkout and Git tree, Python/Node/locked
+runtime and build, loopback port, exact snapshot/run databases, runtime/log and
+backup/restore paths. Record explicit permissions for stop/start, isolated
+backup/restore and passive manager journeys. Use the existing sequence in
+[Supervised backup and restore rehearsal](#supervised-backup-and-restore-rehearsal).
+Run `setup-local.ps1 -VerifyOnly` for the approved checkout without changing
+runtime; `start-local.ps1 -Database <snapshot> -Port <loopback-port>
+-Frontend <build> -RuntimeDirectory <runtime> -LogDirectory <logs> -NoBrowser`,
+then GET `/api/v1/health`. Record original exact saved snapshot, run/request/build,
+precision, expiry and queue counts. Inspect Home, My Team, Matchups, League,
+Transactions/Saved Analyses, historical reporting and draft recovery passively.
+Do not submit analytical work during the drill. Stop with the matching runtime
+directory, verify owned shutdown, backup and verify the stopped database pair,
+stage isolated restore, open on a separately approved free port/runtime/log
+path, confirm exact readback, restart, and then stop and return to the original
+approved checkout and untouched original database pair. Record monotonic
+startup/restart durations, sampled memory/CPU and observed resource configuration;
+record any unavailable evidence explicitly. Live refresh, publication and real
+forecast need their own exact authorization. No host access or paths have been
+confirmed by this implementation package.
+
+
+A separately approved prospective authority must independently verify the
+population and source bytes and sign one final pre-cutoff commitment per slot.
+Configure its identity, absolute public-key/verifier paths and SHA-256 pins in
+the private trust JSON. Never provision a self-issued key as authentic evidence.
+No authority, automated collection or intended-host operation is approved here.
+
+
+### Pinned prospective series and NFL bundle v2
+
+Include registration_sha256 in the independent authority configuration. Supply registration and registration_signature with the signed v2 commitment. Freeze the population protocol separately and require the registered digest to reference it. A signature cannot establish that an authority actually enforced pregame timing or unique enrollment. Keep collection disabled pending review.
+
+Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.

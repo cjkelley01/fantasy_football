@@ -34,6 +34,22 @@ Use [D2's evidence vocabulary](DATA.md#evidence-vocabulary) exactly: **Verified 
 
 Outstanding Live Scoring and Lineup-Lock Evidence; Standings Cutoff and Matchup Carry Evidence live source/settlement authority, Partial-Season History and Multiweek Support unsupported multiweek regular behavior, League Rules and Transaction Timing Evidence league semantics, Outcome Calibration and Scientific Promotion scientific evidence, Release Acceptance release/output/provenance, Exact Finite-Score Objective Ordering; Incomplete-Valuation Transaction Selection mechanics, and Progressive Inference Coverage inference remain explicit. An incomplete capability must suppress the dependent success/probability claim; it must not be replaced by a guessed rule, zero or complete-only denominator. Approval of a future investigation is not approval of its method or a new feature.
 
+## Roster evolution evaluation
+
+Proposed authorization in two stages. First inventory approved, pseudonymized historical league snapshots, chronological rosters, lineups, transaction logs, eligibility, waiver calendars, availability, balances, priority and scoring vintages. Request separate consent for additional leagues stratified by rostered fraction of the eligible pool, competition size and market type. CGL can establish local counts and realized turnover where covered. A season-end roster cannot recover unsuccessful bids, historical availability, locked lineups or manager intent. A single league cannot identify cross-format effects. Record missing fields and deny affected comparisons. No acquisition or replay granted.
+
+Then freeze league-season splits, rolling forecast origins immediately before each decision window, source availability timestamps, eligible population, objective, paired path seeds, loss margins and reporting thresholds before observing holdouts. Fit only earlier seasons and leave whole leagues out for transfer. Keep settlement corrections separate. Preserve forecast vintage and exclude any origin with unknown prior information. First compare A and B, then C on compatible aggregate targets and D or hybrid only where exact scoring is preserved.
+
+Measure acquisitions and spend per eligible team-window, unfilled starts, active managers, turnover, available legal replacements by position, budget/priority paths, and net incremental starter points after foregone drop value against frozen hold lineups. Label observational differences as associations. Compare team points by MAE and distributional CRPS, outcomes by Brier loss and reliability curves with tie handling, and playoff/title calibration at common horizons. Report coverage, paired loss deltas, recommendation reversals, objective regret on tractable exact fixtures, and uncertainty clustered by league-season with week blocks. Paths reduce numerical error only. Few independent title outcomes mean inconclusive calibration. Retain simpler methods unless reviewed noninferiority, transfer, subgroup, cost and decision gates pass.
+
+### Retained synthetic comparisons and canonical benchmark
+
+Local research revision 2324f1932cf9d2b86b52ec92d100ee2dbca5d2bc ran 256 paired four-team seasons. C moved from -24 to +120 net titles solely on reversing allocation order. D and E retained equal slot coverage and projected totals but disagreed on 29 hold champions and 17 paired effects. Investigate both without promotion. Observed ADD records and transaction counters cannot reconstruct unmet demand.
+
+The separate canonical matrix at 5d577835a62c1eb16492c3a89097d69dfe53bbd9 retained 129,881 of 140,760 path records across 42 full and three capped cells, with exact overlap agreement. Audit f99efc67a1236dec1caaad73d1f9be44babe17b5 records 68-69% of optimized single-worker season and paired loop time in outcome generation. No title changes were observed for the benchmark team. This does not establish decision precision or equivalence between different policy models. Preserve limits and evidence. No rerun authorized.
+
+Vary one factor at a time. Compare shared NFL reuse, event skips with unchanged state, batch size, vectorization, compatible caches and common random numbers. Require path parity for optimizations, identical results after interruption/resume, safe cancellation and stale-key rejection. Record paired variance and covariance. Use exact deterministic enumeration for small finite cases. Predeclare fixed looks or simultaneous sequential bounds for adaptive allocation. Do not stop on a favorable sign. Compare worst and typical precision against a fixed reference budget and disclose incomplete convergence. Repeated runs measure system noise, not forecast skill.
+
 ## Implementation correctness
 
 The invariant comes from its current owner; the reference establishes only its declared input universe/objective. The [independent reference contracts](METHODOLOGY.md#independent-correctness-and-remaining-obligations) distinguish exhaustive allocation, bounded correction sequences, feasible histories and the mandatory sequential policy. Agreement among helpers sharing arithmetic or transitions is not independent proof of all invariants.
@@ -297,6 +313,28 @@ Required diagnostic work includes aggregate essential-transaction frequencies/co
 
 An optional pre-run estimate must sample bounded current-engine/snapshot/worker/hardware work, separately measure generation/legality, completion/V(R) and paired simulation, estimate a finite universe where combinatorially possible and sample screen survival where needed. Report runtime ranges, bottlenecks, startup/nonlinear/adaptive uncertainty, ceilings and revised measured progress. If skipped, provide no estimate; do not substitute saved timing histories. Report benchmark/preflight cost and exposure separately. Scope and evidence review are required before adding this functionality.
 
+## Intake and comparison gate
+
+The pinned participation assets and receipt passed byte checks. Windows
+Application Control blocked the Parquet extension before row inspection.
+Use an approved compatible research environment. No policy exception is
+assumed. Synthetic tests in test_nfl_drive_history verify complete versus
+truncated games, bad receipt, protected season rejection, side assignment and
+duplicate keys. No authentic population or empirical win is established.
+
+For each frozen task retain source and protocol hashes, cutoff, horizon,
+scoring signature, exact eligible and excluded keys with reasons, provider
+coverage and matched predictions and outcomes. Reject duplicate or inconsistent
+settlements. Report mean signed error, MAE and RMSE on identical keys by
+position, component, horizon and week, distributional CRPS where defined,
+and paired loss differences with week-level uncertainty. Preserve zeroes,
+missingness and negative results. Report unmatched coverage separately.
+Do not promote from reused development evidence.
+
+### Development possession preparation
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Development possession preparation. Scientific, private-host and release gates remain open.
+
 ## Empirical validity
 
 The question is whether a method predicts or supports decisions on authentic, representative future cases. A synthetic oracle can prove that code implements an equation or preserves path identity; it cannot prove that an ESPN forecast existed before kickoff, that its error distribution is calibrated, or that a decision proxy improves championships. [Player outcome generation and assumptions](METHODOLOGY.md#player-outcome-generation-and-assumptions), [Monte Carlo simulation and estimators](METHODOLOGY.md#monte-carlo-simulation-and-estimators) and [Statistical inference, precision and uncertainty](METHODOLOGY.md#statistical-inference-precision-and-uncertainty) describe the mathematical experiment. Monte Carlo sampling uncertainty conditional on a model is separate from empirical model/data uncertainty.
@@ -385,6 +423,30 @@ An exact optimizer for V(R) answers its declared projected replacement-aware obj
 Legal hypothetical completion/trades/claims are not ESPN execution, counterparty agreement or claim success. No fabricated execution probabilities are allowed. Current equal-week projected V(R), observable essential demand, no speculative turnover and no independent injury process remain model boundaries. Forecast/parameter uncertainty, finite candidate coverage and selection uncertainty remain distinct from Monte Carlo sampling precision. Proposed player-specific, joint-dependence or conditional models remain separately evidence/approval-gated under Outcome Calibration and Scientific Promotion and relevant live-week items; none is approved by passing implementation tests.
 
 Finalist validation must compare recall against broad/full evaluation, retaining the user-selected minimum plus every statistically competitive state. Proposed competitiveness/tolerance/optional maximum controls need explicit scope; a cap dropping contenders leaves ranking unresolved. Keep candidate coverage, paired precision/display and selected-state ranking families distinct under Progressive Inference Coverage. Future manager attentiveness, offer acceptance, waiver propensity, discretionary trades/streaming, extra projection sources, expanded league profiles, autonomous harvesting and advanced dashboards are proposals requiring separate evidence and approval, not V1 prerequisites.
+
+## Late-season publication regression
+
+At fd3b4ba43e9a7578694e06ff86c6050da0173758 the synthetic week-17 adapter
+rejected approved consolation periods 15, 16, 17 with "matchup period 15 is
+not a canonical postseason period". tests/test_season_lifecycle.py preserves
+the failure input and checks publication across weeks 14 through 18 including
+final NFL games, the two-week championship, retained identities, malformed
+configuration, phase, duration and numbering errors and legacy evidence.
+tests/test_snapshot_refresh.py covers offline refresh. This validates the
+schema-4 projection only. Confirm source shape, final settlement semantics and
+operational publication independently before deployment.
+
+### Season lifecycle review gate
+
+WR-027 snapshot freshness and Release Acceptance remain open. Exercise
+test_season_lifecycle and test_snapshot_refresh on schema 4 fixtures through
+the two-week final, including earlier completed contests, opening byes,
+blocked advancement with usable weekly lineups, and final games without
+official settlement. Reject period 19 before pagination and independently at
+translation and live scoring. LeagueOverview checks the full three-round
+bracket at Week 18, App checks weekly matchup projections during a season
+block, and SimulationCenter checks submission gating. Synthetic fixtures
+leave authentic provider rollover and host acceptance open.
 
 ## Operational validation and release limitations
 
@@ -1088,6 +1150,24 @@ and zero passive analytical submissions. Authentic archive coverage and
 intended-host acceptance remain separate; observed results do not validate
 forecast accuracy.
 
+### Prospective checkpoint ledger verification
+
+Synthetic acceptance exercises both cutoff definitions, exact authorization,
+compressed saved capture verification, complete two-team enrollment, explicit
+zero and missing forecasts, immutable duplicate observation, protected readout,
+postgame observation and correction lineage, and rescheduled kickoff rejection.
+No capture, protected actual outcome, deployment or host operation ran. The
+existing intended-host recovery drill remains blocked on actual host/operator
+access, pinned paths and permissions. Publication-to-forecast rehearsal remains
+separately gated on qualifying authentic publication and explicit forecast grant.
+
+
+Synthetic authority signatures exercise missing, conflicting and changed
+commitments and settlement revision handling. Synthetic NFL outcome bundles
+exercise cross-league scoring, absolute path ordering, tamper rejection and
+exact reopening. These checks do not provision a trusted external authority,
+prove authentic prospective capture, validate an NFL model, demonstrate host
+readiness or authorize cross-snapshot production reuse.
 
 ### Joint NFL game research evidence
 
@@ -1098,3 +1178,29 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
+
+
+### Pinned prospective series and NFL bundle v2
+
+Synthetic signed commitments exercise an alternative signed population protocol, missing correction link, sibling revision and late series registration. Outcome checks reject nonterminal regulation, duplicate path identities and impossible individual events even when team totals balance. No authority or provider is operationally qualified.
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Pinned prospective series and NFL bundle v2. Scientific, private-host and release gates remain open.
+
+### Configurable market reference verification
+
+Synthetic fixtures exercise traditional priority, FAAB competition and budget
+debits, ordered free agency, persistent ownership, separate leagues and custom
+scoring, missing projections and flexible slots. Authentic nontraditional ESPN
+semantics, generalized season integration and representative operating cost
+remain separate acceptance gates.
+
+
+### Experimental chronological markets
+
+MarketPlan v1 synthetic tests compare frozen lineups, placements and final roster with the ordinary deterministic engine in a no-move fixture. Interleaved arrivals, clock independence, duplicate sequences and unresolved nomination are separate checks. Authentic policy qualification and coordinator admission remain open.
+
+Synthetic reference checks only. See TECHNICAL_REFERENCE, Experimental chronological markets. Scientific, private-host and release gates remain open.
+
+### Offline pairs v1
+
+Test two synthetic leagues with three shared generated weeks, different scoring, traditional and FAAB clears, unchanged budget isolation, changed starters and byte tampering. Synthetic player mappings exercise plumbing only.

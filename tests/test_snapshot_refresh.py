@@ -604,3 +604,91 @@ def test_unavailable_configured_store_can_recover_at_same_path(refresh_system, t
         assert _wait(coordinator, coordinator.submit(_request_model()).refresh_id).status == "completed"
         assert calls == [True]
         assert len(client.get("/api/v1/snapshots").json()) == 1
+
+
+def test_late_postseason_publication_is_readable_without_baseline(refresh_system):
+    from tests.test_season_lifecycle import calendar, approved
+    store, service, coordinator = refresh_system
+    deps = coordinator.dependencies
+    notified = []
+    coordinator.dependencies = replace(
+        deps, settings_loader=lambda: replace(deps.settings_loader(), auto_baseline_on_refresh=True),
+        adapter=lambda *_args, **_kwargs: translate_bundle(calendar(17), manual_overrides=approved()),
+        on_verified_publication=notified.append,
+    )
+    submission = coordinator.submit(SnapshotRefreshRequest.model_validate(_request(None)))
+    record = _wait(coordinator, submission.refresh_id)
+    assert record.status == "completed" and record.publication_committed
+    summary = coordinator.result(submission.refresh_id).snapshot
+    assert len(summary.teams) == 14 and summary.live_scoring.supported_simulation_week == 17
+    assert any(c.capability == "season_simulation" and "verified bracket advancement" in c.detail for c in summary.capabilities)
+    assert summary.league_structure.championship_round_count == 3
+    assert [r.scoring_weeks for r in summary.championship_structure.rounds] == [(15,), (16,), (17,18)]
+    from fantasy_football.app.contracts import SnapshotSelector
+    decision = service.weekly_lineup(SnapshotSelector(snapshot_id=record.snapshot_id), 1)
+    assert decision.team_id == 1
+    assert store.verify(record.snapshot_id).snapshot_id == record.snapshot_id
+    coordinator.close()
+    assert not notified
+
+
+@pytest.mark.parametrize("category,expected", [("absent","absent"),("phase","regular season"),("missing","Missing ESPN")])
+def test_schedule_diagnostics_never_echo_raw_payload(refresh_system,category,expected):
+    _,_,coordinator=refresh_system
+    def fail(*args,**kwargs):
+        raise refresh_module.SeasonConfigurationError(category,"secret-payload")
+    coordinator.dependencies=replace(coordinator.dependencies,adapter=fail)
+    record=_wait(coordinator,coordinator.submit(SnapshotRefreshRequest.model_validate(_request(None))).refresh_id)
+    assert record.status=="failed" and not record.publication_committed
+    assert expected in record.error_message and "secret-payload" not in record.error_message
+
+
+@pytest.mark.parametrize(
+    "week,final", [(15, False), (16, False), (17, False), (18, False), (18, True)]
+)
+def test_postseason_summary_views(refresh_system, week, final):
+    from tests.test_season_lifecycle import calendar, approved
+    from fantasy_football.snapshot_store import publish_and_verify
+    from fantasy_football.app.contracts import SnapshotSelector
+    from fantasy_football.app.service import ApplicationServiceError
+
+    store, service, _ = refresh_system
+    receipt = publish_and_verify(
+        store,
+        translate_bundle(calendar(week, final=final), manual_overrides=approved()),
+    )
+    selector = SnapshotSelector(snapshot_id=receipt.snapshot_id)
+    summary = service.inspect_snapshot(selector)
+    assert summary.league_structure.championship_round_count == 3
+    assert [
+        (r.round_number, r.matchup_period_id, r.scoring_weeks)
+        for r in summary.championship_structure.rounds
+    ] == [(1, 15, (15,)), (2, 16, (16,)), (3, 17, (17, 18))]
+    assert summary.matchup_periods[0].scoring_weeks[0] == week
+    assert (
+        any(
+            c.capability == "season_schedule" and c.status == "complete"
+            for c in summary.capabilities
+        )
+        == final
+    )
+    assert any(
+        c.capability == "season_simulation" and c.status == "unsupported"
+        for c in summary.capabilities
+    ) == (week > 15)
+    if week in (16, 17):
+        assert service.weekly_lineup(selector, 1).scoring_week == week
+    if final:
+        assert not summary.live_scoring.current_week_execution_available
+        assert summary.live_scoring.supported_simulation_week is None
+        assert (
+            "official_fantasy_matchup_settlement"
+            in summary.live_scoring.unresolved_capabilities
+        )
+        with pytest.raises(ApplicationServiceError, match="pregame"):
+            service.weekly_lineup(selector, 1)
+    if week > 15:
+        with pytest.raises(
+            ApplicationServiceError, match="No future|Postseason continuation"
+        ):
+            service._require_season(store.load(receipt.snapshot_id).snapshot)
