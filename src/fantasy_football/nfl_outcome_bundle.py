@@ -13,8 +13,8 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 
 from fantasy_football.canonical.serialization import snapshot_to_json
+from fantasy_football.nfl_game_forecast import STATS, _identity, configuration_digest
 from fantasy_football.weekly_engine import RealizedPlayerScore
-from fantasy_football.nfl_game_forecast import STATS, configuration_digest, _identity
 
 UNSUPPORTED = {"sack_fumbles_lost", "receiving_fumbles_lost"}
 PLAYER_STATS = (
@@ -220,6 +220,11 @@ def _validate_game(payload, game_id, index, forecast):
             or any(any(p["stats"].values()) for p in members if not p["participated"])
         ):
             raise ValueError("Invalid or contradictory statistical outcome")
+        # Both v1 samplers award one successful kick on every offensive touchdown.
+        if counts["extra_points_made"] != counts["passing_tds"] + counts["rushing_tds"]:
+            raise ValueError(
+                f"Invalid extra points for game {game_id}, team {team}, path {payload['path_index']}"
+            )
         if any(counts[name] != sum(r[name] for r in records) for name in counts):
             raise ValueError("Unreconciled NFL team totals")
         for left, right in (

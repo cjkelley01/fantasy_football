@@ -1,5 +1,4 @@
 import json
-from fantasy_football.nfl_game_forecast import STATS
 from dataclasses import replace
 from hashlib import sha256
 
@@ -7,6 +6,7 @@ import pytest
 
 from fantasy_football.canonical.model import ScoringRule
 from fantasy_football.canonical.serialization import snapshot_to_json
+from fantasy_football.nfl_game_forecast import STATS
 from fantasy_football.nfl_outcome_bundle import (
     ForecastIdentity,
     LeagueScoringBinding,
@@ -185,3 +185,29 @@ def test_exact_complete_scenario_and_player_accounting():
     right["stats"]["receptions"] -= 1
     with pytest.raises(ValueError, match="contradictory statistical"):
         seal_bundle(f, 7, 2, paths)
+
+
+@pytest.mark.parametrize("td,extra", [(0, 1), (1, 0), (1, 1)])
+def test_try_accounting_even_when_every_total_reconciles(td, extra):
+    _, identity, paths, _ = fixture()
+    path = paths[0]
+    for row in (path["teams"]["A"], path["remainder"]["A"]):
+        row.update(
+            passing_tds=td,
+            receiving_tds=td,
+            extra_points_made=extra,
+            points=6 * td + extra,
+        )
+        if td:
+            row.update(
+                attempts=row["attempts"] + 1,
+                targets=row["targets"] + 1,
+                completions=row["completions"] + 1,
+                receptions=row["receptions"] + 1,
+                plays=row["plays"] + 1,
+            )
+    if td == extra:
+        seal_bundle(identity, 7, 2, paths)
+    else:
+        with pytest.raises(ValueError, match="extra points.*team A"):
+            seal_bundle(identity, 7, 2, paths)

@@ -2263,11 +2263,18 @@ use of the caller-provided earliest-week date.
 
 ### Pinned prospective series and NFL bundle v2
 
-Prospective final commitment v2 requires a separately signed evaluation-series-v1 registration with authority, series ID, registration time, policy, league, season, provider, horizon, scope and population_protocol_sha256. Pin its canonical registration_sha256 independently before freezing any forecast. Require the pin and both signatures on admission and subsequent access. Protected readout traverses the complete single-parent correction chain and rejects missing links or divergent heads. NFL bundle v2 enforces game completion, unique scenario digests and per-player event bounds including yardage opportunities. Existing candidate encodings without these proofs are withheld.
+Prospective final commitment v2 requires a separately signed evaluation-series-v1 registration with authority, series ID, registration time, policy, league, season, provider, horizon, scope and population_protocol_sha256. Pin its canonical registration_sha256 independently before freezing any forecast. Require the pin and both signatures on admission and subsequent access. Protected readout traverses the complete single-parent correction chain and rejects missing links or divergent heads. Both drive-v1 and aggregate-v1 credit exactly one extra point per passing or rushing touchdown. Bundle verification rejects mismatched team totals even if the point arithmetic reconciles. This synthetic invariant does not describe real conversion attempts. NFL bundle v2 enforces game completion, unique scenario digests and per-player event bounds including yardage opportunities. Existing candidate encodings without these proofs are withheld.
 
 Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.
 
 ### Configurable redraft market interface
+
+For experimental claim nomination, weekly_ordering_delta subtracts the
+before lineup sum of exact binary64 score_units from the after sum.
+Use it for positivity, weekly ranking and future-value tie breaks.
+weekly_delta remains a report of the difference in rounded totals and
+can be zero despite an improvement. Missing weekly evidence withholds
+both values. No automatic production nomination is enabled.
 
 `redraft_market` provides immutable MarketPolicy, MarketState, Claim and Decision
 records. Resolve a finite explicitly ordered set with roster ownership, acquisition

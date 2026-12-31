@@ -272,12 +272,12 @@ def test_interleaved_free_agents():
 
 
 def test_market_season():
-    from tests.test_season_simulator import _snapshot, _scenario
     from fantasy_football.redraft_market import (
-        market_season,
         experimental_seeds,
+        market_season,
         reseed_round,
     )
+    from tests.test_season_simulator import _scenario, _snapshot
 
     snapshot = _snapshot()
     snapshot = replace(
@@ -315,8 +315,9 @@ def test_market_season():
 
 
 def test_simulation_uses_declared_exposure_only(monkeypatch):
-    from fantasy_football.redraft_market import simulate_windows
     import time
+
+    from fantasy_football.redraft_market import simulate_windows
 
     snapshot, state = market(MarketKind.TRADITIONAL)
     choice = Claim(3, 4, 20, None, 0)
@@ -337,3 +338,78 @@ def test_simulation_uses_declared_exposure_only(monkeypatch):
     )
     with pytest.raises(ValueError, match="Duplicate claim sequence in week 15"):
         simulate_windows(snapshot, state, (duplicate,))
+
+
+def precision_market(candidate):
+    snapshot, original = market(MarketKind.FREE_AGENCY)
+    values = {-101: 1e30, 1: 1.0, 3: candidate, 4: 3.0}
+    template = snapshot.player_weeks[0]
+
+    def projected(w):
+        if w.player_id == 4 and w.scoring_week > 15:
+            return candidate
+        return values[w.player_id]
+
+    snapshot = replace(
+        snapshot,
+        players=tuple(
+            replace(p, acquisition_status="FREEAGENT") if p.player_id == 4 else p
+            for p in snapshot.players
+        ),
+        player_weeks=tuple(
+            replace(
+                template,
+                player_id=w.player_id,
+                scoring_week=w.scoring_week,
+                raw_projection=projected(w),
+                effective_projection=projected(w),
+            )
+            if w.player_id in values
+            else w
+            for w in snapshot.player_weeks
+        ),
+    )
+    state = replace(
+        original,
+        roster=initialize_evolving_state(
+            snapshot, scoring_week=15, ir_policy=IRPolicy.PROJECTION_BASED
+        ),
+    )
+    return snapshot, state
+
+
+@pytest.mark.parametrize(
+    "candidate,selected", [(2.0, True), (1.0, False), (0.5, False)]
+)
+def test_weekly_nomination_preserves_sub_ulp_gain(candidate, selected):
+    from fantasy_football.redraft_market import nominate_manager_claim
+
+    snapshot, state = precision_market(candidate)
+    choice = Claim(1, 3, 20, None, 0)
+    result = nominate_manager_claim(
+        snapshot,
+        state,
+        1,
+        (choice,),
+        maximum_candidates=1,
+        objective="vacancy_then_weekly",
+    )
+    assert result["reports"][0][1]["weekly_delta"] == 0.0
+    assert result["selected"] == (choice if selected else None)
+
+
+@pytest.mark.parametrize("objective", ["vacancy_then_weekly", "vacancy_then_future"])
+def test_equal_future_values_use_exact_weekly_order(objective):
+    from fantasy_football.redraft_market import nominate_manager_claim
+
+    snapshot, state = precision_market(2.0)
+    first, second = Claim(1, 3, 20, None, 0), Claim(1, 4, 20, None, 1)
+    result = nominate_manager_claim(
+        snapshot, state, 1, (first, second), maximum_candidates=2, objective=objective
+    )
+    a, b = (report for _, report in result["reports"])
+    assert a["weekly_delta"] == b["weekly_delta"] == 0
+    assert (
+        a["future"]["exact_ordering_delta"] == b["future"]["exact_ordering_delta"] > 0
+    )
+    assert result["selected"] == second

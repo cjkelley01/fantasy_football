@@ -26,6 +26,7 @@ from fantasy_football.evolving_state import (
     replace_player,
     validate_evolving_state,
 )
+from fantasy_football.exact_scores import score_units
 from fantasy_football.lineup_optimizer import optimize_starting_lineup
 from fantasy_football.roster_value import value_roster_for_ordering
 
@@ -316,6 +317,9 @@ def evaluate_choice(snapshot, state, claim):
             for w in range(first, final + 1)
         )
 
+    def objective_units(lineup):
+        return sum(score_units(a.effective_projection) for a in lineup.assignments)
+
     weekly = (
         right.total_projected_points - left.total_projected_points
         if complete(week, week)
@@ -339,6 +343,9 @@ def evaluate_choice(snapshot, state, claim):
     return {
         "disposition": "modeled_legal",
         "weekly_delta": weekly,
+        "weekly_ordering_delta": (
+            objective_units(right) - objective_units(left) if weekly is not None else None
+        ),
         "future": future,
         "conditional": True,
         "before_vacancies": left.vacancy_count,
@@ -460,7 +467,7 @@ def _rank_manager_claim(
         if report["disposition"] != "modeled_legal":
             continue
         vacancy = report["before_vacancies"] - report["after_vacancies"]
-        weekly = report["weekly_delta"]
+        weekly = report["weekly_ordering_delta"]
         future = report["future"]
         if weekly is None or (objective == "vacancy_then_future" and future is None):
             unresolved += 1
@@ -488,6 +495,7 @@ def _rank_manager_claim(
 def simulate_windows(snapshot, state, windows):
     """Each window supplies week, explicit player precedence and manager menus."""
     from dataclasses import replace
+
     from fantasy_football.evolving_state import advance_cycle
 
     history = []
@@ -560,7 +568,8 @@ class MarketPlan:
             raise ValueError("Exact chronological season windows required")
 
     def identity(self):
-        import hashlib, json
+        import hashlib
+        import json
         from dataclasses import asdict
 
         return hashlib.sha256(
