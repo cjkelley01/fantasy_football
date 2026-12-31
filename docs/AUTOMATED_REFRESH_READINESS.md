@@ -39,6 +39,14 @@ incomplete candidate rejection, source reread contradictions, deterministic
 replay, and preservation of an existing disposable snapshot.
 [Acceptance checks](VALIDATION.md#offline-settlement-classification-r1)
 
+## FantasyOS-Server release gate
+
+No release commit exists until authorized integration. Record the exact accepted upstream main commit and tree, build digest, lockfile hashes and rollback revision in the operator receipt. Refuse a moving branch or a mismatch. The six reviewed changes introduce no application dependency lock or SQLite migration. Keep the research decoder outside the application. Verify both prior and candidate recovery imports with their absolute interpreters. Follow USER_GUIDE, Final weeks and release rehearsal, for the offline paired backup, isolated stage, authenticated stop and rollback. Preserve restricted server configuration and protected credential storage separately. Never copy secrets into a build, logs or a recovery report.
+
+After separate live validation approval, allow one operator-initiated read-only ESPN refresh against an isolated staged pair with protected configuration. Keep scheduling, automatic refresh and baseline off. Reconcile league and season, complete ordered calendar, cutoff, byes, actual pairings and round durations against the initial and reconciliation responses and audited manual rules. For the reviewed CGL configuration verify rounds 15, 16 and 17 with the last spanning weeks 17 and 18. Do not impose this shape elsewhere. Reject unverified advancement and missing carry scores. A period after the last configured week must preserve the prior publication without inferring settlement. Verify weekly capability separately.
+
+Confirm one matching publication or an explained refusal, surviving historical identities and unchanged retained runs. Verify health, listener and owning process, stop and restart through the supported launcher, then recheck build, saved identity, archive and absence of automatic work. On failure stop, preserve evidence and restore the previously verified build and coherent pair under operator control. Do not cut over on unexplained data differences.
+
 ## Private host rehearsal checklist
 
 Planning only. Before lifecycle integration prepare identity and ACL matrices, signed build inventory, offline recovery fixtures, access tests and a rollback manifest. Do not run against the deployed host without authorization. Use absolute paths from the approved host manifest. Never log credential values.

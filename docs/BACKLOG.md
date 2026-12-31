@@ -13,9 +13,12 @@ Types: Bug, Enhancement, Documentation, Technical debt, Research, Security. Prio
 
 ## Generalized simulation review gates
 
-- Preserve WR-008/017/018/025/027 decision and release gates. Review the [future roster study](METHODOLOGY.md#future-roster-evolution-study) and [comparison design](VALIDATION.md#roster-evolution-evaluation) before implementation. Require matched explicit and static baselines before considering an abstract replacement.
+- Preserve WR-008/017/018/025/027 decision and release gates. Review the [future roster study](METHODOLOGY.md#future-roster-evolution-study) and [comparison design](VALIDATION.md#roster-evolution-evaluation) before broader experiments. Require matched explicit and static baselines before considering an abstract replacement.
 - Against the lifecycle candidate verify complete regular counts, early and late rounds, missing settlement, unaltered historical bytes, capability-specific admission and unsupported diagnostics. Require independent technical acceptance before deployment.
 - Review prospective registration trust, canonical market equivalence, drive intake and the combined league replay separately. Reconcile the integration child only after both parent dispositions. Recheck the LeagueStructure registry against the accepted parent. Reserve separate approval for data, benchmarks, probability display and host changes.
+
+- Preserve the unresolved Windows SQLite teardown finding. The six-head rehearsal on fd3b4ba with #352 at a618dd4 produced WinError 32 unlinking the temporary run database in app/http.py after test_exact_mixed_branch_retains_paired_result_and_states. A private temporary directory passed the same 1,095-test selection. That observation leaves handle ownership and root cause open. Capture handle and shutdown evidence on recurrence. Block host cutover for any unverified writer, lease or failed recovery.
+- PyArrow 27.0.0 remains blocked by Windows signing policy. Require an approved, policy-compatible research interpreter and pinned offline qualification before opening authorized data. No protected evaluation or new experiment follows from this record.
 
 ## Strategic sequence
 

@@ -48,7 +48,9 @@
 
 ## Future roster evolution study
 
-Research proposal only. Keep the current canonical coordinator and reference transitions. Test the following on the same eligible origins, legal current action and hold alternative, player outcome paths and lineup objective.
+A through E remain experimental. Exact current moves require named legal actions. Generalized future evolution need not predict individual bids, targeted acquisitions or reaction speed. Require league-specific restrictions, eligibility, waiver ordering, FAAB and release into subsequent free agency where applicable. Withhold unsupported modes. See VALIDATION, Roster evolution evaluation, for the limited synthetic evidence.
+
+Keep the current canonical coordinator and reference transitions. Test the following on the same eligible origins, legal current action and hold alternative, player outcome paths and lineup objective.
 
 | Arm | Future intervention | Main risk |
 |---|---|---|
@@ -56,7 +58,7 @@ Research proposal only. Keep the current canonical coordinator and reference tra
 | B | Replay explicit essential acquisitions. Separately label the proposed market variant with finite menus, bid, drop and priority rules | Demand, target and activity assumptions compound. Menu truncation can change the winner. |
 | C | Estimate a joint distribution of changes in feasible starting value, depth and replacement supply conditional on prior state | Independent team shocks violate exclusivity. Restrict to aggregate diagnostic targets without player settlement. |
 | D | Allocate finite opportunity units by position, eligibility set, quality and release window, with joint demand and path-local budgets | Latent slots may invent eligibility, hide a drop or duplicate an NFL outcome. |
-| Hybrid | Keep exact actions through the next known window, then use D to screen demand and resolve scarce wins to unique eligible player IDs before scoring | Extra matching cost and discontinuity at the handoff. Test several fixed cutovers. |
+| E (hybrid) | Keep exact actions through the next known window, then use D to screen demand and resolve scarce wins to unique eligible player IDs before scoring | Extra matching cost and discontinuity at the handoff. Test several fixed cutovers. |
 
 At information time t, condition on known injuries, roster vacancies, bye schedule, observed role or snap changes, prior activity, remaining resources and supply. Estimate generalized participation and conditional need by league context. Compare pooled activity against no personalization on held-out leagues before adding manager effects. Prediction of another manager's demand is separate from optimal advice. Never condition on the next realization. Reveal a breakout or injury only after the simulated observation window. A change to a future hidden score must leave all earlier requests identical. NFL role trajectories already price workload. Estimate acquisition effects relative to the same evolving owned players to avoid adding that gain twice.
 
