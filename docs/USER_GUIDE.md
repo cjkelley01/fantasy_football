@@ -61,7 +61,7 @@ Use a trusted local Windows machine, PowerShell 5.1 or 7, Git, a private writabl
 
    Wait for the healthy printed URL, normally `http://127.0.0.1:8000/`. Open that URL yourself if the browser does not open. Ordinary use needs no Vite development server.
 
-Keep the service on loopback. Public hosting, proxies/port forwarding and untrusted shared-machine access are unsupported; local origin checks are not user authentication. Use [safe shutdown](#safe-shutdown-and-recovery) rather than stopping an unknown process.
+Keep the service on loopback. The only supported proxy design for this package is the opt-in [private website](#private-https-website). Public hosting, other proxies, port forwarding and untrusted shared-machine access are unsupported. Local origin checks are not user authentication. Use [safe shutdown](#safe-shutdown-and-recovery) rather than stopping an unknown process.
 
 For an existing installation, optional `.\scripts\setup-local.ps1 -VerifyOnly` checks the prepared environment/assets and creates output directories; it does not install/build or prove a clean installation. Repeating ordinary setup reinstalls/rebuilds without deleting SQLite data. Close your own Vite processes normally first. Custom `-PythonLauncher`/`-VirtualEnvironment` setup and matching start `-PythonExecutable` are explained in [CONTRIBUTING](../CONTRIBUTING.md#development-environment-and-checks).
 
@@ -797,3 +797,170 @@ No authority, automated collection or intended-host operation is approved here.
 Include registration_sha256 in the independent authority configuration. Supply registration and registration_signature with the signed v2 commitment. Freeze the population protocol separately and require the registered digest to reference it. A signature cannot establish that an authority actually enforced pregame timing or unique enrollment. Keep collection disabled pending review.
 
 Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.
+
+## Private HTTPS website
+
+**Deployment requires the reviewed private-access build and a supervised
+server change.** Release 66167bee alone does not implement this feature.
+Leave both WAR_ROOM_SERVE variables absent for normal local use. No router
+or Windows inbound port opening is needed. Keep the server on loopback.
+Use [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
+only. Never point a proxy at the local operator port 8000.
+
+Charles and Timmy each need a separate, approved, signed-in Tailscale
+user device. Both can select any manager, use analyses and read all saved
+leagues and results. Manager preference belongs to each browser. There is
+no separate FantasyOS account, run ownership or per-manager privacy.
+Do not enable sharing unless this entire store and archive are appropriate
+for both. Keep the server and its service configuration under administrator
+control. Untrusted local users are outside this design.
+
+### Tailnet policy before publication
+
+Keep a working local console or independently verified Charles-only
+administration path. Save the current policy and Serve settings privately.
+Use a normal member role for Timmy, without admin rights or a Windows
+account. Enable MagicDNS and HTTPS certificates. The machine DNS name
+can appear in public certificate transparency logs. Do not enable public
+ingress. Inspect the intended server locally using PowerShell.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$node = tailscale status --json | ConvertFrom-Json
+if ($LASTEXITCODE -or $node.BackendState -ne 'Running') { throw 'Check Tailscale' }
+$site = $node.Self.DNSName.TrimEnd('.').ToLowerInvariant()
+$node.Self.TailscaleIPs
+"https://$site/"
+tailscale serve status
+Get-Service Tailscale
+```
+
+Confirm this is FantasyOS-Server. Stop if HTTPS 443 already serves something
+else, any public ingress exists or another proxy targets the application.
+In the tailnet policy editor combine the following fragment with existing
+unrelated entries. Substitute the server's actual Tailscale IPv4 and IPv6
+and both actual email logins. These are examples only. Never replace the
+whole policy with this fragment. See [grant syntax](https://tailscale.com/docs/reference/syntax/grants)
+and [policy tests](https://tailscale.com/docs/reference/syntax/policy-file).
+
+```json
+{
+  "hosts": {
+    "fantasyos-v4": "100.100.123.123",
+    "fantasyos-v6": "fd7a:115c:a1e0::1234"
+  },
+  "grants": [
+    {
+      "src": ["charles@example.com", "timmy@example.com"],
+      "dst": ["fantasyos-v4", "fantasyos-v6"],
+      "ip": ["tcp:443"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "timmy@example.com",
+      "accept": ["fantasyos-v4:443", "fantasyos-v6:443"],
+      "deny": ["fantasyos-v4:22", "fantasyos-v4:3389", "fantasyos-v4:445",
+               "fantasyos-v4:5985", "fantasyos-v4:5986", "fantasyos-v4:8000",
+               "fantasyos-v4:18080", "fantasyos-v6:22", "fantasyos-v6:3389",
+               "fantasyos-v6:445", "fantasyos-v6:5985", "fantasyos-v6:5986",
+               "fantasyos-v6:8000", "fantasyos-v6:18080"]
+    }
+  ]
+}
+```
+
+Rules are additive. The deny entries above are assertions only. Before
+inviting Timmy, remove or narrow every overlapping permissive ACL, grant,
+default allow-all, group membership, subnet route permission and SSH rule
+that grants him other access. Limit other users' access to this server too.
+Preserve needed administration separately for Charles only. Review effective
+access for both address families, including UDP and any alternate interfaces.
+Require the policy tests to pass. Keep Windows firewall and sign-in controls
+restrictive on LAN and other networks. Tailnet rules cannot protect those paths.
+
+### Supervised start
+
+Use the approved installation, rebuilt frontend and existing protected
+server launcher environment. Verify the installed Python environment
+contains the locked psutil dependency and the new private_access module.
+Keep the old installation, runtime identity and verified paired backup.
+Use absolute paths from the existing operator inventory. The commands below
+assume $App, $Python, $Database, $Logs and $Runtime refer to the approved
+paths. Retain the server launcher's existing history, manager, league and
+protected credential settings. Do not put credentials in these commands.
+Use the existing authenticated stop before changing modes. Starting over
+an already running instance can reuse its old configuration.
+
+```powershell
+Set-Location -LiteralPath $App
+& $Python -B -c "import psutil, fantasy_football.app.private_access as p; print(psutil.__version__, p.__file__, p.service_pid())"
+if ($LASTEXITCODE) { throw 'Verify candidate and service identity' }
+$env:WAR_ROOM_SERVE_HOST = $site
+$env:WAR_ROOM_SERVE_USERS = 'charles@example.com,timmy@example.com'
+$env:WAR_ROOM_AUTO_REFRESH = 'false'
+$env:WAR_ROOM_AUTO_BASELINE = 'false'
+.\scripts\start-local.ps1 -NoBrowser -Port 8000 -PythonExecutable $Python -Database $Database -LogDirectory $Logs -RuntimeDirectory $Runtime
+$owned = @(Get-NetTCPConnection -State Listen -LocalPort 8000,18080)
+if ($owned.Count -ne 2 -or @($owned | Where-Object LocalAddress -ne '127.0.0.1').Count -or
+    @($owned.OwningProcess | Sort-Object -Unique).Count -ne 1) { throw 'Unexpected listener ownership' }
+```
+
+Verify authenticated local health, launcher PID, expected release, database
+and absence of automatic work. A direct GET to http://127.0.0.1:18080/
+must return 403. Set both private variables in the protected launch
+environment for future operator starts only after verification. Do not
+store them in the frontend or rely on the application's dotenv parser.
+Use a supervised foreground trial on the server.
+
+```powershell
+tailscale serve --https=443 http://127.0.0.1:18080
+```
+
+Confirm the displayed URL equals the HTTPS bookmark printed above.
+Both clients should load that same URL, select different managers, see the
+same saved league and retain separate preferences after reload. Verify
+approved analysis submission and result retrieval. Check that the private
+health and refresh profile URLs return 403, delete and cancel are unavailable,
+and manager selection never changes permissions. Verify a third identity
+and an off-tailnet device cannot reach the site. Confirm Timmy cannot reach
+22, 3389, 445, 5985, 5986, 8000 or 18080. Test revocation and restoration,
+then an authenticated restart and identical data. If identity forwarding
+fails, stop. Never relax the allowlist or trust a manually injected header.
+
+After a successful trial, Ctrl+C stops foreground Serve. For a persistent
+bookmark use the [background mode](https://tailscale.com/docs/reference/tailscale-cli/serve)
+only on the approved server. Keep port 18080 reserved exclusively for
+FantasyOS. Disable the proxy before stopping the backend or changing builds.
+
+```powershell
+tailscale serve --bg --https=443 http://127.0.0.1:18080
+if ($LASTEXITCODE) { throw 'Serve failed' }
+tailscale serve status
+"https://$site/"
+```
+
+### Disable private access
+
+For immediate revocation remove the affected tailnet grant and stop the
+specific Serve listener. Do not reset unrelated Serve configurations.
+For a foreground trial use Ctrl+C. For the background configuration use
+
+```powershell
+tailscale serve --bg --https=443 off
+if ($LASTEXITCODE) { throw 'Verify Serve removal before stopping the application' }
+tailscale serve status
+```
+
+Confirm HTTPS access is gone. Remove both private variables from the protected
+launcher and current shell, then restart locally with the original arguments.
+
+```powershell
+.\scripts\stop-local.ps1 -RuntimeDirectory $Runtime
+Remove-Item Env:WAR_ROOM_SERVE_HOST, Env:WAR_ROOM_SERVE_USERS -ErrorAction SilentlyContinue
+.\scripts\start-local.ps1 -NoBrowser -Port 8000 -PythonExecutable $Python -Database $Database -LogDirectory $Logs -RuntimeDirectory $Runtime
+```
+
+Verify only the original local listener remains, health identity matches,
+and the private URL is unreachable. Removing website access does not erase
+copies already downloaded to authorized browsers.

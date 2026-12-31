@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import os
+import socket
 import sys
 from collections.abc import Sequence
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Event, Thread
 
@@ -42,6 +44,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     from fantasy_football.cgl_history import CglHistoryError, load_cgl_history
     from fantasy_football.cgl_managers import CglManagerError, load_manager_crosswalk
 
+    from .private_access import SERVE_PORT, BrowserBoundary, PrivateSite, service_pid
+
+    try:
+        site = PrivateSite.configured(os.environ, args.port)
+    except ValueError as error:
+        parser.error(str(error))
+    if site:
+        if sys.platform != "win32":
+            parser.error("Private Serve requires the Windows Tailscale service")
+        try:
+            import psutil
+        except ImportError:
+            parser.error("Private Serve requires the locked psutil dependency")
+        try:
+            service_pid()
+        except (OSError, psutil.Error):
+            parser.error("Cannot verify the running Windows Tailscale service")
+
     manager_crosswalk = None
     crosswalk_path = os.environ.get("WAR_ROOM_MANAGER_CROSSWALK")
     if crosswalk_path is not None:
@@ -77,7 +97,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         history=history,
         manager_crosswalk=manager_crosswalk,
     )
-    configuration = uvicorn.Config(app, host=LOOPBACK_HOST, port=args.port)
+    configuration = uvicorn.Config(
+        BrowserBoundary(app, site, args.port), host=LOOPBACK_HOST, port=args.port,
+        proxy_headers=False, access_log=site is None,
+    )
     server = uvicorn.Server(configuration)
     watcher_stop = Event()
 
@@ -101,7 +124,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         watcher.start()
     try:
-        server.run()
+        if site is None:
+            server.run()
+        else:
+            with ExitStack() as stack:
+                listeners = []
+                for port in (args.port, SERVE_PORT):
+                    listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+                    listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                    listener.bind((LOOPBACK_HOST, port))
+                    listeners.append(listener)
+                server.run(sockets=listeners)
     finally:
         watcher_stop.set()
         if watcher is not None:

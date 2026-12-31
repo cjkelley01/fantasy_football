@@ -1600,6 +1600,46 @@ settlement or advancement. See DATA, Complete season evidence and execution peri
 
 ### Local request and static-file boundary
 
+#### Opt-in private Serve ingress v1
+
+The shipped default remains the local listener only. The Windows server
+reads WAR_ROOM_SERVE_HOST and WAR_ROOM_SERVE_USERS from its launch
+environment together. Require a single lowercase machine.tailnet.ts.net
+name and comma-separated distinct lowercase email logins. Reject partial
+configuration, unsupported platforms, unavailable service identity and
+a collision with the reserved private port 18080. The server supplies
+two exclusive IPv4 loopback sockets to one Uvicorn worker and one FastAPI
+lifespan when enabled. Proxy-header interpretation is off. There is one
+background coordinator and store pair. Access logs are off in shared mode.
+
+[BrowserBoundary](../src/fantasy_football/app/private_access.py) classifies
+by the actual receiving socket and client IP. The local port rejects proxy
+headers and retains its original private launcher contract. For every shared
+request, check the only matching established outbound TCP tuple in the
+Windows owner table against the running Tailscale service PID before and
+after enumeration. Missing or ambiguous ownership denies access. Only that
+service may assert the single allowed Tailscale-User-Login. Require the
+configured Host and X-Forwarded-Host plus HTTPS X-Forwarded-Proto. Match
+every supplied Origin exactly to https:// followed by the configured name.
+Require Origin and application/json on POST. No cross-origin API or WebSocket.
+Only after these checks strip proxy, auth, cookie and Origin headers and
+pass a normalized local Host to the existing application. The first matched
+route template and HTTP method must be explicitly listed. GET serves the
+SPA, built assets, shared history, snapshots, managers and run evidence.
+POST permits analysis and run submissions. Deny refresh, launcher health,
+cancellation, deletion and unknown APIs. Shared responses prohibit caching
+and framing. The frontend hostname check suppresses operator controls only.
+
+This trusts Windows service ownership, the installed Serve proxy, its
+header sanitization and the tailnet policy together. No untrusted processes
+or other forwarding services are permitted on this host. A local operator
+retains local access. Both website members may see every exposed league
+and retained result and consume shared analysis capacity. Only enable for
+a store approved for both people. No app sessions, tenant isolation or
+per-manager permissions. See [operator steps](USER_GUIDE.md#private-https-website).
+
+#### Local application contract
+
 [server.py](../src/fantasy_football/app/server.py) binds 127.0.0.1, with no public-host option. [HTTP middleware](../src/fantasy_football/app/http.py) restricts Host to supported loopback names plus testserver for injected tests. For state-changing requests with an Origin, only http/https with localhost/127.0.0.1/::1 hostname is accepted; origin-less native clients are allowed. This is not remote user authentication, TLS, a sandbox or protection from another process on the trusted local machine. CORS is not the boundary. Public/multi-user hosting, port forwarding and untrusted shared-machine deployment remain unsupported.
 
 Static serving requires a validated built index/assets tree. Asset paths resolve beneath the assets root and must name files; traversal/symlink escape is rejected. Unknown API paths, extension-bearing resources and dotfile navigation do not receive SPA success. The application does not expose arbitrary repository/source/private files. [HTTP API, DTOs and evolution](#http-api-dtos-and-evolution) retains the exact route/schema/query/error behavior; no broader strict-query or authentication guarantee is inferred from this confinement.

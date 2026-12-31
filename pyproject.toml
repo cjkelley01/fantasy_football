@@ -19,6 +19,7 @@ app = [
     "fastapi>=0.115,<0.116",
     "uvicorn>=0.34,<0.35",
 ]
+private-serve = ["psutil>=7,<8"]
 test = [
     "httpx>=0.28,<1",
     "psutil>=7,<8",

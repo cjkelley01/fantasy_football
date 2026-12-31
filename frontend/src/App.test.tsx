@@ -1,3 +1,4 @@
+import * as browserMode from "./privateBrowser";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -1206,4 +1207,16 @@ test("league outlook opens a manager perspective and preserves it on reload with
   render(<App/>);
   expect(await screen.findByRole("combobox",{name:"Manager perspective"})).toHaveValue(JSON.stringify(["third",3]));
   expect(fetch.mock.calls.filter(([url,init])=>init?.method==="POST" && /analyses|\/runs/.test(String(url)))).toEqual([]);
+});
+
+test("private website loads shared snapshots without launcher or refresh requests",async()=>{
+  const mode=vi.spyOn(browserMode,"privateBrowser","get").mockReturnValue(true);
+  try {
+    const calls=mockApi();
+    render(<App/>);
+    await screen.findByRole("heading",{name:snapshot.league_name!});
+    expect(screen.getByText("Private league website")).toBeVisible();
+    expect(screen.queryByRole("button",{name:"Refresh ESPN league"})).not.toBeInTheDocument();
+    expect(calls.mock.calls.some(([url])=>/\/(health|refresh)/.test(String(url)))).toBe(false);
+  } finally {mode.mockRestore()}
 });

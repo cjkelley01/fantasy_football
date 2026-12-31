@@ -1,3 +1,4 @@
+import {privateBrowser} from "./privateBrowser";
 import {useEffect,useMemo,useState} from "react";
 import {api} from "./lib/api";
 import {OpportunityExplorer} from "./OpportunityExplorer";
@@ -68,7 +69,7 @@ export function SavedTransactionEvidence({runId,active,back}:{
         <dt>Execution build</dt><dd>{evidence.run.build.build_revision ?? "Revision unavailable"} / {evidence.run.build.package_version}</dd>
       </dl></details>
       {isPending(evidence.run) ? <><p role="status">Analysis {evidence.run.status.replaceAll("_"," ")}. You can leave and reopen this link.</p>
-        {evidence.run.mixed_plan && <button type="button" disabled={cancelling||evidence.run.status==="cancel_requested"} onClick={()=>void cancel()}>Cancel saved analysis</button>}</> :
+        {!privateBrowser && evidence.run.mixed_plan && <button type="button" disabled={cancelling||evidence.run.status==="cancel_requested"} onClick={()=>void cancel()}>Cancel saved analysis</button>}</> :
         evidence.run.status!=="completed" || !evidence.run.result_available ?
           <p role="status">{evidence.run.error_message ?? `Analysis ${evidence.run.status}. No saved result is available.`}</p> :
         evidence.run.run_type==="action_search"
