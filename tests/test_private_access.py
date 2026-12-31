@@ -78,6 +78,61 @@ def test_socket_ownership(monkeypatch):
     assert not access.from_service(src, dst)
 
 
+def test_windows_supervised_daemon_ownership(monkeypatch):
+    src, dst = ("127.0.0.1", 32123), ("127.0.0.1", 18080)
+    path = r"C:\Program Files\Tailscale\tailscaled.exe"
+    parent = SimpleNamespace(
+        pid=20,
+        exe=lambda: path,
+        create_time=lambda: 100,
+        username=lambda: "NT AUTHORITY\\SYSTEM",
+        is_running=lambda: True,
+    )
+    child = SimpleNamespace(
+        pid=21,
+        exe=lambda: path.lower(),
+        ppid=lambda: 20,
+        create_time=lambda: 101,
+        username=parent.username,
+        is_running=lambda: True,
+    )
+    row = SimpleNamespace(laddr=src, raddr=dst, status="ESTABLISHED", pid=21)
+    monkeypatch.setattr(access, "service_pid", lambda: 20)
+    monkeypatch.setattr(psutil, "net_connections", lambda kind: [row])
+    monkeypatch.setattr(psutil, "Process", lambda pid: {20: parent, 21: child}[pid])
+    assert access.from_service(src, dst)
+
+    for key, value in [
+        ("exe", lambda: r"C:\Temp\tailscaled.exe"),
+        ("ppid", lambda: 99),
+        ("create_time", lambda: 99),
+        ("username", lambda: "other"),
+        ("is_running", lambda: False),
+    ]:
+        original = getattr(child, key)
+        setattr(child, key, value)
+        assert not access.from_service(src, dst)
+        setattr(child, key, original)
+
+    parent.is_running = lambda: False
+    assert not access.from_service(src, dst)
+    parent.is_running = lambda: True
+
+    def unavailable():
+        raise psutil.AccessDenied()
+
+    original = child.exe
+    child.exe = unavailable
+    assert not access.from_service(src, dst)
+    child.exe = original
+    monkeypatch.setattr(psutil, "net_connections", lambda kind: [row, row])
+    assert not access.from_service(src, dst)
+    monkeypatch.setattr(psutil, "net_connections", lambda kind: [row])
+    ids = iter([20, 22])
+    monkeypatch.setattr(access, "service_pid", lambda: next(ids))
+    assert not access.from_service(src, dst)
+
+
 @pytest.fixture
 def snapshot():
     return _scenario_snapshot()
