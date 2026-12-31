@@ -1,5 +1,6 @@
 """Opt-in Windows Serve listener. Never use forwarded identity on the local API."""
 
+import ntpath
 import re
 from dataclasses import dataclass
 
@@ -111,8 +112,25 @@ def service_pid():
     return pid
 
 
+def _verified_daemon_child(service, owner_pid):
+    """Windows Tailscale supervises a direct child of the same executable."""
+    import psutil
+
+    child = psutil.Process(owner_pid)
+    parent_path = ntpath.normcase(service.exe())
+    return (
+        ntpath.basename(parent_path) == "tailscaled.exe"
+        and ntpath.normcase(child.exe()) == parent_path
+        and child.ppid() == service.pid
+        and child.create_time() >= service.create_time()
+        and child.username().casefold() == service.username().casefold()
+        and child.is_running()
+        and service.is_running()
+    )
+
+
 def from_service(client, server):
-    """Match the outbound half of this live TCP connection to the Windows SCM PID."""
+    """Match the live outbound TCP owner to the SCM service or its daemon child."""
     import psutil
 
     try:
@@ -124,7 +142,12 @@ def from_service(client, server):
             and row.raddr == server
             and row.status == psutil.CONN_ESTABLISHED
         ]
-        return owners == [pid] and service_pid() == pid
+        if len(owners) != 1 or not owners[0]:
+            return False
+        owner = owners[0]
+        if owner != pid and not _verified_daemon_child(psutil.Process(pid), owner):
+            return False
+        return service_pid() == pid
     except (OSError, psutil.Error):
         return False
 
