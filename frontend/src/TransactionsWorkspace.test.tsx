@@ -885,3 +885,12 @@ test("submits only the selected exact mixed branch and passively reopens its ret
   expect(screen.getByText(/Achieved mixed-plan precision: unverified/)).toBeVisible();
   expect(writes()).toHaveLength(1);
 });
+
+test("a postseason continuation block retains its own acquisition explanation",()=>{
+  const detail="Prior playoff advancement has not been verified.";
+  render(<AcquisitionWorkspace snapshot={{...snapshot,capabilities:[
+    {capability:"season_simulation",status:"unsupported",source_id:null,detail},
+  ]}} team={2} openResult={vi.fn()}/>);
+  expect(screen.getByText(detail)).toBeVisible();
+  expect(screen.queryByText(/requires a supported full-week start/)).not.toBeInTheDocument();
+});

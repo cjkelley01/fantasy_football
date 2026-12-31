@@ -287,7 +287,11 @@ def test_documented_composition_example_reaches_the_same_weekly_resolver_once():
         partial_week=MonteCarloPartialWeekInput(partial.evidence, partial.lineup),
     )
     with pytest.raises(
-        MonteCarloError, match="requires completed-fixed or unstarted players"
+        MonteCarloError,
+        match=(
+            r"^invalid path 0: In-progress sampling requires canonical "
+            r"live scoring evidence for players \[2\]\.$"
+        ),
     ):
         run_monte_carlo_path(snapshot, config, NoSampling(), 0)
 
@@ -310,6 +314,11 @@ def test_unstarted_adapter_preserves_replay_and_future_week_policy():
         item.startswith("partial_week:v1:")
         for item in integrated.configuration_provenance
     )
+    # Preserve the original three-field value identity for unstarted players.
+    assert all(
+        v.projected_final_points is None and v.sampled_final_points is None
+        for v in partial.values
+    )
     identity_payload = {
         "evidence": partial_week_to_json(partial.evidence),
         "lineup": sorted(
@@ -317,7 +326,14 @@ def test_unstarted_adapter_preserves_replay_and_future_week_policy():
             key=lambda item: item["player_id"],
         ),
         "values": sorted(
-            (asdict(item) for item in partial.values),
+            (
+                {
+                    "player_id": v.player_id,
+                    "unstarted_realized_points": v.unstarted_realized_points,
+                    "approved_remaining_points": v.approved_remaining_points,
+                }
+                for v in partial.values
+            ),
             key=lambda item: item["player_id"],
         ),
         "history": sorted(

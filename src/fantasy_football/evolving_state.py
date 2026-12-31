@@ -555,6 +555,7 @@ def initialize_evolving_state(
     matchup_acquisition_counts: dict[int, int] | None = None,
     ir_eligibility_evidence: tuple[IREligibilityEvidence, ...] = (),
     _allow_observed_bench_overflow: bool = False,
+    modeled_market_order: tuple[int, ...] | None = None,
 ) -> EvolvingLeagueState:
     validate_snapshot(snapshot)
     if snapshot.schema_version < TRANSACTION_SCHEMA_MIN_VERSION:
@@ -566,8 +567,18 @@ def initialize_evolving_state(
         _fail("evolving transaction state requires a published source snapshot ID")
     priorities = sorted(snapshot.teams, key=lambda item: item.waiver_priority or 0)
     if any(item.waiver_priority is None for item in priorities):
-        _fail("waiver priority is missing for one or more teams")
-    queue = tuple(item.team_id for item in priorities)
+        if (
+            modeled_market_order is None
+            or snapshot.rules.acquisition.acquisition_type == "WAIVERS_TRADITIONAL"
+            or len(modeled_market_order) != len(priorities)
+            or set(modeled_market_order) != {item.team_id for item in priorities}
+        ):
+            _fail("waiver priority is missing for one or more teams")
+        queue = modeled_market_order
+    else:
+        if modeled_market_order is not None:
+            _fail("modeled market order cannot replace observed priority")
+        queue = tuple(item.team_id for item in priorities)
     owned = {item.player_id for item in snapshot.roster_entries}
     availability = []
     status_map = {
@@ -605,6 +616,7 @@ def initialize_evolving_state(
         tuple(sorted(ir_eligibility_evidence, key=lambda item: (item.player_id, item.scoring_week))),
         (),
         ("snapshot_frozen_undroppable_v1", "weekly_transaction_window_v1")
+        + (("explicit_modeled_market_order_v1",) if modeled_market_order is not None else ())
         + (overflow_assumptions(snapshot) if _allow_observed_bench_overflow else ()),
     )
     validate_evolving_state(state, snapshot)
@@ -1111,15 +1123,25 @@ def acquisition_blocking_ir_players(
 
 
 def apply_successful_waiver_priority(
-    state: EvolvingLeagueState, snapshot: LeagueSnapshot, *, team_id: int
+    state: EvolvingLeagueState,
+    snapshot: LeagueSnapshot,
+    *,
+    team_id: int,
+    assumption_id: str = "successful_traditional_claim_moves_to_last",
 ) -> EvolvingLeagueState:
     validate_evolving_state(state, snapshot)
+    if assumption_id not in (
+        "successful_traditional_claim_moves_to_last",
+        "modeled_faab_rolling_tiebreak_v1",
+    ):
+        _fail("unsupported priority movement assumption")
     before = state.current_waiver_priority
     if team_id not in before:
         _fail(f"unknown waiver-priority team {team_id}")
     record = _successful_waiver_record(
         len(state.ledger) + 1, state.scoring_week, state.cycle_id, before, team_id,
     )
+    record = replace(record, assumption_ids=(assumption_id,))
     result = replace(
         state, current_waiver_priority=record.priority_after,
         ledger=state.ledger + (record,),

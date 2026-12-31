@@ -115,3 +115,14 @@ test("pairs displayed precision targets with their original wire fractions",asyn
   await user.click(submit);
   expect(submitted).toHaveLength(4);
 });
+
+test("a supported weekly boundary cannot authorize blocked season execution",async()=>{
+  const user=userEvent.setup();
+  const detail="Prior playoff advancement has not been verified.";
+  render(<SimulationCenter snapshot={{...snapshot,capabilities:[{capability:"season_simulation",status:"unsupported",source_id:null,detail}]}}
+    runs={[]} openResult={vi.fn()} onRunsChange={vi.fn()}/>);
+  expect(screen.getByText(detail)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Submit baseline"})).toBeDisabled();
+  await user.click(screen.getByRole("button",{name:"Action search"}));
+  expect(screen.getByRole("button",{name:"Submit action search"})).toBeDisabled();
+});

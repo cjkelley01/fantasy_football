@@ -46,6 +46,28 @@
   - [Coverage, precision and ranking conditions](#coverage-precision-and-ranking-conditions)
   - [Evidence and remaining decision limits](#evidence-and-remaining-decision-limits)
 
+## Future roster evolution study
+
+A through E remain experimental. Exact current moves require named legal actions. Generalized future evolution need not predict individual bids, targeted acquisitions or reaction speed. Require league-specific restrictions, eligibility, waiver ordering, FAAB and release into subsequent free agency where applicable. Withhold unsupported modes. See VALIDATION, Roster evolution evaluation, for the limited synthetic evidence.
+
+Keep the current canonical coordinator and reference transitions. Test the following on the same eligible origins, legal current action and hold alternative, player outcome paths and lineup objective.
+
+| Arm | Future intervention | Main risk |
+|---|---|---|
+| A | Freeze acquisitions, evolve availability and legal lineups for owned players | Empty positions persist. Flag origins requiring mandatory moves as unsupported for A. |
+| B | Replay explicit essential acquisitions. Separately label the proposed market variant with finite menus, bid, drop and priority rules | Demand, target and activity assumptions compound. Menu truncation can change the winner. |
+| C | Estimate a joint distribution of changes in feasible starting value, depth and replacement supply conditional on prior state | Independent team shocks violate exclusivity. Restrict to aggregate diagnostic targets without player settlement. |
+| D | Allocate finite opportunity units by position, eligibility set, quality and release window, with joint demand and path-local budgets | Latent slots may invent eligibility, hide a drop or duplicate an NFL outcome. |
+| E (hybrid) | Keep exact actions through the next known window, then use D to screen demand and resolve scarce wins to unique eligible player IDs before scoring | Extra matching cost and discontinuity at the handoff. Test several fixed cutovers. |
+
+At information time t, condition on known injuries, roster vacancies, bye schedule, observed role or snap changes, prior activity, remaining resources and supply. Estimate generalized participation and conditional need by league context. Compare pooled activity against no personalization on held-out leagues before adding manager effects. Prediction of another manager's demand is separate from optimal advice. Never condition on the next realization. Reveal a breakout or injury only after the simulated observation window. A change to a future hidden score must leave all earlier requests identical. NFL role trajectories already price workload. Estimate acquisition effects relative to the same evolving owned players to avoid adding that gain twice.
+
+For D test a shared inventory with unique units and an eligibility mask per unit. Multi-position eligibility is one unit. For each authorized event release eligible inventory, then submit feasible requests from the same visible state. Resolve zero or one winner per unit in league order. For FAAB sample willingness conditional on remaining budget, enforce bid floors and affordability and apply the exact tie rule. Debit only successful awards. Apply reverse-standings resets at specified boundaries or rotate successful rolling claims. Use an explicit comparator for any other supported order. If clearing price, precedence or contingent bids affect legality, retain exact bids and queues. Remove awards, release only eligible unclaimed units to ordered free agency, quarantine drops until their release and carry continuous waivers to the next process. Daily windows within a week require ordered events. Never collapse a window across a lock. Limit season and period counts, positions, IR and capacity after each atomic drop/add. Reject unknown rules.
+
+Conservation checks per path require closing supply equal opening plus eligible releases and new supply minus awards and withdrawals. Closing budgets equal opening plus authorized credits minus charges. One player cannot be held twice or represent both anonymous and named value. If a unit cannot be mapped consistently to one unused player path, withhold player-level points, trade, lineup and bracket output. A synthetic boost to an already optimized score cannot represent flex, correlation or injury substitution.
+
+For today's waiver, trade or draft comparison apply the actual player moves, losses, priority, costs, timing and legal roster constraints first. Pair against doing nothing using identical compatible NFL paths and exogenous market draws keyed by event and opportunity. Recompute competition and feasible choices after divergence. Never force identical winners. Report immediate lineup, weekly result, qualification, title, future starter value, depth, resilience, costs and feasibility separately. Preserve inconclusive and unsupported outcomes without scalar weighting.
+
 ## Analytical framework and objective
 
 ### Experiment, inputs and estimand
@@ -994,6 +1016,16 @@ Progressive evaluation discovers eligible unique states first. A completed initi
 
 M7 owns paired deltas, candidate-versus-leader allocation, all-team championship precision and Progressive Inference Coverage. Reuse those equations; no new estimator or confidence allocation belongs in search enumeration. A fixed or progressive result must distinguish generation, screening, evaluation, precision and ranking status. Report requested/effective budgets and actual exposure. Path budgets in current orchestration are **per state**, not total baseline-plus-all-state work; nominal deadlines are checked at safe boundaries and expensive active calls can overrun. Bounded generation/indexing does not mean constant total memory or concurrent statistical evaluation before discovery completes. Exact queues/index/export/checkpoint protocols remain in [orchestration](TECHNICAL_REFERENCE.md#preflight-bounded-execution-and-trusted-indexing), not a new scheduler here.
 
+## Postseason continuation boundary
+
+Intersect each ordered season period with the inclusive execution horizon,
+discard empty intersections and retain original round numbers. This projection
+does not shorten a league round. Withhold continuation after any postseason
+week falls before the horizon until actual advancement and any accumulated
+scores are supported. Never seed from current standings to replace played
+rounds. A finished last week has no future paths. All existing live boundary,
+standings, lineup and scoring prerequisites still apply.
+
 ## Decision evaluation, ranking and limitations
 
 M8 constructs and completes hypothetical actions; M9 interprets their season consequences. Legality, proxy value, probability estimate, precision and real-world desirability are separate claims. [Action search](METHODOLOGY.md#fixed-versus-progressive-evaluation-and-coverage), [paired inference](METHODOLOGY.md#paired-comparisons-and-probability-units) and [research promotion](VALIDATION.md#independent-component-specific-promotion) remain current owners. This chapter introduces no acceptance probability, action policy or statistical guarantee.
@@ -1185,3 +1217,26 @@ absolute settled margin rule, including ties, with no claim of historical
 league selection. Historical manager comparisons use verified team-season
 membership, co-owner disclosure and record rates; no cross-era scoring
 normalization or franchise identity inference is authorized.
+
+
+### Configurable redraft market research
+
+The shared offline market separates bounded manager choice, explicit market
+resolution and persistent ownership. Traditional priority uses the existing
+rolling order; modeled FAAB uses descending bid with an explicit fixed or
+rolling priority tiebreak and charges successful legal acquisitions only.
+Free agency uses supplied arrival order. Exact player-processing order,
+reviewed raw mode mapping, waiver processing policy and balances are explicit
+inputs. Roster legality and atomic add/drop transitions use the existing
+evolving state. Manager choice compares legal optimized weekly lineups and
+replacement-adjusted future roster valuation; missing projections withhold
+resolution, incomplete bounded coverage withholds selection. No rival behavior
+or transaction acceptance probability is inferred. Production season mechanics
+remain gated to the already accepted traditional contract.
+
+
+### Experimental chronological markets
+
+Explicit modeled markets select active managers only. Weekly nomination uses a fixed candidate budget without consulting elapsed time. Preserve declared sequence for final ties and require global sequence uniqueness per window. Reuse canonical standings, legal lineups, timing, scoring and bracket rules. No production market promotion.
+
+redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.

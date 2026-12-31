@@ -136,6 +136,14 @@ Availability is derived as `effective_projection > 0`. Values are finite, neithe
 | game status if supplied; otherwise scoreboard event id, status.type.name/completed/state; otherwise statsOfficial | Supported explicit status branch is Verified by tests. Actual schedule status field was absent live. Scoreboard exact-ID join supplies scheduled/in-progress/completed status with consistent pre/in/post and completed flags. statsOfficial=true supports completed; false alone -> unknown. Conflicts fail, unknown tokens are not guessed. |
 | repository request capture | SourceReference fields source_id, HTTPS endpoint, view, parameters, retrieved_at_utc and payload_sha256. Retrieval interval bounds requests but is not an ESPN transaction timestamp. AdapterReport retains library context; no invented canonical field for an old proposed dictionary name. |
 
+### Generalized redraft setting evidence
+
+Saved canonical league rules retain authoritative raw acquisition mode, scoring
+IDs/overrides, capacity, division and postseason configuration. Nontraditional
+market interpretation, budgets, arrival sequence and tiebreaks supplied to the
+offline market are modeled assumptions requiring review. They do not authenticate
+ESPN behavior. Unknown scoring components and rules are withheld.
+
 ### Rules and manual authority
 
 | Source/evidence | Consumer boundary (algorithms owned elsewhere) |
@@ -151,6 +159,18 @@ Availability is derived as `effective_projection > 0`. Values are finite, neithe
 `load_manual_rule_config()` allows only audited fillable gaps with exact league/season, rule_id/gap_id/config_key, approved_value, expected_raw_value, approval and HTTPS evidence_url. Validate identity, duplicates, finite structure and agreement with existing ESPN evidence; no manual override of known contradictory facts. File SHA-256 and evidence URL become separate source provenance; original raw interpretation remains. Profile availability is not proof a rule applied. Proposed keys in old M0 reports are not an accepted universal schema. Current browser/CLI rule-path precedence is in USER_GUIDE.
 
 M8.2's retained 2026 evidence had common periods 15/16/17 (weeks 15,16,17-18), championship durations, but no future postseason rows or separate consolation-period field. An audited manual mapping bound the retained periods; retranslation/publish appended a new UUID without another ESPN refresh or changing prior snapshots. These numbers are historical context, not defaults. The source observation is Verified live for the retained response; mapping is separately approved configuration. [M8.2 source record](https://github.com/tdkelley2001/fantasy_football/blob/14fd6dba46cfe5827c0b3da110bfefa4a683b647/docs/M8_2_REAL_LEAGUE_VALIDATION.md) is preserved in immutable Git history; DATA owns this current interpretation, not its old explicit-browser-week recipe or numerical optimization chronology.
+
+## Offline play intake
+
+nfl_play_intake pins the participation receipt and four annual files.
+Preserve attribution and the reviewed CC BY-SA 4.0 restrictions, including
+the NGS to FTN source transition in 2023. No redistribution. Independently
+inventory game/play keys, possession and disjoint team rosters. Require
+semicolon-delimited unique side IDs and exact declared counts. This proposed
+schema is **Verified by tests** only. Actual columns, exceptions and population
+remain **Unverified**. Stop on mismatch. Independently inventory every raw
+regular-season play and the eligible subset before calling reviewed_game.
+A successful filter alone cannot establish coverage.
 
 ## Quality, canonical invariants and immutable publication
 
@@ -247,6 +267,30 @@ invents a real clearance time or supplies strict future IR permission. The
 registered fixture release provider above remains the only affirmative external
 release/strict-IR evidence provider. Its reserved live classification and all
 unsupported source gates remain unchanged.
+
+## Complete season evidence and execution periods
+
+**Verified by tests** on synthetic league GET responses through the espn-api
+get_league JSON boundary (mSettings). The adapter reads scoringPeriodId as
+observed context and settings.scheduleSettings.matchupPeriods as the entire
+calendar. matchupPeriodCount supplies the regular-season cutoff and
+playoffMatchupPeriodLengthByRound supplies declared championship durations.
+No library inference of advancement is used. The source's actual late-season
+shape remains **Unverified**. Period IDs through the cutoff are regular.
+Require the declared count of regular periods through the cutoff,
+unique ordered weeks without internal gaps or overlap, source agreement,
+and full duration agreement where supplied. Missing duration evidence cannot
+establish rounds. Check audited manual consolation periods against this same
+map before intersecting with the stored week window. Preserve the original
+confirmation and round indices. A completed NFL schedule cannot prove official
+fantasy settlement.
+
+**Unsupported** beyond the configured calendar. If the initial league
+scoringPeriodId exceeds the largest configured week, stop before player
+pagination. Translation independently rejects that value even with an earlier
+requested horizon. Live scoring reports the same boundary. Retain the last
+published evidence without clamping, rolling over, or inferring winners.
+Provider behavior after the final period is **Unverified**.
 
 ## Evidence-role register and verification references
 
@@ -482,3 +526,23 @@ digests. The selected week remains fixed even when the league response rolls
 to a new scoring period. The compressed JSON contains raw parsed response
 payloads and stays in ignored local storage. It does not publish a snapshot,
 submit a run or infer a capability from capture timing.
+
+### Prospective checkpoint evidence and settlement preservation
+
+The offline prospective research ledger separately binds reviewed raw schedule,
+enrollment and saved ESPN capture bytes to a checkpoint and forecast manifest.
+The registered cutoff uses the approved weekly/game offsets; authentic capture
+and population review remain external requirements. Store immutable raw bytes
+and canonical manifest identities outside the fantasy league snapshot store.
+Retain protected raw outcome revisions with original scoring identity, final
+settlement and actual kickoff observations and explicit participation/missingness.
+A future live source is admitted only under separate rights, scope and operator
+approval. Existing capture schedules and snapshot authority are unchanged.
+
+
+Protected prospective evidence requires an independently trusted, signed,
+pre-cutoff final commitment and reviewed raw-source/population evidence. Caller
+timestamps and content digests alone establish neither publication time nor
+prospective enrollment. Competing commitments and unresolved terminal settlement
+revisions withhold protected readout. See
+[Trusted prospective commitment](TECHNICAL_REFERENCE.md#trusted-prospective-commitment-and-reusable-statistical-outcomes).

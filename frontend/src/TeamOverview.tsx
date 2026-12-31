@@ -212,7 +212,7 @@ export function supportsCurrentLineup(snapshot:SnapshotSummary,periodId:number|u
   const week=snapshot.first_simulation_week,live=snapshot.live_scoring;
   const periods=snapshot.matchup_periods.filter(period=>period.scoring_weeks.includes(week));
   return periods.length===1 && periods[0].matchup_period_id===periodId &&
-    periods[0].phase!=="postseason" && periods[0].scoring_weeks.length===1 &&
+    (periods[0].phase==="postseason" ? live?.current_week_execution_available===true : periods[0].scoring_weeks.length===1) &&
     live?.current_scoring_period===week && live.supported_simulation_week===week &&
     live.next_fully_unplayed_period===week && !live.partial_week_simulation_required &&
     live.weeks?.some(row=>row.scoring_week===week && row.status==="unplayed")===true;

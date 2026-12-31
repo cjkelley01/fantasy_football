@@ -26,6 +26,12 @@ access retains its own review, privacy and measured-capacity acceptance.
 
 Work in one primary implementation package and, when useful, one bounded parallel evidence or research stream. Freeze stable interfaces before dependent work. Authorize coherent increments with a deliverable, stop condition and risk-based checks. Use targeted regression and one relevant end-to-end smoke for changed behavior, interactive review when a decision view changes materially and independent review for analytical, numerical, architecture, data-integrity or security changes. Reuse accepted evidence and perform comprehensive integration/release verification at the appropriate package exits; do not rerun unchanged suites merely to restate evidence. Keep routine work inside the approved package context. At package exit, record code/build/snapshot identity, available versus unsupported behavior, measured results and any residual risks in the governing documents or PR evidence. No package needs an audit-only cycle where existing evidence already answers the question.
 
+## Provisional manager probability proposal
+
+Separate review required. Experimental results stay private to research. Provisional estimates would be opt-in on private, supported surfaces only, with an explicit model-conditional label, origin, source age, assumptions, denominator, ties, paths, precision scope and unmet targets. Require independent numerical parity, complete compatible inputs, documented model limitations and a preapproved per-task precision and freshness gate. Suppress estimates on structural failures, drift, expired inputs or missed gates. Preserve access to deterministic comparisons. Qualified forecasts retain prospective calibration and release requirements.
+
+Report path sampling uncertainty separately from model misspecification, empirical reliability and sensitivity to injuries, projection revisions and roster evidence. Compare action and hold on matched paths using the distribution of within-path differences. An interval crossing the material decision margin or a direction reversal under plausible input changes yields inconclusive advice. Keep the no-action baseline visible. No automatic recommendation from a provisional probability. Log policy and model versions, monitor prospective outcomes and withdraw on failed audit. Neither display nor a higher ceiling is enabled.
+
 ## Performance and evidence targets for approval
 
 Targets below are provisional package objectives, measured on a pinned CGL Windows reference host plus a lower-resource supported profile. Existing [operational requirements](VALIDATION.md#exact-operational-and-retention-obligations), analytical precision and workload gates remain binding. Report cold and steady runs separately, with sample counts, percentiles, engine/queue/persistence/browser time, paths, precision, CPU and peak process-tree memory. A failed or inconclusive benchmark remains visible.
@@ -463,6 +469,92 @@ enrollment, with frozen coverage, comparators, decision thresholds and rare-tie
 criteria. Any private provisional display, larger path budget or historical
 replay needs its own applicable acceptance and authorization. Advance
 deterministic lineup and supported decision work while this evidence is pending.
+
+### Weekly probability policy review
+
+**Recommendation for independent review.** Keep the current private weekly
+result at level 1. Evaluate a narrow level 2 for one manager's pregame
+fixed-lineup comparison only. The proposed 30 prospective scored CGL week
+groups cannot accrue before July 1. A distinct, explicitly approved claim
+would be needed at level 2. Leave the calibration gate for level 3 intact.
+There is no authorization here to publish, increase exposure, run a study
+or access a protected partition.
+
+| Level | Evidence and permitted claim under the proposal |
+|---|---|
+| 1. Experimental | Private technical evidence only. Current delivery exposes exact identity, exposure and review status. No manager-facing probabilities. |
+| 2. Provisional | Require a signed-off numerical method, precision threshold, compatible pregame inputs, complete fixed exposure, verified retained delivery, private authorization, host performance and a reviewed explanation. Present a conditional model estimate with interval, lineup assumptions, timestamp, provider, path count and explicit lack of predictive calibration. No claim of a reliable edge, elimination, calibrated tie risk or superior decision. Stop display on changed inputs, expired evidence, unsupported semantics or unmet precision. |
+| 3. Empirically qualified | Additionally require a preregistered held-out cohort, independent evaluation, dependence-aware uncertainty, coverage and missingness, accepted calibration and comparator thresholds, rare-event limits and ongoing drift review. Scope approval by provider, scoring, task, population and horizon. Separate tie-specific claims when support is scarce. |
+
+A level 2 decision must specify approved users, expiration, removal criteria,
+minimum exposure, maximum radius, and the exact user-facing claim. Retain
+the proposed simultaneous 0.05 radius as a study target. If the policy or
+evidence fails, report an unavailable dimension, offer deterministic lineup
+and feasibility comparisons and record a blocked launch requirement or
+explicitly agreed fallback. Do not import this proposal into season,
+championship, paired or progressive inference.
+
+**What a decision must disclose**
+
+| Uncertainty | Question and treatment |
+|---|---|
+| Simulation sampling | How precisely did these draws estimate the model's probabilities? Report complete independent path count and simultaneous interval scope. More paths can reduce this error. |
+| Predictive model | Would a different dependence structure, role model or tail assumption change the conclusion? Compare predeclared alternatives under separate evidence grants. |
+| Empirical calibration | Did forecast frequencies match settled pregame outcomes? Use prospective scoring with week-level dependence, coverage and comparator reporting. Repeated draws create no new observed games. |
+| Inputs | Are projections, availability, lock state, scoring and lineups current and complete? Identify cutoff and changes. Withhold unsupported inputs. |
+| Decision difference | How certain is the improvement over doing nothing? Measure paired differences on identical absolute scenarios and account for selection across alternatives. Do not subtract standalone interval endpoints. |
+
+For a weekly win indicator, a paired difference takes values -1, 0 or 1.
+Its variance equals the discordance probability minus the squared mean
+difference. Common paths help when they reduce discordance. A marginal
+interval for a single win rate cannot cover the paired difference by
+assumption. Evaluate a predeclared paired method against an exhaustive
+small-fixture oracle, including identical actions, rare reversals, ties and
+multiple comparisons. Until accepted, show unresolved ordering. Exact legal
+lineup deltas and deterministic scoring on supplied outcomes can answer
+narrower questions now. Study simultaneous exact binomial bounds with a
+family adjustment as an alternative to the distribution-free screen.
+Numerical integration for an assumed continuous score difference would
+require proof that the scoring, rounding, dependence and tie process match.
+It cannot silently replace discrete matchup scoring.
+
+#### Proposed fixed-exposure host study
+
+[PR #309](https://github.com/tdkelley2001/fantasy_football/pull/309)
+introduced the [128-path request and result limits](../src/fantasy_football/app/weekly_matchup_retained.py)
+for one private serial attempt. The generator retains full-horizon work to
+preserve identity. The effective deadline is the smaller of 30 seconds and
+the coordinator budget, checked cooperatively at path boundaries. #323
+removed repeated loading during preparation. No measured optimum or
+calibration claim follows from these engineering limits. Changing the
+constant alone would leave timing, retention, statistical and security
+obligations unresolved.
+
+1. Before execution, register a separate benchmark build and isolated
+   stores, exact authorization, host, revision, model, eligible fixture
+   digests, lineup/lock evidence, seeds, repetitions, stopping limits and
+   primary metrics. Start with synthetic short and long horizons, large
+   player pools and tied/rare-event oracles. Use authentic evidence only
+   with separate approval. Never bypass production admission.
+2. Subject to explicit benchmark authorization, compare 128, 512, 1,000
+   and 4,000 complete serial paths. Approximate proposed simultaneous radii
+   are 0.137, 0.0684, 0.0489 and 0.0245. Compare matching prefixes for
+   identity only. Evaluate separately registered fixed exposures without
+   pooling overlapping paths, selecting the best seed or stopping for
+   favorable precision. Record failure at the current deadline. Larger
+   time or memory budgets and additional workers need separate review.
+3. Predeclare cold and warm runs, idle and foreground contention, and
+   repeated cancellations. Measure submit-to-retained latency and phase
+   costs, peak process-tree memory, storage, health/progress p95, queue
+   fairness, cancellation latency, exact path accounting, restart and
+   reopening. Require reference equality and no partial result on timeout.
+   Report failed attempts, sample counts and all
+   [operational gates](VALIDATION.md#exact-operational-and-retention-obligations),
+   including representative health/progress p95 below 100 ms.
+4. Recommend the smallest exposure meeting both reviewed precision and
+   operational limits across required workloads, or record no qualifying
+   setting. Require separate acceptance of the path limit, presentation,
+   empirical claims and release. Preserve WR-008/019/021/025.
 
 ## 5. Waiver & Trade Intelligence
 

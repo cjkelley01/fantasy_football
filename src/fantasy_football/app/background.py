@@ -874,6 +874,8 @@ class BackgroundRunCoordinator:
 
     def _validate(self, run_type: str, request):
         loaded = self.service._load(request.snapshot)
+        if run_type in {"baseline", "manual_scenario", "action_search"}:
+            self.service._require_season(loaded.snapshot)
         if run_type == "action_search":
             resources = request.resources
             if resources.wall_clock_seconds is None or resources.evaluation_state_limit is None:

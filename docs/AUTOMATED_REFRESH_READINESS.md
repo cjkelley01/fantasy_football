@@ -39,6 +39,42 @@ incomplete candidate rejection, source reread contradictions, deterministic
 replay, and preservation of an existing disposable snapshot.
 [Acceptance checks](VALIDATION.md#offline-settlement-classification-r1)
 
+## FantasyOS-Server release gate
+
+Pin the authoritative merge commit. Confirm it contains the reviewed candidate as an ancestor and compare their trees before staging. Record the exact accepted upstream main commit and tree, build digest, lockfile hashes and rollback revision in the operator receipt. Refuse a moving branch or a mismatch. The six reviewed changes introduce no application dependency lock or SQLite migration. Keep the research decoder outside the application. Verify both prior and candidate recovery imports with their absolute interpreters. Follow USER_GUIDE, Final weeks and release rehearsal, for the offline paired backup, isolated stage, authenticated stop and rollback. Preserve restricted server configuration and protected credential storage separately. Never copy secrets into a build, logs or a recovery report.
+
+After separate live validation approval, allow one operator-initiated read-only ESPN refresh against an isolated staged pair with protected configuration. Keep scheduling, automatic refresh and baseline off. Reconcile league and season, complete ordered calendar, cutoff, byes, actual pairings and round durations against the initial and reconciliation responses and audited manual rules. For the reviewed CGL configuration verify rounds 15, 16 and 17 with the last spanning weeks 17 and 18. Do not impose this shape elsewhere. Reject unverified advancement and missing carry scores. A period after the last configured week must preserve the prior publication without inferring settlement. Verify weekly capability separately.
+
+Confirm one matching publication or an explained refusal, surviving historical identities and unchanged retained runs. Verify health, listener and owning process, stop and restart through the supported launcher, then recheck build, saved identity, archive and absence of automatic work. On failure stop, preserve evidence and restore the previously verified build and coherent pair under operator control. Do not cut over on unexplained data differences.
+
+## Private host rehearsal checklist
+
+Planning only. Before lifecycle integration prepare identity and ACL matrices, signed build inventory, offline recovery fixtures, access tests and a rollback manifest. Do not run against the deployed host without authorization. Use absolute paths from the approved host manifest. Never log credential values.
+
+1. Under the intended operator and service identities record `whoami /all`, `Get-Acl -LiteralPath $Path | Format-List Owner,AccessToString,AreAccessRulesProtected` and `icacls.exe $Path /verify` for each parent, executable, config, store, logs, runtime and backup. ACL syntax alone cannot establish effective access. On isolated fixtures verify service read-only executable/config access and create, read, rename and delete only inside granted writable roots. Require denied read and write canaries for an unrelated principal and denied service modification of code. Stop on unexpected inheritance, reparse points, owner or group access.
+2. Keep loopback only. Review a private TLS gateway with named identity, MFA, revocation, expiry, protected cookies, CSRF defense, origin validation and application checks on league, manager, run and export ownership. Deny anonymous, wrong-manager, spoofed-header and direct backend attempts. Confirm intended browser access without RDP. Gateway access alone cannot establish API authorization.
+3. After approval rehearse an unattended dedicated account with explicit working directory, no interactive login, absolute interpreter and auto actions disabled. Against an isolated fixture use the commands below. Require one listener on loopback, correct revision, PID and launch identity, UI assets and recognized fixture snapshot. A health response alone is insufficient.
+4. Exercise clean shutdown and separately authorized interruption on disposable data. Verify bounded restart, no duplicate writers, interrupted-run accounting, stale lease rejection and no partial promotion. Block retries on uncertain ownership.
+5. Only after publication acceptance rehearse scheduled acquisition using fake inputs first. Require single-flight exclusion, freshness, bounded backoff and a durable failure record. Separately gate baseline admission on compatible evidence, resource and freshness limits. No action on passive browsing.
+6. Quiesce the service and verify no writers, outstanding jobs or leases. Back up both stores to a fresh destination, verify, copy encrypted to independently restricted off-device storage, compare independently held digests and rehearse isolated restore. Verify identifiers, counts and recovery time. Protect configuration separately. Never overwrite the last good pair.
+7. Pin immutable build and dependency hashes, record the prior build and compatible data pair. Stage side by side. On a failed check stop the candidate, select the prior build and its compatible isolated pair and reverify before releasing access. Preserve failed evidence. No in-place downgrade.
+
+```powershell
+$env:WAR_ROOM_AUTO_REFRESH='false'
+$env:WAR_ROOM_AUTO_BASELINE='false'
+.\scripts\start-local.ps1 -NoBrowser -Port $Port -Database $FixtureDb -LogDirectory $Logs -RuntimeDirectory $Runtime -PythonExecutable $Python
+Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/health"
+Get-NetTCPConnection -LocalPort $Port -State Listen
+.\scripts\stop-local.ps1 -RuntimeDirectory $Runtime
+# Separate offline phase after confirmed shutdown
+& $Python -m fantasy_football.app.local_recovery backup $FixtureDb $FixtureRuns $NewBundle
+if ($LASTEXITCODE) { throw 'Backup failed' }
+& $Python -m fantasy_football.app.local_recovery verify $NewBundle
+if ($LASTEXITCODE) { throw 'Verification failed' }
+& $Python -m fantasy_football.app.local_recovery stage-restore $NewBundle $NewRehearsal
+if ($LASTEXITCODE) { throw 'Restore rehearsal failed' }
+```
+
 ## R2 durable offline publication and recovery
 
 R1 was accepted for the December 15 offline replay, including the two
@@ -162,6 +198,75 @@ for one named real forecast with host, resource limits and stop controls.
 Registered observations remain unchanged. Host recovery, authentic
 retained delivery and unattended operation are separate gates. This
 milestone assigns no R7 or R8 definitions.
+
+### Single-manager host design
+
+**For review only.** Direct private browser use without Remote Desktop is a
+[launch requirement](MASTER_PLAN.md#minimum-private-beta-and-broader-2027-objectives).
+Keep the existing loopback listener and Host/Origin policy. No network,
+host, service, scheduled task, collection or run changes are approved by this
+design. Use the existing [operational gates](VALIDATION.md#exact-operational-and-retention-obligations)
+and [private host backlog](BACKLOG.md#private-host-operation).
+
+The operator reports that FantasyOS-Server at fd3b4ba restored 19 snapshots,
+19 canonical documents and 863 source responses, verified both databases,
+restarted offline and authenticated a settings request. The application
+refresh failed during retrieval with a translation error. A separate Week
+17 diagnostic rejected configured period 15. Keep the original publication,
+approved rules and disabled automatic actions. Establish the exact failing
+request before attributing the two errors to one cause. The clean shutdown
+power test leaves unexpected interruption untested.
+
+#### Browser and service boundaries
+
+1. Review one private HTTPS origin reachable only from an approved device
+   and named private network identity. Reject public ingress and direct
+   remote access to the backend. Require application authentication using
+   a reviewed identity provider, strong sign-in, a pinned issuer and audience,
+   and an explicit subject-to-league/manager grant. Separate operator and
+   manager permissions even when one person has both roles.
+2. A proposed gateway terminates TLS and forwards only reviewed routes.
+   The application verifies authenticated session identity for each request,
+   including direct API and retained-link access. Strip client-supplied
+   identity headers. Bind gateway requests to a mutually authenticated
+   channel or verified per-request proof. Accept no ordinary loopback
+   bypass of manager authorization in hosted mode. Keep launcher control
+   and process identity local. The current loopback contract cannot be
+   published by simply rewriting Host or removing Origin. Review an explicit
+   hosted origin contract in TECHNICAL_REFERENCE before implementation.
+3. Require short-lived, revocable server-side sessions, secure HttpOnly
+   same-site cookies, rotation on login, idle and absolute expiry, logout,
+   exact origin and CSRF verification for browser mutations. Deny unknown
+   operations, stale grants, mismatched league/season, foreign requests and
+   non-owned run, cancellation or export access. A perspective selector
+   cannot grant access. Keep credentials, raw evidence, runtime files,
+   shutdown controls and private backups off browser routes.
+4. Demonstrate the intended manager's browser journey with RDP closed.
+   Test denied identity, forged headers, direct API, origin-less writes,
+   stale session, copied retained link, revoked device, expired certificate,
+   unauthorized network and recovered service. Verify authorization failure
+   leaves no job or data mutation. Independently review the actual access
+   path against [OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+   and [session controls](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+#### Operating controls and acceptance
+
+| Control | Proposed behavior and evidence to retain |
+|---|---|
+| Files and identity | Inventory effective Windows rights for operator, service, backup identity and an unrelated account. Inspect inherited grants, groups and redirected paths. Prove required operations and denied reads/writes in an isolated rehearsal. Limit service writes to approved stores, runtime and logs. Protect credentials separately, restrict deployment writes to the operator and check restored ACLs again. |
+| Startup | After separate approval, supervise one pinned installation under a dedicated noninteractive account. Verify revision, build, paths, storage, free space, environment and disabled action defaults. Use existing launcher ownership and authenticated shutdown. Block a second instance or ambiguous owner. Rehearse cold boot without user login and bounded restart attempts with escalation. |
+| Readiness | Separate process health from verified listener and run identity, readable stores, supported league context, last successful publication, current eligibility and retained delivery. Show freshness ages and exact reason codes. Alert on unavailable service, repeated failures, queue stalls, low space, overdue backups or stale observations against approved windows. Redact logs and exercise alert delivery without creating analytical work. |
+| Interruption | Inject interruption before and after publication, admission and result commit on disposable copies. Check SQLite integrity and references, ownership and lease state, terminal job status, receipt and intent reconciliation and zero duplicate dispatch. Preserve ambiguous state for the operator. Never delete sidecars or leases by hand. |
+| Collection and delivery | Require separate scoped grants for retrieval and analysis. Pin league, season, provider, trigger, time zone, budget and expiry. Deduplicate missed or repeated triggers, bound retries and stop on authorization, rule, identity or translation failure. Require verified publication and apply R6 admission again at dispatch. Defer to foreground work. Preserve the last verified result with stale status. Test manual contention and no work from passive reads. |
+| Backup | Approve recovery point, recovery time, cadence, retention and destination before automation. During a maintenance window suspend admission, drain owned work, verify shutdown and use the [paired recovery procedure](USER_GUIDE.md#supervised-backup-and-restore-rehearsal). Verify the sealed local pair, retain configuration and archive identities separately, and use an encrypted off-device copy with independent deletion protection and separately recoverable keys. Verify destination hashes and practice isolated restore from that copy. Record recovery age, duration and exact evidence reopened. |
+| Deployment | Keep versioned builds and dependency locks separate from persistent data. Rehearse with an isolated restored pair, disabled actions and a distinct runtime. Verify schema/build compatibility, permissions, frontend, historical identities and rollback before switching. If failure follows new writes, preserve and verify the newer pair first. Roll back only to compatible code or reconcile newer evidence under operator review. Never overwrite newer publications with a rehearsal backup. |
+
+Start with offline design, access tests and disposable recovery after their
+respective approvals. Live acceptance requires corrected translation,
+authorized refresh and independent verification of old and new identities.
+A later real forecast requires an eligible source and a separate run grant.
+Rehearse exact unexpired reopening before unattended delivery. Failures block
+the affected activation and leave supervised controls in force.
 
 ## R4A verified source-change comparison
 

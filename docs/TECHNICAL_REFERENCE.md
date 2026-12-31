@@ -68,6 +68,44 @@ The architecture's A–J components describe responsibilities, not ten required 
 
 Extensions must reconcile ESPN IDs, fantasy weeks, eligibility, ownership and snapshot context across these boundaries. Keep raw provenance, projections, realized draws, actuals and lineup/lock permission separate. Reuse configuration, season/postseason resolution and aggregation rather than introducing UI rules, duplicate persistence or speculative cloud/plugin infrastructure. Preserve schema/identity compatibility and consumer capability checks; add new evidence explicitly to opt-in identities rather than hidden mutable caches. Optimize hot paths only after measurement and independent reference equivalence; readable preparation/reporting need not use the same representation. The local web application is current; historical CLI-first prototypes are not extension requirements. [Model, state and numerical identity contracts](#model-state-and-numerical-identity-contracts), [Deterministic and partial integration interfaces](#deterministic-and-partial-integration-interfaces) and [Persistence, run lifecycle and recovery](#persistence-run-lifecycle-and-recovery) own exact interface/identity/lifecycle detail.
 
+## Simulation integration review
+
+The canonical season_simulator preflights the scenario, initializes standings and evolving ownership, reconciles IR and transactions, freezes legal starters, consumes realized scores and advances standings or the postseason graph. CompactSeasonState indexes roster assignments and occupancy, forks path arrays and converts to reference state. It accelerates the same coordinator. Retain reference equivalence over ordered feasible moves, placements, final ownership, scoring, path summaries and restored checkpoints.
+
+Keep lineup_optimizer as legality and projected assignment authority. roster_value assesses marginal future ordering with competing demand for available players. It is computationally distinct from simple current-week lineup improvement. transaction_cycle enumerates finite feasible cycles, weekly_transactions applies essential need policies and evolving_state maintains ownership, priority and limits. Preserve the explicit ledger for actionable plans and trade evaluation. Profile repeated lineup and drop valuation before replacing transaction logic.
+
+The integrated reference tree `cd122c9ee70e34e9abe5f99d0962eff46a172d2f`
+at `987c4fb7d1863e049c72be8517f269cdd0140b62` uses base `fd3b4ba`.
+It includes #346 `f71da3b` through #351 `15f546f`, the corrected #349
+`5149d95`, #350 `21d832d`, #352 `4938732` and #353 `5a0e52b`.
+DATA and USER_GUIDE preserve the prospective and redraft sections once.
+The wire registry already includes the eight added LeagueStructure fields.
+Do not reapply the retired standalone patch. Use the accepted upstream
+merge revision for deployment.
+
+The following boundaries apply to the integrated implementation.
+
+1. NFL forecasts produce path-indexed statistical events. The offline outcome bundle binds source, configuration and scenario digests. Prospective verification also needs independently pinned registration, key and verifier, one pre-cutoff commitment and reconciled settlement. A local signature check cannot establish independent authority.
+2. Bind exact player/stat mappings, scoring, league and snapshot at consumption. Missing components block scoring. Reuse only identical NFL exposure. Never share scored paths or private results by NFL identity alone.
+3. Derive the execution horizon from full period evidence. Preserve canonical advancement, standings, transactions and accumulated-score requirements.
+4. The experimental redraft_market ranks declared choices by vacancies and weekly or future ordering, then resolves declared player precedence, bids, priority and free-agent sequence. Withhold incomplete nomination. It cannot infer future menus or provider release times. Its MarketPlan uses the season coordinator. offline_pairs covers one shared path and one immediate proposal with no later menus.
+5. A future policy could take observed state, reviewed rules, event time and indexed exogenous draws and return ordered legal intents plus coverage and resource deltas. Resolve via the reference ledger. Version policy, market seed, rule binding, cutover and player identities in cache, checkpoint and retained-result keys. A different policy invalidates reuse. No new execution mode is approved.
+6. Keep private counterfactual comparisons scoped to manager, objective and action. Product renders evidence and distinct limits. No opponent-policy score becomes a recommendation automatically.
+
+### Compatibility matrix for proposed admission
+
+| Dimension | Initial ESPN redraft gate | Extension or stop condition |
+|---|---|---|
+| Size and schedule | Read team IDs, opponents and periods dynamically | Test odd fields, byes, doubleheaders and unbalanced schedules. Require an exact resolver for each. |
+| Scoring | Require supported rule meanings and complete statistical mappings | Custom bonuses, defense and nonlinear rules require complete event evidence. |
+| Lineup | Use exact slots, capacities and player eligibility | Superflex and flex share players. Verify assignment oracle before admitting a new slot interpretation. |
+| Bench and IR | Enforce capacity, locks and evidenced reserve transitions | Reject unknown IR reinstatement, taxi and positional limits. |
+| Divisions | Require supported standings, tie and seeding policy | Cross-division tie procedures need independent fixtures. |
+| Postseason | Verify field, byes, rounds, multi-week totals and participants | Block missing advancement, unsupported reseeding or placement semantics. |
+| Acquisition | Essential policy only where approved. Market variants remain offline | Require explicit reset, priority, FAAB ties, processing calendar, free-agent release and waiting rules. |
+| Restrictions | Verify counts, deadlines, locks, budgets and drops | Reject conditional or continuous processing without exact ordering. |
+| Keeper and draft | Keep private mock pick order and player identity | Multi-year contracts, pick trading and carryover require independent state and value rules. |
+
 ## Canonical, source and evidence data contracts
 
 ### Adapter and canonical interfaces
@@ -601,16 +639,18 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | Method | Route | Body DTO | Success DTO | HTTP |
 |---|---|---|---|---:|
 | GET | `/api/v1/health` | `none` | `HealthResponse` | 200 |
-| GET | `/api/v1/history/cgl` | `none` | `CglHistory` or JSON null | 200 |
+| GET | `/api/v1/history/cgl` | `none` | `CglHistory or null` | 200 |
 | GET | `/api/v1/snapshots` | `none` | `array[SnapshotSummary]` | 200 |
-| GET | `/api/v1/snapshots/{snapshot_id}/teams/{team_id}/weekly-lineup` | `none` | `WeeklyLineupDecision` | 200 |
 | GET | `/api/v1/snapshots/{snapshot_id}` | `none` | `SnapshotSummary` | 200 |
-| GET | `/api/v1/snapshots/{snapshot_id}/managers` | `none` | `ManagerPerspectives` or JSON null | 200 |
-| GET | `/api/v1/snapshots/{snapshot_id}/shared-forecast` | query `league_id`, `season` | `SharedForecast` or JSON null | 200 |
-| GET | `/api/v1/snapshots/{snapshot_id}/baseline-status` | `none` | `BackgroundRunRecord` or JSON null | 200 |
-| GET | `/api/v1/snapshots/{snapshot_id}/recent-results` | `none` | `RecentLeagueResults` or JSON null | 200 |
-| GET | `/api/v1/snapshots/{snapshot_id}/league-results` | `none` | `RecentLeagueResults[]` or JSON null | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/draft-roster-evidence` | `none` | `DraftRosterEvidence` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/teams/{team_id}/weekly-lineup` | `none` | `WeeklyLineupDecision` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/league-results` | `none` | `array[RecentLeagueResults] or null` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/recent-results` | `none` | `RecentLeagueResults or null` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/shared-forecast` | `none` | `SharedForecast or null` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/baseline-status` | `none` | `BackgroundRunRecord or null` | 200 |
+| GET | `/api/v1/snapshots/{snapshot_id}/managers` | `none` | `ManagerPerspectives or null` | 200 |
 | GET | `/api/v1/refresh/profile` | `none` | `LeagueRefreshProfile` | 200 |
+| GET | `/api/v1/refresh/settlement` | `none` | `SettlementStatusView` | 200 |
 | POST | `/api/v1/refreshes` | `SnapshotRefreshRequest` | `SnapshotRefreshSubmission` | 202 |
 | GET | `/api/v1/refreshes/current` | `none` | `SnapshotRefreshRecord or null` | 200 |
 | GET | `/api/v1/refreshes/{refresh_id}` | `none` | `SnapshotRefreshRecord` | 200 |
@@ -622,14 +662,14 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | POST | `/api/v1/analyses/baseline` | `BaselineAnalysisRequest` | `BaselineAnalysisResult` | 200 |
 | POST | `/api/v1/analyses/manual-scenario` | `ManualScenarioRequest` | `ManualScenarioResult` | 200 |
 | POST | `/api/v1/analyses/projected-opportunities` | `ProjectedOpportunityRequest` | `ProjectedOpportunityResult` | 200 |
-| POST | `/api/v1/analyses/transaction-plan` | `TransactionPlanRequest` | Ordered plan inspection | 200 |
+| POST | `/api/v1/analyses/transaction-plan` | `TransactionPlanRequest` | `untyped JSON` | 200 |
 | POST | `/api/v1/analyses/trade-discovery` | `TradeDiscoveryRequest` | `TradeDiscoveryResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-outlook` | `AcquisitionOutlookRequest` | `AcquisitionOutlookResult` | 200 |
 | POST | `/api/v1/analyses/acquisition-check` | `FocusedAcquisitionCheckRequest` | `FocusedAcquisitionCheck` | 200 |
 | POST | `/api/v1/runs/focused-acquisition` | `FocusedAcquisitionSubmissionRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/analyses/action-search` | `ActionSearchRequest` | `ActionSearchResult` | 200 |
 | POST | `/api/v1/runs/baseline` | `BaselineAnalysisRequest` | `BackgroundRunSubmission` | 202 |
-| POST | `/api/v1/runs/baseline/ensure` | `BaselineAnalysisRequest` | `BaselineAdmission` | 200 reused, 202 queued |
+| POST | `/api/v1/runs/baseline/ensure` | `BaselineAnalysisRequest` | `BaselineAdmission` | 200 |
 | POST | `/api/v1/runs/manual-scenario` | `ManualScenarioRequest` | `BackgroundRunSubmission` | 202 |
 | POST | `/api/v1/runs/action-search` | `ActionSearchRequest` | `BackgroundRunSubmission` | 202 |
 | GET | `/api/v1/runs` | `none` | `array[BackgroundRunRecord]` | 200 |
@@ -637,6 +677,7 @@ Path braces identify required URL strings; body `none` means no JSON body parame
 | GET | `/api/v1/runs/{run_id}/progress` | `none` | `BackgroundProgress` | 200 |
 | POST | `/api/v1/runs/{run_id}/cancel` | `none` | `BackgroundRunRecord` | 200 |
 | GET | `/api/v1/runs/{run_id}/result` | `none` | `BackgroundResultSummary` | 200 |
+| GET | `/api/v1/runs/{run_id}/freshness` | `none` | `RetainedTransactionFreshness` | 200 |
 | GET | `/api/v1/runs/{run_id}/candidates` | `none` | `CandidateQueryPage` | 200 |
 | GET | `/api/v1/runs/{run_id}/candidates/{candidate_id}` | `none` | `CandidateDetail` | 200 |
 | GET | `/api/v1/runs/{run_id}/states/{state_id}` | `none` | `CompletedStateDetail` | 200 |
@@ -1068,15 +1109,23 @@ Weekly lineup guidance is an on-demand read of one immutable snapshot and team. 
 | `SnapshotSelector` | `snapshot_id: string{minLength=1}`; `league_id?: integer{>0} or null=null`; `season?: integer{>=2000} or null=null` |
 | `SnapshotListQuery` | `league_id?: integer{>0} or null=null`; `season?: integer{>=2000} or null=null` |
 | `TeamSummary` | `team_id: integer`; `display_name: string`; `wins: integer`; `losses: integer`; `ties: integer`; `points_for: number`; `standing: integer or null`; `playoff_seed: integer or null`; `waiver_priority: integer or null` |
-| `PlayerSummary` | `player_id: integer`; `display_name: string or null`; `default_position_id: integer`; `eligible_lineup_slot_ids: integer[]`; `nfl_team_id: integer`; `injury_status: string or null`; `acquisition_status: string`; `is_undroppable: boolean or null` |
+| `PlayerSummary` | `player_id: integer`; `display_name: string or null`; `default_position_id: integer`; `eligible_lineup_slot_ids: integer[]`; `nfl_team_id: integer`; `injury_status: string or null`; `acquisition_status: string`; `is_undroppable: boolean or null`; `nfl_team_abbreviation?: string or null=null` |
 | `RosterAssignment` | `player_id: integer`; `team_id: integer`; `lineup_slot_id: integer` |
+| `WeeklyStarter` | `player_id: integer`; `lineup_slot_id: integer`; `projected_points: number` |
+| `WeeklyPlayerContext` | `player_id: integer`; `nfl_team: string or null`; `nfl_opponent: string or null`; `kickoff_utc: string(date-time) or null`; `nfl_home?: boolean or null=null`; `reserve_projected_points?: number or null=null` |
+| `WeeklyBenchAlternative` | `bench_player_id: integer`; `starter_player_id: integer`; `starter_slot_id: integer`; `projected_points: number` |
+| `WeeklyLineupDecision` | `snapshot_id: string`; `canonical_sha256: string`; `team_id: integer`; `scoring_week: integer`; `retrieval_finished_at_utc: string(date-time)`; `saved_starters: WeeklyStarter[]`; `projected_starters: WeeklyStarter[]`; `saved_projected_points: number`; `optimized_projected_points: number`; `matchup_period_id: integer`; `saved_bench?: WeeklyStarter[]=[]`; `bench_alternatives?: WeeklyBenchAlternative[]=[]`; `player_context?: WeeklyPlayerContext[]=[]` |
 | `MatchupPeriodSummary` | `matchup_period_id: integer`; `scoring_weeks: integer[]`; `phase: string` |
 | `MatchupSummary` | `matchup_id: integer`; `matchup_period_id: integer`; `home_team_id: integer or null`; `away_team_id: integer or null`; `bracket_type: string or null`; `entry_status: string` |
+| `ObservedMatchupResult` | `matchup_id: integer{>0}`; `home_team_id: integer{>0}`; `away_team_id: integer{>0}`; `home_score: number`; `away_score: number`; `winner: "HOME" / "AWAY" / "TIE"` |
+| `RecentLeagueResults` | `snapshot_id: string`; `source_id: string`; `matchup_period_id: integer`; `scoring_weeks: integer[]`; `results: ObservedMatchupResult[]` |
 | `RuleCapability` | `capability: string`; `status: string`; `source_id?: string or null=null`; `detail?: string or null=null` |
-| `LeagueStructure` | `lineup_slot_capacities: [integer, integer, string]{minItems=3,maxItems=3}[]`; `ordinary_roster_capacity: integer`; `reserve_roster_capacity: integer`; `championship_qualifier_count: integer or null`; `championship_round_count: integer`; `consolation_enabled: boolean or null`; `acquisition_type: string`; `acquisition_uses_budget: boolean` |
+| `LeagueStructure` | `lineup_slot_capacities: [integer, integer, string]{minItems=3,maxItems=3}[]`; `ordinary_roster_capacity: integer`; `reserve_roster_capacity: integer`; `championship_qualifier_count: integer or null`; `championship_round_count: integer`; `consolation_enabled: boolean or null`; `acquisition_type: string`; `acquisition_uses_budget: boolean`; `lineup_slot_labels?: [integer, string or null]{minItems=2,maxItems=2}[]=[]`; `scoring_rule_count?: integer or null=null`; `division_ids?: integer[]=[]`; `playoff_reseed?: boolean or null=null`; `season_acquisition_limit?: integer or null=null`; `matchup_acquisition_limit?: integer or null=null`; `first_seeding_tiebreak?: string or null=null`; `production_market_supported?: boolean or null=null` |
 | `ScoringWeekStateSummary` | `scoring_week: integer`; `status: "completed" / "partial" / "unplayed" / "unresolved"`; `rationale: string` |
 | `LiveScoringSummary` | `current_scoring_period: integer`; `last_fully_completed_period: integer or null`; `earliest_unresolved_period: integer or null`; `next_fully_unplayed_period: integer or null`; `supported_simulation_week: integer or null`; `partial_week_simulation_required: boolean`; `boundary_method: "automatic" / "manual_override" / "unresolved"`; `boundary_rationale: string`; `weeks: ScoringWeekStateSummary[]`; `unresolved_capabilities: string[]`; `current_week_execution_available?: boolean=false`; `current_week_limitations?: string[]=[]`; `supported_trade_weeks?: integer[]=[]`; `player_earliest_trade_weeks?: [integer, integer]{minItems=2,maxItems=2}[]=[]`; `trade_timing_limitation?: string or null=null` |
+| `SavedChampionshipStructure` | `routing: "fixed" / "unavailable"`; `rounds: ProjectedChampionshipRound[]` |
 | `SnapshotSummary` | `api_schema_version?: "1.0"="1.0"`; `snapshot_id: string`; `league_id: integer`; `league_name?: string or null=null`; `season: integer`; `canonical_schema_version: integer`; `canonical_sha256: string`; `source_count: integer`; `source_ids?: string[]=[]`; `published_at_utc: string(date-time)`; `retrieval_finished_at_utc: string(date-time)`; `first_simulation_week: integer`; `final_simulation_week: integer`; `team_count: integer or null`; `teams?: TeamSummary[]=[]`; `players?: PlayerSummary[]=[]`; `roster_assignments?: RosterAssignment[]=[]`; `matchup_periods?: MatchupPeriodSummary[]=[]`; `matchups?: MatchupSummary[]=[]`; `league_structure?: LeagueStructure or null=null`; `championship_structure?: SavedChampionshipStructure or null=null`; `capabilities?: RuleCapability[]=[]`; `live_scoring?: LiveScoringSummary or null=null` |
+| `DraftRosterEvidence` | `evidence_version?: "draft-roster-evidence-v1"="draft-roster-evidence-v1"`; `snapshot_id: string`; `canonical_sha256: string`; `league_id: integer`; `season: integer`; `retrieval_started_at_utc: string(date-time)`; `retrieval_finished_at_utc: string(date-time)`; `latest_saved: boolean`; `scoring_identity: string`; `roster_source_ids: string[]`; `teams: integer[]`; `players: [integer, integer[]]{minItems=2,maxItems=2}[]`; `slots: [integer, integer, string]{minItems=3,maxItems=3}[]`; `finite_position_limits: [integer, integer]{minItems=2,maxItems=2}[]`; `owners: [integer, integer, integer]{minItems=3,maxItems=3}[]` |
 | `NormalOutcomeModelConfiguration` | `model_type?: "provisional_normal"="provisional_normal"`; `base_stddev_points: number{>=0.0}`; `projection_scale: number{>=0.0}` |
 | `SimulationConfiguration` | `master_seed: integer`; `path_count: integer{<=10000,>0}`; `first_path_index?: integer{>=0}=0`; `ir_policy: "projection_based" / "strict"`; `waiver_boundary: "unresolved" / "modeled_weekly_v1"`; `reject_incomplete_valuations?: boolean=true`; `require_complete?: boolean=true`; `use_observed_current_week_lineup?: boolean=false`; `automatic_roster_policy?: "mandatory_marginal_lineup_v1"="mandatory_marginal_lineup_v1"`; `standings_fallback_seed?: integer or null=null` |
 | `PrecisionSettings` | `family_confidence_level: number{>0.0,<1.0}`; `target_half_width_probability: number{>0.0,<1.0}`; `minimum_paths: integer{<=10000,>0}`; `maximum_paths: integer{<=10000,>0}`; `evaluation_interval_paths: integer{<=10000,>0}` |
@@ -1090,7 +1139,10 @@ Weekly lineup guidance is an on-demand read of one immutable snapshot and team. 
 | `ProjectedBaselineRequest` | `api_schema_version?: "1.0"="1.0"`; `snapshot: SnapshotSelector`; `canonical_sha256: string`; `ir_policy?: "projection_based" / "strict"="projection_based"`; `waiver_boundary?: "unresolved" / "modeled_weekly_v1"="modeled_weekly_v1"`; `reject_incomplete_valuations?: boolean=true`; `standings_fallback_seed?: integer or null=null` |
 | `ProjectedSeasonWeek` | `scoring_week: integer`; `phase: string`; `lineups: FrozenTeamWeek[]`; `matchups: MatchupResult[]` |
 | `ProjectedObservedScore` | `player_id: integer`; `scoring_week: integer`; `points: number`; `basis: string`; `observed_points: number or null`; `source_id: string`; `projection_source_id: string or null` |
-| `ProjectedBaselineResult` | `api_schema_version?: "1.0"="1.0"`; `snapshot_id: string`; `canonical_sha256: string`; `status: string`; `teams: FinalTeamSeasonRecord[]`; `weeks: ProjectedSeasonWeek[]`; `postseason: PostseasonMatchup[]`; `champion_team_id: integer or null`; `transactions: TransactionRecord[]`; `observed_source_ids: string[]`; `observed_scores: ProjectedObservedScore[]`; `projection_source_ids: string[]`; `missing_projection_count: integer`; `assumptions: string[]`; `unresolved_capabilities: string[]` |
+| `JourneyTeamRank` | `team_id: integer`; `rank: integer{>0} or null`; `unresolved_tie?: boolean=false` |
+| `JourneyStandingsPoint` | `scoring_week: integer{>0}`; `matchup_period_id: integer{>0}`; `basis: "snapshot_start" / "projected" / "historical_replay"`; `status: "complete" / "unresolved" / "unavailable"`; `teams: JourneyTeamRank[]`; `period_end_scoring_week?: integer{>0} or null=null`; `historical_boundary?: "reconciled" / "records_unverified" / "ranks_unverified" or null=null` |
+| `ProjectedChampionshipRound` | `round_number: integer{>0}`; `matchup_period_id: integer{>0}`; `scoring_weeks: integer{>0}[]`; `nodes: BracketGraphNode[]` |
+| `ProjectedBaselineResult` | `consolation_rounds?: ProjectedChampionshipRound[] or null=null`; `championship_rounds?: ProjectedChampionshipRound[] or null=null`; `standings_series?: JourneyStandingsPoint[] or null=null`; `api_schema_version?: "1.0"="1.0"`; `snapshot_id: string`; `canonical_sha256: string`; `status: string`; `teams: FinalTeamSeasonRecord[]`; `weeks: ProjectedSeasonWeek[]`; `postseason: PostseasonMatchup[]`; `champion_team_id: integer or null`; `transactions: TransactionRecord[]`; `observed_source_ids: string[]`; `observed_scores: ProjectedObservedScore[]`; `projection_source_ids: string[]`; `missing_projection_count: integer`; `assumptions: string[]`; `unresolved_capabilities: string[]` |
 | `BaselineAnalysisRequest` | `api_schema_version?: "1.0"="1.0"`; `snapshot: SnapshotSelector`; `simulation: SimulationConfiguration`; `precision: PrecisionSettings`; `outcome_model: NormalOutcomeModelConfiguration` |
 | `BaselineAnalysisResult` | `api_schema_version?: "1.0"="1.0"`; `provenance: AnalysisProvenance`; `precision_config_sha256: string`; `stopping_reason: string`; `league_wide_precision_reached: boolean`; `requested_paths: integer`; `completed_paths: integer`; `incomplete_paths: integer`; `candidate_coverage_complete?: null=null`; `teams: TeamProbabilityResult[]`; `incomplete_capabilities: [string, integer]{minItems=2,maxItems=2}[]`; `limitations: string[]` |
 | `RosterChangeInput` | `player_id: integer`; `from_team_id: integer or null`; `to_team_id: integer or null` |
@@ -1103,36 +1155,53 @@ Weekly lineup guidance is an on-demand read of one immutable snapshot and team. 
 | `ProjectedOpportunitySeason` | `season: ProjectedBaselineResult`; `final_roster: RosterEntry[]` |
 | `ProjectedOpportunityCandidate` | `candidate_id: string`; `actions: UnifiedAction[]`; `completed_state_sha256: string or null`; `timeline: EffectiveTrade[]`; `explicit_changes: RosterChangeInput[]`; `forced_drops: ScenarioRosterAction[]`; `automatic_additions: ScenarioRosterAction[]`; `caveats: string[]`; `evaluation_index: integer{>=0} or null`; `limitation: string or null` |
 | `ProjectedOpportunityResult` | `api_schema_version?: "1.0"="1.0"`; `snapshot_id: string`; `canonical_sha256: string`; `configuration_sha256: string`; `generated_candidates: integer{>=0}`; `candidate_coverage_complete: boolean`; `evaluation_coverage_complete: boolean`; `truncation_reason: string or null`; `baseline: ProjectedOpportunitySeason or null`; `evaluations: ProjectedOpportunitySeason[]`; `candidates: ProjectedOpportunityCandidate[]` |
-| `ManualScenarioRequest` | `api_schema_version?: "1.0"="1.0"`; `snapshot: SnapshotSelector`; `simulation: SimulationConfiguration`; `precision: PrecisionSettings`; `outcome_model: NormalOutcomeModelConfiguration`; `scenario: ManualScenarioInput` |
+| `ManualScenarioRequest` | `api_schema_version?: "1.0"="1.0"`; `snapshot: SnapshotSelector`; `simulation: SimulationConfiguration`; `precision: PrecisionSettings`; `outcome_model: NormalOutcomeModelConfiguration`; `scenario: ManualScenarioInput`; `mixed_plan?: MixedPlanEvidence or null=null` |
 | `PairedMetricResult` | `baseline_probability: number`; `scenario_probability: number`; `difference_probability_points: number`; `improved_paths: integer`; `worsened_paths: integer`; `unchanged_paths: integer`; `interval_lower_probability_points: number`; `interval_upper_probability_points: number` |
 | `TeamScenarioResult` | `team_id: integer`; `championship: PairedMetricResult`; `playoff_qualification: PairedMetricResult`; `final_placements: [integer, PairedMetricResult]{minItems=2,maxItems=2}[]` |
 | `WeeklyLineupResult` | `scoring_week: integer`; `baseline_starter_player_ids: integer[]`; `hypothetical_starter_player_ids: integer[]`; `baseline_bench_player_ids: integer[]`; `hypothetical_bench_player_ids: integer[]`; `baseline_reserve_player_ids: integer[]`; `hypothetical_reserve_player_ids: integer[]`; `baseline_projected_points: number`; `hypothetical_projected_points: number`; `projected_points_difference: number`; `baseline_vacancy_count: integer`; `hypothetical_vacancy_count: integer` |
 | `TeamLineupResult` | `team_id: integer`; `changed_scoring_weeks: integer[]`; `weeks: WeeklyLineupResult[]` |
-| `ManualScenarioResult` | `api_schema_version?: "1.0"="1.0"`; `provenance: AnalysisProvenance`; `scenario_id: string`; `scenario_sha256: string`; `precision_config_sha256: string`; `baseline_simulation_config_sha256: string`; `hypothetical_simulation_config_sha256: string`; `baseline_engine_run_identity_sha256: string`; `hypothetical_engine_run_identity_sha256: string`; `matched_path_count: integer`; `affected_team_ids: integer[]`; `forced_drop_player_ids: integer[]`; `automatic_addition_player_ids: integer[]`; `teams: TeamScenarioResult[]`; `lineup_explanations: TeamLineupResult[]`; `assumptions: string[]` |
+| `ManualScenarioResult` | `api_schema_version?: "1.0"="1.0"`; `provenance: AnalysisProvenance`; `scenario_id: string`; `scenario_sha256: string`; `precision_config_sha256: string`; `baseline_simulation_config_sha256: string`; `hypothetical_simulation_config_sha256: string`; `baseline_engine_run_identity_sha256: string`; `hypothetical_engine_run_identity_sha256: string`; `matched_path_count: integer`; `affected_team_ids: integer[]`; `forced_drop_player_ids: integer[]`; `automatic_addition_player_ids: integer[]`; `teams: TeamScenarioResult[]`; `lineup_explanations: TeamLineupResult[]`; `assumptions: string[]`; `mixed_plan?: MixedPlanEvidence or null=null`; `mixed_plan_impacts?: JsonValue[]=[]`; `mixed_plan_state_sha256?: string[]=[]` |
 | `TradeShapeInput` | `outgoing_count: integer{>0}`; `incoming_count: integer{>0}` |
-| `UnifiedCandidateConfiguration` | `requesting_team_id: integer`; `action_families: "trade" / "trade_chain" / "acquisition"[]`; `action_orderings: "standalone_trade" / "standalone_chain" / "standalone_acquisition" / "trade_then_acquisition" / "acquisition_then_trade" / "chain_then_acquisition" / "multiple_acquisitions"[]`; `counterparty_team_ids?: integer[]=[]`; `tradeable_player_ids?: integer[]=[]`; `acquisition_player_ids?: integer[]=[]`; `eligible_drop_player_ids?: integer[] or null=null`; `trade_shapes?: TradeShapeInput[]=[]`; `minimum_trade_chain_length?: integer{>0}=2`; `maximum_trade_chain_length?: integer{>0}=2`; `maximum_total_action_count?: integer{>0}=2`; `acquisition_status_filter?: "free_agent" / "waivers" / "hold" / "unresolved"[] or null=null`; `waiver_boundary?: "unresolved" / "modeled_weekly_v1"="unresolved"`; `protected_player_ids?: integer[]=[]` |
+| `UnifiedCandidateConfiguration` | `exact_standalone_acquisition?: boolean=false`; `requesting_team_id: integer`; `action_families: "trade" / "trade_chain" / "acquisition"[]`; `action_orderings: "standalone_trade" / "standalone_chain" / "standalone_acquisition" / "trade_then_acquisition" / "acquisition_then_trade" / "chain_then_acquisition" / "multiple_acquisitions"[]`; `counterparty_team_ids?: integer[]=[]`; `tradeable_player_ids?: integer[]=[]`; `acquisition_player_ids?: integer[]=[]`; `eligible_drop_player_ids?: integer[] or null=null`; `trade_shapes?: TradeShapeInput[]=[]`; `minimum_trade_chain_length?: integer{>0}=2`; `maximum_trade_chain_length?: integer{>0}=2`; `maximum_total_action_count?: integer{>0}=2`; `acquisition_status_filter?: "free_agent" / "waivers" / "hold" / "unresolved"[] or null=null`; `waiver_boundary?: "unresolved" / "modeled_weekly_v1"="unresolved"`; `protected_player_ids?: integer[]=[]` |
 | `SearchSamplingSettings` | `confidence_level: number{>0.0,<1.0}`; `target_paired_half_width_probability_points: number{>0.0,<1.0}`; `initial_paths: integer{<=10000,>0}`; `refinement_batch_paths: integer{<=10000,>0}`; `maximum_paths_per_state: integer{<=10000,>0}`; `minimum_finalist_states: integer{>0}`; `unique_state_evaluation_budget?: integer{>0} or null=null` |
 | `SearchResourceSettings` | `execution_mode?: "sequential_reference" / "bounded_overlap"="sequential_reference"`; `worker_count?: integer{>0}=1`; `maximum_in_flight_states?: integer{>0}=1`; `paths_per_worker_task?: integer{>0}=1`; `queue_capacity?: integer{>0}=64`; `candidate_limit?: integer{>0} or null=null`; `evaluation_state_limit?: integer{>0} or null=null`; `simulation_path_budget?: integer{>0} or null=null`; `wall_clock_seconds?: number{>0.0} or null=null`; `index_page_size?: integer{>0}=128` |
 | `ActionSearchRequest` | `api_schema_version?: "1.0"="1.0"`; `snapshot: SnapshotSelector`; `simulation: SimulationConfiguration`; `outcome_model: NormalOutcomeModelConfiguration`; `candidate_search: UnifiedCandidateConfiguration`; `evaluation_mode: "fixed" / "progressive"`; `sampling: SearchSamplingSettings`; `resources?: SearchResourceSettings={"candidate_limit":null,"evaluation_state_limit":null,"execution_mode":"sequential_reference","index_page_size":128,"maximum_in_flight_states":1,"paths_per_worker_task":1,"queue_capacity":64,"simulation_path_budget":null,"wall_clock_seconds":null,"worker_count":1}`; `response_candidate_limit?: integer{>=1,<=500}=100` |
+| `TransactionPlanAction` | `kind: "add" / "waiver" / "drop" / "trade"`; `player_id?: integer or null=null`; `drop_id?: integer or null=null`; `slot_id?: integer or null=null`; `partner_id?: integer or null=null`; `outgoing?: integer[]{maxItems=2}=[]`; `incoming?: integer[]{maxItems=2}=[]`; `effective_week?: integer or null=null` |
+| `TransactionPlanRequest` | `snapshot: SnapshotSelector`; `canonical_sha256: string`; `requesting_team_id: integer`; `actions: TransactionPlanAction[]{minItems=1,maxItems=3}`; `discover?: boolean=false` |
+| `TradeDiscoveryRequest` | `snapshot: SnapshotSelector`; `canonical_sha256: string`; `requesting_team_id: integer`; `counterparty_team_id?: integer or null=null`; `target_player_id?: integer or null=null`; `position_id?: integer or null=null`; `include_multi_player?: boolean=false` |
+| `TradeDiscoveryImpact` | `team_id: integer`; `current_week_delta: number or null`; `rest_of_season_delta: number or null` |
+| `TradeDiscoveryCompletion` | `team_id: integer`; `player_id: integer`; `action: "drop" / "add"` |
+| `TradeDiscoveryOption` | `candidate_id: string`; `counterparty_team_id: integer`; `outgoing_player_ids: integer[]`; `incoming_player_ids: integer[]`; `eligibility: "verified_eligible" / "later_eligible" / "structural_hypothetical" / "blocked" / "unresolved"`; `effective_week: integer or null`; `analysis_compatible: boolean`; `eligibility_detail: string`; `completion: TradeDiscoveryCompletion[]`; `assumptions: string[]`; `impacts: TradeDiscoveryImpact[]`; `current_week_outlook: string`; `rest_of_season_outlook: string`; `conflicting_horizons: boolean` |
+| `MixedPlanEvidence` | `plan: TransactionPlanRequest`; `failed_claim_index?: integer{>=0} or null=null`; `checked_plan_sha256: string`; `ordered_state_sha256: string[]{minItems=1,maxItems=3}`; `build: BuildProvenance` |
+| `TradeDiscoveryResult` | `snapshot_id: string`; `canonical_sha256: string`; `requesting_team_id: integer`; `scoring_week: integer`; `combinations: integer`; `attempted: integer`; `structurally_rejected: integer`; `current_week_scored: integer`; `rest_of_season_assessed: integer`; `rest_of_season_scored: integer`; `stop_reason: "complete" / "attempt_limit" / "time_limit"`; `current_week: TradeDiscoveryOption[]`; `rest_of_season: TradeDiscoveryOption[]`; `unresolved: TradeDiscoveryOption[]`; `rejection_examples: string[]` |
+| `AcquisitionOutlookRequest` | `snapshot: SnapshotSelector`; `canonical_sha256: string`; `requesting_team_id: integer{>0}`; `position_id?: integer{>=0} or null=null` |
+| `AcquisitionOutlookMove` | `candidate_id: string`; `acquired_player_id: integer`; `dropped_player_id: integer or null`; `destination_slot_id: integer{>=0}`; `disposition: string`; `reason?: string or null=null`; `assumptions?: string[]=[]`; `current_week_delta?: number or null=null`; `rest_of_season_delta?: number or null=null` |
+| `AcquisitionOutlookResult` | `snapshot_id: string`; `canonical_sha256: string`; `requesting_team_id: integer{>0}`; `matchup_id: integer{>0}`; `opponent_team_id: integer{>0}`; `lineup: WeeklyLineupDecision`; `final_scoring_week: integer{>0}`; `pool_players: integer{>=0}`; `scope_destinations: integer{>=0}`; `attempted: integer{>=0}`; `evaluated: integer{>=0}`; `evaluated_rest_of_season: integer{>=0}`; `unevaluated_current_week: integer{>=0}`; `unevaluated_rest_of_season: integer{>=0}`; `rejected: integer{>=0}`; `stop_reason: "complete" / "attempt_limit" / "valuation_limit" / "time_limit"`; `unresolved_current_week: integer{>=0}`; `unresolved_rest_of_season: integer{>=0}`; `current_week: AcquisitionOutlookMove[]`; `rest_of_season: AcquisitionOutlookMove[]`; `blocked: AcquisitionOutlookMove[]`; `unranked: AcquisitionOutlookMove[]` |
+| `FocusedAcquisitionCheckRequest` | `canonical_sha256: string`; `analysis: ActionSearchRequest` |
+| `FocusedAcquisitionSubmissionRequest` | `canonical_sha256: string`; `analysis: ActionSearchRequest`; `request_sha256: string`; `build: BuildProvenance` |
+| `FocusedAcquisitionOption` | `dropped_player_id: integer or null`; `destination_slot_id: integer{>=0} or null`; `disposition: "authorized_immediate" / "conditional_waiver" / "unresolved" / "prohibited" / "structurally_infeasible"`; `reason?: string or null=null`; `assumptions?: string[]=[]` |
+| `FocusedAcquisitionCheck` | `snapshot: SnapshotSelector`; `canonical_sha256: string`; `requesting_team_id: integer{>0}`; `acquired_player_id: integer`; `request_sha256: string`; `build: BuildProvenance`; `options: FocusedAcquisitionOption[]` |
 | `CandidateSummary` | `candidate_id: string`; `completed_state_sha256: string`; `ordering: "standalone_trade" / "standalone_chain" / "standalone_acquisition" / "trade_then_acquisition" / "acquisition_then_trade" / "chain_then_acquisition" / "multiple_acquisitions"`; `transaction_authorization: "transaction_authorized" / "structural_hypothetical"`; `acquisition_condition: "not_applicable" / "immediate_free_agent" / "conditional_waiver"`; `evaluated_paths: integer`; `requester_championship_difference_probability_points: number or null`; `statistically_competitive: boolean`; `precision_reached: boolean`; `caveats: string[]` |
 | `SearchCoverageResult` | `generated_candidates: integer`; `retained_candidates: integer`; `unique_completed_states: integer`; `returned_candidates: integer`; `response_truncated: boolean`; `candidate_coverage_complete: boolean`; `evaluation_coverage_complete: boolean`; `statistical_precision_complete: boolean`; `ranking_resolved: boolean` |
 | `ActionSearchResult` | `api_schema_version?: "1.0"="1.0"`; `provenance: AnalysisProvenance`; `search_run_sha256: string`; `candidate_configuration_sha256: string`; `stop_reason: string`; `coverage: SearchCoverageResult`; `candidates: CandidateSummary[]`; `wall_clock_overrun_seconds: number` |
 | `ErrorDetail` | `code: string`; `message: string`; `category: "invalid_request" / "not_found" / "unsupported_configuration" / "invalid_scenario" / "resource_exhausted" / "engine_invariant" / "internal_error"`; `context?: object<string,string or integer or number or boolean or null>={}` |
 | `ErrorResponse` | `api_schema_version?: "1.0"="1.0"`; `error: ErrorDetail` |
 | `HealthResponse` | `api_schema_version?: "1.0"="1.0"`; `service?: "fantasy-football-application"="fantasy-football-application"`; `package_version: string`; `build_revision: string or null`; `revision_status: "explicit" / "unknown"`; `execution_mode?: "local_background_m6_2"="local_background_m6_2"`; `local_only?: true=true`; `process_id: integer{>0}`; `launcher_run_id?: string or null=null` |
-| `LeagueRefreshProfile` | `profile_id?: "configured_local_league"="configured_local_league"`; `league_id: integer{>0}`; `season: integer{>=2000}`; `credential_mode: "public" / "private_credentials_configured"`; `manual_rule_configuration_available: boolean`; `automatic_refresh_enabled?: boolean=false` |
+| `LeagueRefreshProfile` | `profile_id?: "configured_local_league"="configured_local_league"`; `league_id: integer{>0}`; `season: integer{>=2000}`; `credential_mode: "public" / "private_credentials_configured"`; `manual_rule_configuration_available: boolean`; `automatic_refresh_enabled?: boolean=false`; `last_successful_check_at_utc?: string(date-time) or null=null` |
 | `SnapshotRefreshRequest` | `api_schema_version?: "1.0"="1.0"`; `profile_id?: "configured_local_league"="configured_local_league"`; `league_id: integer{>0}`; `season: integer{>=2000}`; `first_simulation_week?: integer{>=1,<=25} or null=null`; `startup_refresh?: boolean=false` |
 | `SnapshotRefreshSubmission` | `api_schema_version?: "1.0"="1.0"`; `refresh_id: string`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `created_at_utc: string(date-time)` |
 | `SnapshotRefreshRecord` | `api_schema_version?: "1.0"="1.0"`; `refresh_id: string`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `stage: "queued" / "retrieving_and_validating" / "publishing" / "verifying" / "completed" / "cancelled" / "failed" / "interrupted"`; `league_id: integer`; `season: integer`; `first_simulation_week: integer or null`; `created_at_utc: string(date-time)`; `started_at_utc?: string(date-time) or null=null`; `finished_at_utc?: string(date-time) or null=null`; `snapshot_id?: string or null=null`; `publication_committed?: boolean=false`; `error_code?: string or null=null`; `error_message?: string or null=null` |
 | `SnapshotRefreshResult` | `api_schema_version?: "1.0"="1.0"`; `refresh: SnapshotRefreshRecord`; `snapshot: SnapshotSummary`; `validation_findings: string[]`; `unresolved_capabilities: string[]` |
-| `BackgroundRunSubmission` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `run_type: "baseline" / "manual_scenario" / "action_search"`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `created_at_utc: string(date-time)` |
-| `BackgroundRunRecord` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `run_type: "baseline" / "manual_scenario" / "action_search"`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `request_sha256: string`; `snapshot_id: string`; `build: BuildProvenance`; `created_at_utc: string(date-time)`; `started_at_utc: string(date-time) or null`; `finished_at_utc: string(date-time) or null`; `expires_at_utc: string(date-time)`; `stop_reason: string or null`; `error_code: string or null`; `error_message: string or null`; `result_available: boolean` |
+| `BackgroundRunSubmission` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `run_type: "baseline" / "manual_scenario" / "action_search" / "weekly_matchup_evidence"`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `created_at_utc: string(date-time)` |
+| `BaselineAdmission` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `run_type: "baseline" / "manual_scenario" / "action_search" / "weekly_matchup_evidence"`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `created_at_utc: string(date-time)`; `reused: boolean` |
+| `RetainedFocusedMove` | `acquired_player_id: integer`; `dropped_player_id: integer or null` |
+| `RetainedActionSearchContext` | `requesting_team_id: integer`; `includes_acquisitions: boolean`; `focused_move?: RetainedFocusedMove or null=null` |
+| `BackgroundRunRecord` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `run_type: "baseline" / "manual_scenario" / "action_search" / "weekly_matchup_evidence"`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `request_sha256: string`; `snapshot_id: string`; `build: BuildProvenance`; `created_at_utc: string(date-time)`; `started_at_utc: string(date-time) or null`; `finished_at_utc: string(date-time) or null`; `expires_at_utc: string(date-time)`; `stop_reason: string or null`; `error_code: string or null`; `error_message: string or null`; `result_available: boolean`; `plan_requesting_team_id?: integer or null=null`; `mixed_plan?: true or null=null`; `action_search_context?: RetainedActionSearchContext or null=null` |
 | `BackgroundProgress` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `status: "queued" / "running" / "cancel_requested" / "completed" / "cancelled" / "failed" / "interrupted"`; `stage: string`; `candidates_explored?: integer=0`; `candidates_retained?: integer=0`; `unique_completed_states?: integer=0`; `state_evaluations_completed?: integer=0`; `simulation_paths_completed?: integer=0`; `candidate_coverage_complete?: boolean=false`; `evaluation_coverage_complete?: boolean=false`; `statistical_precision_complete?: boolean=false`; `ranking_resolved?: boolean=false`; `elapsed_seconds?: number=0.0`; `stop_reason?: string or null=null` |
-| `BackgroundResultSummary` | `api_schema_version?: "1.0"="1.0"`; `run: BackgroundRunRecord`; `result: JsonValue`; `proposed_scenario?: ManualScenarioInput` |
-
+| `BackgroundResultSummary` | `api_schema_version?: "1.0"="1.0"`; `run: BackgroundRunRecord`; `result: JsonValue`; `proposed_scenario?: ManualScenarioInput or null=null` |
 | `CandidateQueryPage` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `offset: integer`; `limit: integer`; `total: integer`; `sort_key: "candidate_id" / "evaluated_paths" / "requester_improvement"`; `sort_direction: "asc" / "desc"`; `candidates: CandidateSummary[]` |
 | `CandidateActionDetail` | `action_index: integer`; `action_type: string`; `team_id: integer`; `counterparty_team_id: integer or null`; `outgoing_player_ids: integer[]`; `incoming_player_ids: integer[]`; `acquired_player_id: integer or null`; `dropped_player_id: integer or null`; `source_candidate_id: string`; `conditional: boolean` |
-| `CandidateDetail` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `candidate: CandidateSummary`; `actions: CandidateActionDetail[]`; `required_assumptions: string[]`; `structural_intermediate_only: boolean` |
+| `CandidateDetail` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `candidate: CandidateSummary`; `actions: CandidateActionDetail[]`; `required_assumptions: string[]`; `structural_intermediate_only: boolean`; `destination_slot_id?: integer{>=0} or null=null` |
 | `CompletedStateDetail` | `api_schema_version?: "1.0"="1.0"`; `run_id: string`; `completed_state_sha256: string`; `candidate_ids: string[]`; `evaluated_paths: integer`; `requester_championship_difference_probability_points: number or null`; `all_team_impacts?: TeamScenarioResult[]=[]` |
 
 `BackgroundRunRecord.action_search_context` is optional and nullable. For a completed action search, its `requesting_team_id` and `includes_acquisitions` reflect the stored validated request when its digest and snapshot match the run. Older or unverifiable request metadata leaves the field null. This context describes requested scope, separate from evaluated coverage in the retained result.
@@ -1263,6 +1332,21 @@ Engine resume is distinct from HTTP restart classification, launcher recovery an
 ### Execution evidence
 
 [Focused T6 checks](../tests/test_numerical_execution_documentation.py) connect the documented schedule/envelope to real execution, test shuffled paths and partition equivalence, separate configuration/run/execution identities, and exercise incompatible or checksum-valid corrupt recovery without rewriting stored bytes. Existing [batch](../tests/test_monte_carlo.py), [worker](../tests/test_monte_carlo_parallel.py), [precision](../tests/test_monte_carlo_precision.py), [recovery](../tests/test_monte_carlo_execution.py), [partial](../tests/test_partial_monte_carlo.py) and [historical numerical identity](../tests/test_missing_projection_zero.py) tests retain independent references/goldens. These are **Verified by tests**, not actual-browser/process-recovery, scientific calibration or release acceptance.
+
+## Research-only Parquet reader
+
+research-decoder.lock pins the CPython 3.12 Windows x64 wheel outside the
+application runtime. checked_rows verifies receipt where applicable and hashes
+the same bounded bytes it passes to PyArrow 27.0.0. Require unambiguous
+projected fields, at most 32 MiB and 100,000 rows per file, and exact nonzero
+footer count before returning rows. Single-threaded batches contain up to 1,024
+rows. audit_participation returns game, play and side appearance counts.
+reviewed_game restricts 2020-22 raw rows by independently supplied keys before
+prepare_game. These functions confer no access grant.
+
+### Development possession preparation
+
+nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
 
 ## Search interfaces, indexing and query/export contracts
 
@@ -1482,6 +1566,35 @@ Source is [launcher](../scripts/start-local.ps1), [server](../src/fantasy_footba
 **Search Scratch Cleanup** was accepted in [PR #158](https://github.com/tdkelley2001/fantasy_football/pull/158). Synthetic progress/evaluation/export fault injection verifies pre-handoff database/sidecar cleanup and original exception propagation while successful results remain caller-owned. Filesystem cleanup errors are reported on the original exception, not hidden by garbage collection. Garbage collection is not acceptance. C13 ownership is accepted; broader operational/release evidence remains separate.
 
 [Release Acceptance](VALIDATION.md#release-acceptance-remains-pending) retains terminal-expiry/count-purge evidence, numerical success cleanup/abandoned expiry, complete provenance/output, representative storage/runtime/parent-and-child memory, cancellation/lease/reference cleanup and recovery evidence. Refresh submission compensation and truthful committed-publication failure inspection remain open under the [application limitations](TECHNICAL_REFERENCE.md#open-lifecycle-and-acceptance-obligations). The exact p95/admission/cleanup, P0/P1, manual-rule/configuration and independent signoff requirements remain in [BACKLOG release acceptance](BACKLOG.md#release-acceptance) and [Operational validation and release limitations](VALIDATION.md#operational-validation-and-release-limitations); this chapter neither replaces their criteria with generic links nor marks them passed. No new failure-window certification, continuous storage bound or release follows from documentation.
+
+## Season projection in schema 4
+
+canonical.lifecycle.complete_periods reads matchup_period_configuration with
+regular_period_count and playoff_round_lengths from the same rule source.
+Both added interpretations absent selects historical validation. Partial
+metadata fails. This additive encoding keeps existing readers and immutable
+document hashes for old records without a bulk migration. New publications
+hash their own evidence. Never attach old retained results to a new identity.
+The existing matchup_periods and championship/consolation round fields remain
+derived execution views for consumers requiring horizon-only coverage. Validate
+them against the complete evidence on read. Snapshot capabilities report gap
+ID, source, reason and confirmed, confirmation_required or unsupported state.
+A season_simulation blocker suppresses automatic baseline dispatch and rejects
+continuation at engine entry. Independent reads keep their own prerequisites.
+
+### Snapshot calendar and independent gates
+
+Schema 4 summaries derive championship_structure and championship_round_count
+from all verified championship periods and durations before execution slicing.
+Legacy snapshots retain their saved rounds. Missing declarations establish no
+additional rounds. The saved bracket uses those full weeks and the execution
+view stays bounded. supported_simulation_week uses the safe weekly boundary.
+Season-dependent submissions additionally require season_simulation support,
+including automatic baseline and worker admission. Weekly projections retain
+their own checks, including single-week coverage for matchup totals.
+season_schedule becomes complete on the final configured week only with a
+nonempty all-final NFL schedule covering all non-bye teams. This reports no
+settlement or advancement. See DATA, Complete season evidence and execution periods.
 
 ## Application and frontend security/integration contracts
 
@@ -2057,6 +2170,69 @@ historical comparisons. Career comparisons retain mapped identities and rates,
 not raw scoring totals across incompatible rules. See [methodology](METHODOLOGY.md#saved-league-reporting-and-reciprocal-schedule-comparison)
 and WR-027. No analytical execution or source write is introduced.
 
+### Prospective research checkpoint ledger (disabled by default)
+
+The offline `prospective_research_ledger` consumes the existing saved capture
+format and `verify_capture` integrity check. It accepts an independently
+reviewed schedule revision, complete registered NFL game-team enrollment,
+raw source bytes and a separately reviewed population/forecast manifest.
+Weekly and game checkpoints are respectively 60 and 30 minutes before the
+selected earliest scheduled kickoff. Require schedule/enrollment observations,
+complete capture interval and forecast freeze before the declared UTC cutoff.
+The manifest explicitly binds league, season, week, provider, horizon, scoring,
+canonical source, model/build, enrollment and exact raw capture identity.
+Prediction rows cover the enrolled identity set, including explicit missing or
+unsupported dispositions. External review references and completeness attestation
+remain caller-supplied evidence; the ledger does not independently authenticate
+original provider access or historical source vintages.
+
+No default collection, scheduler, analytical admission or production data
+mutation is connected. Saved admission requires an exact operator authorization
+covering checkpoint, capture, enrollment and forecast digests. The raw capture
+(including compressed bytes if supplied), schedule and enrollment originals
+are stored separately from normalized manifests under ignored private outputs.
+Content-addressed files use write/flush then exclusive atomic link; repeated
+exact observations are idempotent and conflicting bytes fail closed. Only the
+final receipt admits the manifest. Orphaned immutable bytes after interrupted
+admission have no admitted meaning. Same-source revisions remain inspectable.
+
+Settlement requires its own exact grant, raw source digest, verified final
+observation time, actual kickoff after registered cutoff, exact roster identities,
+matching scoring signature and explicit played/inactive/dressed-unused/unresolved
+states. Missing statistical components and opportunities are distinct from zero.
+Raw protected outcomes and correction receipts are stored separately from
+pregame evidence; an optional predecessor must belong to the same forecast and
+precede the newer observation. No automatic selection of a revision or protected
+readout is provided. Explicit exact outcome readout grant is required by the
+research interface; private filesystem controls remain part of host acceptance.
+Existing publication, maintenance intent, coordinator and retained-delivery
+contracts remain unchanged. Authentic positive enrollment/source eligibility,
+rights, actual host and supervised forecast delivery remain independently gated.
+
+
+### Trusted prospective commitment and reusable statistical outcomes
+
+Protected admission now requires a configured external authority and a signed
+final statement binding checkpoint, enrollment, forecast, reviewed source evidence,
+model/build and a trusted pre-cutoff observation time. Verify the pinned key and
+verifier and exact canonical signed bytes. Atomic single-slot claims are idempotent
+for identical commitments and withhold competing signed revisions; protected
+readout requires a unique terminal nonconflicting settlement correction.
+Contradictory nonparticipation and nonzero production are rejected. The external
+authority must establish actual time, source completeness and globally unique
+selection independently; local self-issued keys and caller assertions cannot
+establish authentic prospective registration. The implementation has no default
+trusted authority.
+
+`nfl_outcome_bundle` seals complete absolute path/game coordinates (up to 128)
+with model/configuration/build, cutoff, source and seed identity, exact team-player
+and linked passing accounting and canonical content digest. Encode/reopen private
+artifacts against an independently pinned digest. A league scoring binding
+requires exact canonical snapshot digest, complete reviewed stat and player
+mapping and supported linear scoring. Result scores retain exact league and
+path identities and may feed existing weekly scoring interfaces. Paired comparisons
+reject incompatible identities; shared NFL outcomes do not share fantasy ownership.
+No automatic admission, reuse authorization or production output is activated.
 
 ### Joint NFL game research interface
 
@@ -2083,3 +2259,44 @@ Conditional production preparation also binds exact player/game/team/position/
 season/week identity and history window; paired scoring rejects substituted
 targets. A complete independently reviewed schedule is required before empirical
 use of the caller-provided earliest-week date.
+
+
+### Pinned prospective series and NFL bundle v2
+
+Prospective final commitment v2 requires a separately signed evaluation-series-v1 registration with authority, series ID, registration time, policy, league, season, provider, horizon, scope and population_protocol_sha256. Pin its canonical registration_sha256 independently before freezing any forecast. Require the pin and both signatures on admission and subsequent access. Protected readout traverses the complete single-parent correction chain and rejects missing links or divergent heads. Both drive-v1 and aggregate-v1 credit exactly one extra point per passing or rushing touchdown. Bundle verification rejects mismatched team totals even if the point arithmetic reconciles. This synthetic invariant does not describe real conversion attempts. NFL bundle v2 enforces game completion, unique scenario digests and per-player event bounds including yardage opportunities. Existing candidate encodings without these proofs are withheld.
+
+Trust configuration must independently establish series_id, selection_policy (single_final_pre_cutoff_commitment) and registered_at_utc before freezing forecasts. The authority signs those fields and must enforce uniqueness externally. Local pins cannot prove historic registration. Bundle v2 requires separate game_manifest expectations from reviewed generator inputs for every path. Exact STATS includes structural zeros. Team-only counters and unsupported receiving and sack fumbles cannot score. Retain expected forecast and digest independently. No legacy v1 migration.
+
+### Configurable redraft market interface
+
+For experimental claim nomination, weekly_ordering_delta subtracts the
+before lineup sum of exact binary64 score_units from the after sum.
+Use it for positivity, weekly ranking and future-value tie breaks.
+weekly_delta remains a report of the difference in rounded totals and
+can be zero despite an improvement. Missing weekly evidence withholds
+both values. No automatic production nomination is enabled.
+
+`redraft_market` provides immutable MarketPolicy, MarketState, Claim and Decision
+records. Resolve a finite explicitly ordered set with roster ownership, acquisition
+status, capacity, destination, reserve, position and drop checks. Carry the returned
+roster and budget ledger into subsequent market observations. A modeled nontraditional
+market may supply explicit priority if the saved source has no observed priority;
+traditional initialization retains its original requirement. The bounded decision
+primitive evaluates at most 64 supplied candidates over a five-second cooperative
+window with explicit objective and coverage. It does not submit a job. Linear
+custom scoring requires complete unique stat-ID mapping and rejects overrides
+or missing values. League settings expose saved team count, slot and scoring
+configuration, division, period, postseason and acquisition constraints; unresolved
+semantics must remain explicit. FAAB/free-agency resolution is a reference interface
+pending authentic ESPN mode mapping and production season integration.
+
+
+### Experimental chronological markets
+
+The five-second deadline applies only to interactive nomination. Offline MarketPlan v1 uses a deterministic 64-choice prefix and fails on incomplete coverage or duplicate global sequence numbers. The canonical deterministic season coordinator validates the initial roster, advances cycles and runs the market at the transaction boundary. Trace provenance hashes the ordered windows, initial state and policy. The private entry rejects native execution, partial weeks, simultaneous effective trades and alternate weekly policies. MarketWeek preserves reports in the reference trace. Production admission remains unchanged.
+
+redraft_market.market_season requires fully unplayed weekly menus, persistent priority and supported regular and postseason rules. Each active manager nominates at most one vacancy-first positive improvement using projected legal lineups or future roster value. Missing evidence or withheld candidates block the window. Clear waivers in declared order then free agents in global sequence. Carry ownership and FAAB forward. Freeze optimal lineups before scoring. Menus are explicit, with no automatic availability refresh, trades or live execution. experimental_seeds takes division leaders in supplied total order then wild cards. reseed_round pairs extremes in an even field. Neither changes fixed postseason graphs or asserts ESPN behavior.
+
+### Isolated offline pairs v1
+
+offline_pairs.paired_season binds one identical absolute path per consecutive weekly bundle, league snapshot, scoring map, initial state and policy. Resolve one first-window claim then score unchanged and edited rosters with no further claims. Require full placements. retain_pair uses an operator-controlled existing private root and per-league hard links for create-only publication. Retain the SHA-256 separately. A local filesystem with hard links is required. No durability guarantee across power failure. reopen_pair verifies byte identity. Only synthetic tests establish behavior. No host, authentication, production mapping or durable service is implied.
