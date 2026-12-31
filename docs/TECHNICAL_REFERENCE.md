@@ -1498,6 +1498,20 @@ ID, source, reason and confirmed, confirmation_required or unsupported state.
 A season_simulation blocker suppresses automatic baseline dispatch and rejects
 continuation at engine entry. Independent reads keep their own prerequisites.
 
+### Snapshot calendar and independent gates
+
+Schema 4 summaries derive championship_structure and championship_round_count
+from all verified championship periods and durations before execution slicing.
+Legacy snapshots retain their saved rounds. Missing declarations establish no
+additional rounds. The saved bracket uses those full weeks and the execution
+view stays bounded. supported_simulation_week uses the safe weekly boundary.
+Season-dependent submissions additionally require season_simulation support,
+including automatic baseline and worker admission. Weekly projections retain
+their own checks, including single-week coverage for matchup totals.
+season_schedule becomes complete on the final configured week only with a
+nonempty all-final NFL schedule covering all non-bye teams. This reports no
+settlement or advancement. See DATA, Complete season evidence and execution periods.
+
 ## Application and frontend security/integration contracts
 
 ### Local request and static-file boundary
@@ -2098,18 +2112,3 @@ Conditional production preparation also binds exact player/game/team/position/
 season/week identity and history window; paired scoring rejects substituted
 targets. A complete independently reviewed schedule is required before empirical
 use of the caller-provided earliest-week date.
-
-
-### Snapshot calendar and independent gates
-
-Schema 4 summaries derive championship_structure and championship_round_count
-from all verified championship periods and durations before execution slicing.
-Legacy snapshots retain their saved rounds. Missing declarations establish no
-additional rounds. The saved bracket uses those full weeks and the execution
-view stays bounded. supported_simulation_week uses the safe weekly boundary.
-Season-dependent submissions additionally require season_simulation support,
-including automatic baseline and worker admission. Weekly projections retain
-their own checks, including single-week coverage for matchup totals.
-season_schedule becomes complete on the final configured week only with a
-nonempty all-final NFL schedule covering all non-bye teams. This reports no
-settlement or advancement. See DATA, Complete season evidence and execution periods.

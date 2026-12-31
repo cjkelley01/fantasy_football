@@ -398,6 +398,18 @@ tests/test_snapshot_refresh.py covers offline refresh. This validates the
 schema-4 projection only. Confirm source shape, final settlement semantics and
 operational publication independently before deployment.
 
+### Season lifecycle review gate
+
+WR-027 snapshot freshness and Release Acceptance remain open. Exercise
+test_season_lifecycle and test_snapshot_refresh on schema 4 fixtures through
+the two-week final, including earlier completed contests, opening byes,
+blocked advancement with usable weekly lineups, and final games without
+official settlement. Reject period 19 before pagination and independently at
+translation and live scoring. LeagueOverview checks the full three-round
+bracket at Week 18, App checks weekly matchup projections during a season
+block, and SimulationCenter checks submission gating. Synthetic fixtures
+leave authentic provider rollover and host acceptance open.
+
 ## Operational validation and release limitations
 
 Operational evidence must identify revision/working tree, environment, workload dimensions, policies, paths/workers, sample method, repeated-run counts, commands/results, exclusions and independent disposition. [CONTRIBUTING](../CONTRIBUTING.md#tier-4-release-verification) owns procedures and [integration selection](../CONTRIBUTING.md#tier-5-explicitly-authorized-integration); [application contracts](TECHNICAL_REFERENCE.md#http-api-dtos-and-evolution) owns runtime/API/storage behavior. This chapter states acceptance and evidence limits, not new developer commands, runtime defaults or integration authorization.
@@ -1110,16 +1122,3 @@ implementation behavior only. No historical candidate evaluation, authentic
 participation fit, distribution calibration, representative performance or
 production promotion has occurred. See the
 [research protocol](PROJECTION_ENGINE_PLAN.md#joint-nfl-game-forecasting-research).
-
-
-### Season lifecycle review gate
-
-WR-027 snapshot freshness and Release Acceptance remain open. Exercise
-test_season_lifecycle and test_snapshot_refresh on schema 4 fixtures through
-the two-week final, including earlier completed contests, opening byes,
-blocked advancement with usable weekly lineups, and final games without
-official settlement. Reject period 19 before pagination and independently at
-translation and live scoring. LeagueOverview checks the full three-round
-bracket at Week 18, App checks weekly matchup projections during a season
-block, and SimulationCenter checks submission gating. Synthetic fixtures
-leave authentic provider rollover and host acceptance open.

@@ -74,13 +74,15 @@ function AcquisitionDraft({snapshot,team,openResult,onPlan}:AcquisitionProps) {
   const add = pool.find(player=>player.player_id===picked);
   const roster = snapshot.players.filter(player=>owners.get(player.player_id)===team &&
     team!==undefined && player.is_undroppable!==true).sort((a,b)=>name(a).localeCompare(name(b)));
-  const blocked = snapshot.capabilities.some(c=>c.capability==="season_simulation" && c.status==="unsupported") || snapshot.live_scoring && (snapshot.live_scoring.partial_week_simulation_required ||
+  const seasonBlock = snapshot.capabilities.find(c=>c.capability==="season_simulation" && c.status==="unsupported");
+  const blocked = Boolean(seasonBlock) || snapshot.live_scoring && (snapshot.live_scoring.partial_week_simulation_required ||
     snapshot.live_scoring.supported_simulation_week!==snapshot.first_simulation_week);
   const reserveSlots = new Set(snapshot.league_structure?.lineup_slot_capacities.filter(([, ,kind])=>kind==="reserve").map(([id])=>id));
   const ordinaryCount=team===undefined?0:snapshot.roster_assignments.filter(row=>row.team_id===team && !reserveSlots.has(row.lineup_slot_id)).length;
   const capacity=snapshot.league_structure?.ordinary_roster_capacity;
   const selectedDrop=roster.find(player=>String(player.player_id)===drop);
   const blocker = team===undefined ? "Select a manager to analyze an acquisition."
+    : seasonBlock ? seasonBlock.detail ?? "Season simulation is unavailable for this snapshot."
     : blocked ? "Acquisition analysis requires a supported full-week start for this snapshot."
     : add && drop && !selectedDrop ? "Choose an available player from this roster to drop."
     : add && drop==="" && capacity!==undefined && ordinaryCount>=capacity ? "Choose a drop. The ordinary roster has no open capacity." : undefined;
