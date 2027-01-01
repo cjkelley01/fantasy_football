@@ -179,7 +179,7 @@ It cannot rank direct game-total forecasting against drive simulation.
 Ridge MAE moved from 11.29 to 11.44 plays, 78.97 to 79.92 yards and 2.32
 to 2.28 TDs. Historical target MAE moved from 1.981 to 1.987 on 7,208
 exposed rows. Selective coverage and 16 paths limit inference. Pause simulator
-refinement. Retain as negative development evidence pending independent review. Keep 2023 reserved and preserve earlier negative findings.
+refinement. Retain as independently reviewed negative development evidence. Keep 2023 reserved and preserve earlier negative findings.
 
 Role ridge is a separate single attempt. Pin [freeze](evidence/conditional-role-ridge-freeze-v1.json) 65b07ab91389332b864b8bbc52c7f94666649a3b7234992fe3b014195e4baf40 and cohort a940721f28545e899d466deb131c0e8636003fff3253fc78770253908497f0ce. Verify all five source hashes and Windows 11 build 26300, Python 3.12.10 and SQLite 3.49.1. Use a fresh supervisor-owned receipt directory with exact freeze.json and separately issued authorization.json. Preserve the closed attempt. The following is the evaluator child command only, never launch directly.
 
