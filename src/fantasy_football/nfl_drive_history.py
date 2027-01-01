@@ -91,7 +91,7 @@ def prepare_game(
         catches = total(passes, "complete_pass")
         snaps = len(passes) + len(runs)
         if (
-            not min(attempts, catches, len(runs), len(kicks))
+            not min(attempts, catches, len(runs))
             or any(
                 p["field_goal_result"] not in ("made", "missed", "blocked")
                 for p in kicks
@@ -113,7 +113,9 @@ def prepare_game(
             total(passes, "pass_touchdown") / attempts,
             total(runs, "rush_touchdown") / len(runs),
             len(kicks) / len(groups),
-            sum(p["field_goal_result"] == "made" for p in kicks) / len(kicks),
+            sum(p["field_goal_result"] == "made" for p in kicks) / len(kicks)
+            if kicks
+            else None,
         )
     return detail, tuple(
         TeamGameObservation(
