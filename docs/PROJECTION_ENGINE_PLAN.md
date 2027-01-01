@@ -2,6 +2,86 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## Direct statistical forecasts v1
+
+WR-019 research replay uses the pinned historical panel, plus development
+schedule dates, weekly roster labels and player turnovers under the same
+source manifest. Use CPython 3.12, PyArrow 27, NumPy 2.2.6, SciPy 1.15.3,
+scikit-learn 1.6.1, joblib 1.5.1 and threadpoolctl 3.6.0. Keep ML wheels in
+a separate research directory on PYTHONPATH. Run from a checkout with the
+private inputs below. Each run needs a fresh destination. A complete run
+writes coverage.csv last. Reporting can run independently after fitting.
+
+```powershell
+python src/fantasy_football/nfl_direct.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/direct-r1
+python src/fantasy_football/nfl_direct_report.py outputs/direct-r1
+```
+
+Require exact panel hashes, source pins, unique matched identities and
+finite observations. Hold 2023-25 sealed. Fit on expanding earlier seasons
+from 2016 and predict each 2018-22 season once. Refresh subject histories
+weekly using earlier weeks played strictly before the seven-day cutoff.
+Availability starts training in 2019 when explicit INA records appear,
+scoring 2020-22. ACT versus INA measures weekly roster status. A reported
+Out designation alone cannot determine game inactivity. Participation
+measures offensive exposure among recorded positive or zero offensive
+snaps and explicit inactives. Exclude other unknowns. Treat INA as
+structural zero and reject contrary exposure or recorded stats.
+
+Team plays equal attempts plus sacks suffered plus carries. Combine gross
+passing and rushing yards or TDs for totals. For QB/RB/WR/TE, score
+attempts, targets and carries from weekly stats or verified zero attribution
+or zero offense snaps. For receptions, pass/rush/receiving yards and TDs,
+and turnovers (interceptions thrown plus lost sack, rushing and receiving
+fumbles), require weekly stats or explicit inactivity. Missing weekly lines
+remain unscored for these production tasks even if attribution is zero.
+Unconditional means across known labels including nonparticipants.
+Conditioned fits and scores restrict to observed exposure. Cohorts have
+different denominators. Neither estimates performance on unknown outcomes.
+
+Compare expanding subject means and last four eligible observations
+(using all available up to four, training population mean at cold start).
+Fit separate task and position models. Standardize inputs and each response
+within training. Ridge penalty is 0.01 times training rows. Extra Trees uses
+32 trees, minimum leaf 20, depth 10, feature fraction 0.7 and seed 19019.
+Use one-hot categories and explicit missing indicators for null fields.
+Clip binary estimates to [0,1]. Keep raw statistical means including possible
+negative ridge predictions. Refit each model dropping one group at a time:
+
+- History includes subject means, count, prior player stats, snaps and attribution.
+- Matchup includes historical team and opponent pace, efficiency and games.
+- Personnel includes prior depth, roster status, injury report and team pool counts.
+- Coaching includes last coaches and dropback tendencies.
+- Environment includes protection, QB hits, rest, venue, location, travel and home side.
+
+Private Parquet files hold paired row predictions. coverage.csv includes
+candidate, scored and cold-start counts. metrics.csv reports seasonal and pooled
+MAE, RMSE, forecast minus observed bias, binary Brier loss and calibration
+slope (observed on forecast with intercept, blank if effectively constant).
+calibration.csv uses probability tenths or empirical forecast quantiles.
+comparisons.csv reports benchmark minus model loss. ablation.csv gives
+removed minus full MAE or Brier. Both use season-week clustered
+standard errors of paired differences. Overlapping features, repeated subjects,
+sparse outcomes and multiple comparisons limit inference. Preserve standalone
+development evidence. No simulator, live provider, promotion or validation use.
+
+Development v1 results across 2,622 team rows: historical / rolling / ridge /
+Extra Trees MAE was 6.76 / 7.43 / 7.00 / 6.72 plays, 64.49 / 68.46 /
+67.63 / 63.72 yards and 1.122 / 1.174 / 1.178 / 1.113 TDs. Trees improved
+7/9 team losses over both benchmarks, with exceptions for rushing yards
+and passing TDs. The plays improvement over historical was 0.036 (week SE
+0.030). Among 72,658 candidates only 36,243 had participation labels,
+36,057 volume and 31,279 production labels. Conditioned volume covered
+30,127/30,313 exposed rows. Availability covered 24,381/40,891 in 2020-22.
+Trees improved 34/52 unconditional position-component losses over both
+benchmarks, including all eight binary tasks. Participation probabilities
+averaged 2.8-4.9 percentage points too high. Removing history increased
+tree MAE by 1.478 RB carries and 0.337 WR targets. Removing personnel
+increased QB attempts MAE by 0.493. Other groups varied by outcome.
+The first QB volume fold reproduced all fourteen variants exactly with
+fixed inputs after perturbing evaluation labels. Use the pinned panel
+and source hashes above and the v1 script revision for replay.
+
 ## Historical forecast panel
 
 WR-019 prioritizes direct forecasts of upcoming team and player statistics.
