@@ -74,10 +74,12 @@ class TeamProfile:
     pass_td_rate: float
     rush_td_rate: float
     field_goal_rate: float
-    field_goal_accuracy: float
+    field_goal_accuracy: float | None
 
     def __post_init__(self):
         values = asdict(self)
+        if self.field_goal_accuracy is None and self.field_goal_rate == 0:
+            del values["field_goal_accuracy"]
         if (
             any(not _finite(x) for x in values.values())
             or not 1 <= self.plays_per_drive <= 20
@@ -86,7 +88,7 @@ class TeamProfile:
             or not -10 <= self.rush_yards_per_carry <= 30
             or any(
                 not 0 <= values[k] <= 1
-                for k in PARAMETERS
+                for k in values
                 if k.endswith("rate") or k == "field_goal_accuracy"
             )
         ):
@@ -206,10 +208,18 @@ def _ordered_history(request, observations, team, window):
     return selected
 
 
+def _mean_parameter(rows, side, name):
+    exposed = [getattr(getattr(o, side), name) for o in rows]
+    values = [v for v in exposed if v is not None]
+    if not values:
+        raise ValueError(f"No exposed {name} for {rows[0].team}/{side}")
+    return fmean(values)
+
+
 def historical_benchmark(request, observations, team, window=4):
     selected = _ordered_history(request, observations, team, window)
     return TeamProfile(
-        **{key: fmean(getattr(o.offense, key) for o in selected) for key in PARAMETERS}
+        **{key: _mean_parameter(selected, "offense", key) for key in PARAMETERS}
     )
 
 
@@ -218,7 +228,7 @@ def context_features(request, observations, team, window=4):
     own = _ordered_history(request, observations, team, window)
     other = _ordered_history(request, observations, opponent, window)
     return tuple(
-        fmean(getattr(getattr(o, side), name) for o in rows)
+        _mean_parameter(rows, side, name)
         for rows, side in ((own, "offense"), (other, "defense_faced"))
         for name in PARAMETERS
     )
@@ -266,23 +276,33 @@ def fit_context(examples):
         )
         for e in examples
     ]
-    n = len(examples)
-    d = len(design[0])
-    gram = [
-        [
-            sum(row[i] * row[j] for row in design) / n + (0.1 if i == j and i else 0)
-            for j in range(d)
+
+    def normal_matrix(rows):
+        n = len(rows)
+        d = len(rows[0])
+        return [
+            [
+                sum(row[i] * row[j] for row in rows) / n + (0.1 if i == j and i else 0)
+                for j in range(d)
+            ]
+            for i in range(d)
         ]
-        for i in range(d)
-    ]
+
+    gram = normal_matrix(design)
     coefs = []
     for name in PARAMETERS:
         values = [getattr(e.target, name) for e in examples]
-        rhs = [
-            sum(row[i] * v for row, v in zip(design, values, strict=True)) / n
-            for i in range(d)
+        exposed = [
+            (row, v) for row, v in zip(design, values, strict=True) if v is not None
         ]
-        coefs.append(solve(gram, rhs))
+        if not exposed:
+            raise ValueError(f"No exposed training target {name}")
+        n = len(exposed)
+        matrix = (
+            gram if n == len(design) else normal_matrix([row for row, _ in exposed])
+        )
+        rhs = [sum(row[i] * v for row, v in exposed) / n for i in range(len(matrix))]
+        coefs.append(solve(matrix, rhs))
     return ContextModel(centers, scales, tuple(coefs))
 
 
