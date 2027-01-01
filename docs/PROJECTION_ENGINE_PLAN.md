@@ -2,6 +2,56 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## Direct forecast window sensitivity
+
+Use the #359 environment and frozen panel described below. Keep the original
+prediction shards in direct-r1. From the source root run:
+
+```powershell
+python src/fantasy_football/nfl_windows.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/direct-r1 outputs/windows-r1
+python src/fantasy_football/nfl_window_report.py outputs/windows-r1
+python src/fantasy_football/nfl_label_gaps.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/window-labels.csv
+```
+
+Match every evaluation identity, component and outcome to the expanding
+forecast files. Reject differences, unsupported seasons, invalid weights and
+nonfinite predictions. Use a fresh destination. folds.csv marks completed
+fitting. The gap audit runs independently. Keep 2023-25 sealed.
+
+Cap training at the preceding one, three or five seasons, using available
+history at early origins. Reuse expanding forecasts for identical fits.
+Weight the fourth alternative by 2^(-age/2) with age zero for the latest
+completed season. Normalize to mean one for fitting and weighted scaling.
+Center constant inputs before weighted variance calculation. Keep features,
+hyperparameters, cohort membership and within-season updates fixed. The
+learned models test training depth, not a cap on information in each
+feature. Subject means apply the same cap or decay to eligible history,
+including the target season through the embargo. For the rolling benchmark
+use the last four such rows. Use the fold population mean at cold start.
+
+sensitivity.csv reports annual and pooled row-weighted scores, bias, RMSE,
+loss minus expanding and paired season-week clustered SE. full5 restricts
+to 2021-22, with only 2022 distinguishing five years from expanding.
+Availability has at most three training years. Do not rank tied histories
+as independent evidence. Gap counts use the full candidate pool and the
+same prior-roster PFR crosswalk, status and observation rules as the panel.
+A missing snap row cannot determine inactivity. Source diagnostics overlap.
+
+Development v1 on the #359 pins reproduced all 2,488 expanding scores.
+Across 61 unconditional tasks, two-season decay improved Extra Trees
+on 43 and Ridge on 28. One year improved 22 tree and zero Ridge tasks.
+For 2021-22 alone decay improved 27/57 tree tasks. Weighted tree QB
+passing yards MAE fell from 69.52 to 69.12, RB carries from 3.479 to
+3.455. One-year WR target MAE fell from 2.117 to 2.095. Team yards
+improved only 0.159 with decay (paired week SE 0.122). Treat these
+as sensitivity results with multiple comparisons, not window selection.
+
+Of 72,658 candidates in 2018-22, 36,415 lack participation labels.
+34,357 lack a snap row despite a resolved crosswalk and 2,058 lack a
+usable ID. Only 40 gaps overlap quarantined participation. DEV, CUT and
+RES account for 25,787 gaps. Explicit INA starts in 2019. Both the roster
+mix and evidence coverage vary by season. Preserve unknowns.
+
 ## Direct statistical forecasts v1
 
 WR-019 research replay uses the pinned historical panel, plus development
