@@ -2,6 +2,67 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## Historical forecast panel
+
+WR-019 prioritizes direct forecasts of upcoming team and player statistics.
+Pause possession sampler refinement. Both #357 arms simulate possessions,
+so their poor touchdown forecasts leave direct game-total models untested.
+
+From the checkout with the qualified decoder and retained private directories,
+run either entry point independently. The second requires an existing manifest
+and a new destination. Keep the cache and panels private.
+
+```powershell
+python src/fantasy_football/nfl_archive.py outputs/nfl-history .fantasyos-nflverse-catalog/outputs outputs/nfl-decoder-20270101/assets
+outputs/nfl-decoder-20270101/venv/Scripts/python.exe src/fantasy_football/nfl_panel.py outputs/nfl-history/sources.json outputs/nfl-panel-r1
+```
+
+The archive combines 33 retained and 58 newly acquired files. Use cached
+[nflverse releases](https://github.com/nflverse/nflverse-data/releases)
+and the [stadium coordinate table](https://github.com/greerreNFL/Stadiums).
+Release metadata supplies sizes and digests where published. The builder
+checks the full name-to-hash set and every file. Changed releases need a
+separate revision. The manifest uses absolute local paths. Weekly team and
+player stats, rosters, snaps, play-by-play, participation, injury reports and
+depth charts have files for 2016-25. Weekly PFR defense covers 2018-25.
+These are asset years. The [provider schedule](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html)
+documents participation and depth changes. Preserve NGS and FTN attribution
+and participation-specific terms below. PFR defense remains staged.
+2023-25 outcomes stay sealed.
+
+Development only, 2016-22 regular season. Join on game, team and GSIS where
+applicable. Normalize SD to LAC and OAK to LV. Require unique PFR linkage
+for snap counts. Reject duplicate stat keys. Exclude ambiguous roster rows
+and multi-team player weeks. Exclude the entire team-game from attributed
+counts on missing or inconsistent participation. Count non-sack passers,
+named receivers and rushers on pass/run plays excluding conversions.
+A participant can have zero attributed opportunities with null weekly stats.
+Separate reported Out, observed snaps, zero offensive snaps and unknown.
+Out is a report, not authenticated inactivity.
+
+Join team_features to team_labels on game_id and team, adding gsis_id for
+player_features and player_labels. Predict points, passing, rushing and
+receiving components. The player pool uses QB/RB/WR/TE in the most recent
+eligible team roster. Its stats, depth, reported status and snaps are lagged
+one eligible game. Exclude injury updates dated on or after cutoff.
+Use at most four games in earlier weeks strictly before the first week date
+minus seven days. Average game-level EPA, volume, dropback and sack rates
+for both offenses and defenses. Dropbacks in weekly stats equal attempts
+plus sacks. Early-down tendencies use first and second down play flags.
+Sacks and QB hits proxy line performance. Last coach and great-circle km
+between eligible and scheduled venues proxy continuity and travel.
+Schedule, venue and rest are retrospective proxies. No archived pregame
+vintage, confirmed lineup, actual itinerary or individual blocking grade.
+Keep spread, total and observed temperature/wind in context_only because
+their pregame availability is unproven. Never join labels into predictors.
+
+Revision pinned by nfl_panel.ARCHIVE_SHA256. The private audit records
+implementation and manifest hashes. Two builds reproduced five tables byte
+for byte. Across 1,823 games and 228,144 scrimmage plays, 238 problematic
+plays quarantined 62 team-games. Of 96,605 player candidates, 4,838 have
+observed zero opportunities without weekly stats. Sparse candidates include
+inactive and stale roster entries. No fitted model or validation claim.
+
 ## July 2027 projection dispositions
 
 Maximize forecasting accuracy and decision usefulness. Compare ESPN, permitted
