@@ -57,7 +57,7 @@ def _verified(path, expected, cap):
     return data
 
 
-def checked_rows(folder, season, *, family):
+def checked_rows(folder, season, *, family, extra_fields=()):
     """Read a pinned asset once, project reviewed fields, reject truncation."""
     if (
         type(season) is not int
@@ -79,6 +79,7 @@ def checked_rows(folder, season, *, family):
             PBP[season],
             PLAY_FIELDS + ("field_goal_result",),
         )
+    fields += extra_fields
     data = _verified(folder / name, expected, 32 * 1024**2)
     try:
         import pyarrow as pa

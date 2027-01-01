@@ -65,9 +65,53 @@ if ($LASTEXITCODE) { throw 'Decoder unavailable' }
 if ($LASTEXITCODE) { throw 'Intake failed' }
 ```
 
-The last command is a count check per authorized file only. Require independent raw and eligible keys, team/side assignments, drive durations, schedule reconciliation and exact anti-joins before comparison. No autonomous downloader or validated end-to-end drive evaluator exists. reviewed_game and prepare_game exclude 2023. A separately reviewed validation reader, frozen role/remainder bindings, player and drive eligibility, seeds and sample size remain prerequisites. Do not widen development admission.
+### WR-019 matched development replay v1
 
-Proposed matched game study uses prior four settled team games strictly before the target week and strictly earlier than the earliest week date minus seven days. Historical offense means versus standardized own-offense and opponent-defense ridge with 0.1 penalty and unpenalized intercept, fit on 2020-22 only. Cross each with aggregate-v1 and drive-v1 on common eligible games and path indices. Freeze exclusions, forecast-time player roles and the remainder pool. Score matched team plays, yards, touchdowns and player components with bias, MAE, RMSE and CRPS, by season, position, component and horizon. Preserve prior negative findings. Report fraction excluded, week-block uncertainty and paired deltas. No protected data or validation-driven tuning.
+With the qualified PyArrow 27 interpreter and package dependencies, run
+`python -m fantasy_football.nfl_matched PBP CATALOG NEW_DIRECTORY` then
+`python -m fantasy_football.nfl_matched_report NEW_DIRECTORY`.
+PBP holds pinned parquet files. CATALOG holds the retained participation-intake-2020-2023,
+nflverse-expanded-2020-2025 weekly rosters and nflverse-pilot-2024-2025 schedule.
+Read only 2020-22 regular-season observations. Keep freeze.json, losses.csv and
+summary.csv private. Require a fresh destination. Verify source pins, schedule,
+unique keys, sides and participant counts before scoring. Preserve participation-only
+keys. Exclude two-point tries. Reject conflicting fixed-drive ownership or duration
+for both targets and exact four-game windows without backfilling.
+
+Use the latest four team games in earlier weeks strictly before the first date of
+the target week minus seven days. Fit standardized context ridge (0.1, free
+intercept) once per forecast season on earlier seasons. Use equal game means
+for history. Zero-attempt games contribute zero kick frequency and undefined
+accuracy. Average accuracy over exposed games and fit its ridge response only
+on exposed rows using common feature scaling. Withhold empty windows and
+infeasible predictions. Reject a fit without exposed targets.
+
+Freeze QB/RB/WR/TE/K from the latest observed prior offensive appearance
+and that week's roster. Appearance probability is eligible games with snaps
+divided by four. Weights are four-game counts of non-sack attempts, attributed
+targets, carries and field-goal attempts. Reserve one weight per channel plus
+unbound counts and receiverless attempts for the remainder. Withhold dual-team
+bindings. Score player channels with prior positive weight and observed target
+snaps, including zero opportunities. This conditions on exposure and misses
+debuts. Historical files cannot establish pregame roster vintages.
+
+Seed 19022, paths 0-15 per family and profile. Pair by game, subject and
+component. Report mean error, MAE, RMSE and empirical CRPS (mean absolute
+path error less half mean pairwise distance), drive minus aggregate and
+delete-one-season-week jackknife SE at the single forecast horizon.
+Team yards combine gross passing and rushing. TDs count pass and rush scores.
+
+Development build 56dd99e03add225a13d67fe0c75dfa13817a063adf31bb0407bd11a2dfadf9bd
+matched 140,214 regular plays across 799 games, with 2,235 additional regular
+participation keys. Of 37,263 exposed offensive player-games, 19,913 had no
+attributed opportunity. 195 team-games had no FG attempt. Fourteen games
+had conflicting drives. With 2020 for training, 413/543 games scored
+(174 in 2021 and 239 in 2022). Exclusions comprised 86 infeasible profiles,
+28 drive conflicts including history, 15 team ambiguities and one unexposed
+window. Historical aggregate/drive MAE was 11.64/11.75 plays, 79.23/79.25
+yards and 2.29/2.24 TDs. Both underpredicted TDs by over two per team-game.
+Selective coverage and 16 paths limit inference. Provisional pending independent
+review. Keep 2023 reserved and preserve earlier negative findings.
 
 Role ridge is a separate single attempt. Pin [freeze](evidence/conditional-role-ridge-freeze-v1.json) 65b07ab91389332b864b8bbc52c7f94666649a3b7234992fe3b014195e4baf40 and cohort a940721f28545e899d466deb131c0e8636003fff3253fc78770253908497f0ce. Verify all five source hashes and Windows 11 build 26300, Python 3.12.10 and SQLite 3.49.1. Use a fresh supervisor-owned receipt directory with exact freeze.json and separately issued authorization.json. Preserve the closed attempt. The following is the evaluator child command only, never launch directly.
 
@@ -1062,6 +1106,6 @@ dependencies.
 
 ### Development possession preparation
 
-nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. Fixture evidence only. No promotion or empirical authorization.
+nfl_drive_history.prepare_game consumes independently verified settled 2020-22 regular-season pass, run and field-goal rows with exact eligible play IDs. Group fixed_drive by possession team and count each drive duration once. Rates use dropbacks for sacks, attempts for completions, interceptions and passing TDs, runs for fumbles and rushing TDs, drives for field goals. Zero kick exposure leaves conditional accuracy undefined. Other empty denominators fail. Opposing offense supplies defense allowed. compare crosses four-game history and context ridge with both v1 samplers. See WR-019 matched development replay v1 above for development evidence.
 
-[Release metadata](https://github.com/nflverse/nflverse-data/releases/expanded_assets/pbp) identifies play_by_play_2020.parquet through play_by_play_2023.parquet under releases/download/pbp/. SHA-256 pins in nfl_drive_history.PBP cover about 83.7 MB total. Reserve 2023 for validation. Require schedule and game dates, reviewed possession and play eligibility, player identifiers, roles and time-appropriate availability. No asset bytes verified.
+[Release metadata](https://github.com/nflverse/nflverse-data/releases/expanded_assets/pbp) identifies play_by_play_2020.parquet through play_by_play_2023.parquet under releases/download/pbp/. SHA-256 pins in nfl_drive_history.PBP cover about 83.7 MB total. Reserve 2023 for validation. Require schedule and game dates, reviewed possession and play eligibility, player identifiers, roles and time-appropriate availability. Development pins verified for 2020-22.
