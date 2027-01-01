@@ -240,7 +240,7 @@ TASKS = {
 }
 
 
-def predict(rows, year, binary):
+def predict(rows, year, binary, *, weight_by_season=None, ablate=True):
     import numpy as np
     from sklearn.ensemble import ExtraTreesRegressor
     from sklearn.feature_extraction import DictVectorizer
@@ -255,7 +255,18 @@ def predict(rows, year, binary):
     y = np.asarray([r[6] for r in train], dtype=float)
     if not np.isfinite(y).all():
         raise ValueError(f"Nonfinite train outcome {year}")
-    scale = StandardScaler().fit(y)
+    weights = None
+    if weight_by_season is not None:
+        weights = np.array([weight_by_season[r[0]] for r in train], dtype=float)
+        if not np.isfinite(weights).all() or np.any(weights <= 0):
+            raise ValueError(f"Invalid training weights for {year}")
+        weights /= weights.mean()
+        # Center exact constants before weighted variance estimation to avoid
+        # negative roundoff on constant history counts in availability folds.
+        constants = np.ptp(x, axis=0) == 0
+        z[:, constants] -= x[0, constants]
+        x[:, constants] = 0
+    scale = StandardScaler().fit(y, sample_weight=weights)
     target = scale.transform(y)
     if target.shape[1] == 1:
         target = target.ravel()
@@ -264,9 +275,9 @@ def predict(rows, year, binary):
         predictions[k] = np.array(
             [r[i] if r[i] is not None else scale.mean_ for r in test]
         )
-    for omit in (None, *GROUPS):
+    for omit in (None, *GROUPS) if ablate else (None,):
         mask = [not name.startswith(str(omit) + ".") for name in vec.feature_names_]
-        scaler = StandardScaler().fit(x[:, mask])
+        scaler = StandardScaler().fit(x[:, mask], sample_weight=weights)
         a, b = scaler.transform(x[:, mask]), scaler.transform(z[:, mask])
         for name, model in (
             ("ridge", Ridge(alpha=0.01 * len(train))),
@@ -282,7 +293,11 @@ def predict(rows, year, binary):
                 ),
             ),
         ):
-            result = model.fit(a, target).predict(b).reshape(len(test), -1)
+            result = (
+                model.fit(a, target, sample_weight=weights)
+                .predict(b)
+                .reshape(len(test), -1)
+            )
             pred = scale.inverse_transform(result)
             if binary:
                 pred = pred.clip(0, 1)
