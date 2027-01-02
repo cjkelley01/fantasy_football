@@ -2,6 +2,61 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## Historical context and exposure v1
+
+WR-019 uses #359 panel pins and #360 forecast shards. Run the following
+standalone steps in the same research environment with fresh destinations.
+
+```powershell
+python src/fantasy_football/nfl_context_sources.py outputs/nfl-history outputs/context-sources
+python src/fantasy_football/nfl_context_panel.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/context-sources outputs/context-r2
+python src/fantasy_football/nfl_context_fit.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/context-r2 outputs/windows-r1 outputs/context-fit-r1
+python src/fantasy_football/nfl_context_report.py outputs/context-r2 outputs/context-fit-r1 outputs/context-results
+```
+
+Use nflverse [revised snaps](https://github.com/nflverse/nflverse-data/releases/tag/snap_counts)
+2016-22 and [PFR passer pressures](https://github.com/nflverse/nflverse-data/releases/tag/pfr_advstats)
+2018-22. The receipt pins 12 files. Reject changed bytes and mismatched
+forecast keys or outcomes. Keep 2023-25 sealed. Current-week roster, injury,
+stats and snap reconciliation lives in evidence.parquet. Require agreement
+on game, team, GSIS and roster PFR identity to recover missing snap evidence.
+Flag contradictory positive versus zero snap counts. Weekly INA denotes
+reported inactivity. Neither an Out report nor a missing snap proves it.
+For a roster-linked player, record scrimmage absence only when all eligible
+non-conversion run/pass rows match participation with eleven distinct
+offensive IDs, possession and credited actors. This narrower outcome
+excludes special teams and other play types. Preserve missing weekly stats
+and unresolved IDs. labels.csv summarizes overlapping diagnostics.
+
+Use the prior four embargo-eligible games, with shorter histories flagged by
+counts. Add line snap concentration, personnel overlap and pressure counts,
+opponent component and position means, active peer workloads, prior reports
+dated before cutoff, roster overlap, depth and snap movement, coaching
+turnover and pass mix shifts. Include rest differential, venue timezone
+change, roof class, altitude, year transition, sample depth and pace spread.
+Use observed rows for means. Roster counts reflect recorded entries.
+These historical proxies lack authenticated pregame vintages, actual trip
+logs, individual blocking grades and forecast weather. Exclude observed
+weather and betting lines. features.csv records non-null coverage.
+
+Score frozen cohorts on expanding Ridge and two-season decay Extra Trees.
+scores.csv gives annual and pooled MAE or binary Brier loss with expanded
+minus original paired differences. ridge_groups.csv gives loss after
+removing each new group minus full Ridge loss. Positive values favor the
+group. Treat overlapping features and multiple comparisons as exploratory.
+
+Development v1 results across 72,658 evaluation candidates found one
+additional verified zero-snap row and five conflicting participation flags.
+28,931 previously unknown candidates had no recorded eligible scrimmage
+appearance under the narrower census. 34,356 rows still lack broad evidence
+and 2,058 lack snap identity. No inference of game inactivity follows.
+Pressures cover 2018-22 with 2,558 eligible prior histories. Full context
+improved 36/61 unconditional tree tasks and 11/61 Ridge tasks. Tree MAE
+fell from 3.455 to 3.424 RB carries and 2.105 to 2.096 WR targets but rose
+from 59.65 to 59.90 team passing yards. Season features helped all eight
+binary Ridge tasks. Component defense helped just one of 61 Ridge tasks.
+Keep the original benchmarks and reserve 2023-25.
+
 ## Direct forecast window sensitivity
 
 Use the #359 environment and frozen panel described below. Keep the original
