@@ -2,6 +2,66 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## Predictive calibration v1
+
+WR-019, private development only. With the #362 shards and direct research
+environment, use fresh destinations:
+
+```powershell
+python src/fantasy_football/nfl_workload.py outputs outputs/workload-r3
+python src/fantasy_football/nfl_predictive.py outputs/workload-r3 outputs/predictive-r2
+```
+
+The first stage verifies pinned inputs and fits named workload shares on
+earlier #362 forecasts starting in 2018. A recorded-mass share is the named
+stat divided by the team total. An absent player line contributes no recorded
+mass and remains unknown for outcome scoring. Extra Trees (48 trees, depth
+12, leaf 12, feature fraction .8, seed 19019, two-season decay) uses lagged
+roles, projected volume, peers, observability and participation. Allocate
+direct team attempts, targets and carries, limiting targets to attempts.
+Infer sacks from play balance. Mirror sacks and interceptions on defense.
+Share passing yards and TDs with receivers. Reuse component efficiency,
+remaining event estimates, prior residual fractions and capped allocation.
+Reject infeasible anchors. Compare initial shares and powers 1, 1.15, 1.3,
+1.5 minimizing earlier observed workload squared error per channel. The
+2019 initialization uses unit powers. Keep all remainder rows.
+
+Score 2020-22 annually using earlier out-of-fold records from 2019 onward.
+Keep 2023-25 sealed. Full research PPR uses the catalog SIGNED_SCORING
+weights, checked against weekly labels. Include explicit INA zeros. Add the
+prior position mean of residual conversion and special-team points times
+forecast participation to component sums. Fit positive Ridge with intercept
+and penalty .02 times training size on standardized direct, product, #362,
+initial and revised estimates. Floor negative counts. Blend outputs are
+marginal forecasts. Only allocated estimates must sum to team totals.
+
+For each position and task, reuse 100 nearest earlier player-games in
+standardized forecast space. Match on participation, adding direct and
+revised workload for volume, then direct and product PPR for production.
+Draw complete observed vectors with equal mass within each task. Preserve
+zeros, empirical variance and joint scoring events. Conditional rates require
+positive opportunities and at least 100 historical donors. Donor IDs in
+Parquet retain the joint scenarios. These are task-specific player
+distributions without cross-player or team-path dependence.
+Compare participation with prior-only logistic calibration of direct logits
+(probabilities clipped to 1e-6 and 1 minus 1e-6 for that transform).
+
+scores.csv and paired.csv report point errors, calibration and season-week
+uncertainty. distribution.csv reports empirical CRPS, prior position CRPS,
+quantiles, pinball loss, inclusive central intervals and prior 90th percentile
+exceedances. reliability.csv bins event probabilities. tails.csv distinguishes
+high predicted workload (prior forecast 80th percentile) from large realized
+outcomes (above prior outcome 90th percentile). The latter is diagnostic only.
+
+Development v1 reconciled 2,110 team rows within 6e-13. On 19,895 PPR
+rows the blend improved #362 RMSE from 6.54 to 6.37 and bias from -0.98
+to -0.13 but increased MAE from 4.49 to 4.54. Revised allocation alone
+still underpredicted and RMSE was 6.55. Analog PPR CRPS was 3.16 vs
+4.05 for historical position distributions. Nominal 80% coverage was 84.9%.
+Direct participation beat logistic and analog Brier at every position.
+Retain development reuse, selective coverage, changing inactive codes,
+high-outcome misses and sparse-rate limitations. No promotion.
+
 ## Component forecasts v1
 
 WR-019 offline development only. Use the historical context environment,
