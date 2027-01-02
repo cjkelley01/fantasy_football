@@ -240,7 +240,16 @@ TASKS = {
 }
 
 
-def predict(rows, year, binary, *, weight_by_season=None, ablate=True):
+def predict(
+    rows,
+    year,
+    binary,
+    *,
+    weight_by_season=None,
+    ablate=True,
+    groups=GROUPS,
+    models=("ridge", "trees"),
+):
     import numpy as np
     from sklearn.ensemble import ExtraTreesRegressor
     from sklearn.feature_extraction import DictVectorizer
@@ -275,7 +284,7 @@ def predict(rows, year, binary, *, weight_by_season=None, ablate=True):
         predictions[k] = np.array(
             [r[i] if r[i] is not None else scale.mean_ for r in test]
         )
-    for omit in (None, *GROUPS) if ablate else (None,):
+    for omit in (None, *groups) if ablate else (None,):
         mask = [not name.startswith(str(omit) + ".") for name in vec.feature_names_]
         scaler = StandardScaler().fit(x[:, mask], sample_weight=weights)
         a, b = scaler.transform(x[:, mask]), scaler.transform(z[:, mask])
@@ -293,6 +302,8 @@ def predict(rows, year, binary, *, weight_by_season=None, ablate=True):
                 ),
             ),
         ):
+            if name not in models:
+                continue
             result = (
                 model.fit(a, target, sample_weight=weights)
                 .predict(b)
