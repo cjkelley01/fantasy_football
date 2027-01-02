@@ -2,6 +2,62 @@
 
 This supporting research roadmap details [Intelligence & Reliability Package 3](INTELLIGENCE_RELIABILITY_PLAN.md#3-projection-engine) and implements the research direction in the [Master Plan](MASTER_PLAN.md#forecasts-simulation-and-research). [WR-019](BACKLOG.md#outcome-calibration-and-scientific-promotion) owns actionable status and authorization. [DATA](DATA.md#research-source-trust) owns temporal/source trust, [METHODOLOGY](METHODOLOGY.md#player-outcome-generation-and-assumptions) owns analytical policy, [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns executable identity and [VALIDATION](VALIDATION.md#empirical-validity) owns evidence and promotion. No collection, production model change, new dependency, or paid service is authorized by this roadmap.
 
+## Component forecasts v1
+
+WR-019 offline development only. Use the historical context environment,
+panel and matched shards below. Keep 2023-25 sealed. Run from the checkout
+with fresh output paths. The first two commands are independent.
+
+```powershell
+python src/fantasy_football/nfl_opportunities.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/context-r2 outputs/context-fit-r1 outputs/component-opportunities.parquet
+python src/fantasy_football/nfl_observation.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/context-r2 outputs/component-observed.parquet
+python src/fantasy_football/nfl_components.py outputs/nfl-panel-r1 outputs/nfl-history/sources.json outputs/context-r2 outputs/context-fit-r1 outputs/component-opportunities.parquet outputs/component-observed.parquet outputs/components-r2
+python src/fantasy_football/nfl_component_report.py outputs/components-r2 outputs/component-scores-r2
+```
+
+Use #361 features, annual earlier-season fits, two-season decay and seven-day
+embargo. Predict plays, dropback share, sacks per dropback, targets per
+attempt, catches per target, yards per catch/carry, TDs per catch/carry,
+interceptions per incompletion and FG/PAT attempts per play jointly with
+Extra Trees. Multiply along that chain. Mirror opposing sacks and interceptions
+for D/ST. Kicking makes use weighted earlier-season league makes/attempts.
+Score team kicks including zero attempts. Score the team forecast for a
+unique prior-game K only where that incumbent has a recorded K line.
+Assume all kicking duty for that comparison. Fit auxiliary direct models with
+matching team features and subject histories. Exclude return scores and
+fantasy scoring. Preserve Indianapolis's 144 passing vs 143 receiving yards
+in 2022 week 16 as observed. Forecast one common yardage and TD total.
+
+For every lagged candidate, reproduce #361 participation and active volume
+forests, including predictions on unlabelled cases. Only labelled histories
+train the models. Retain observed zero opportunities. Score active-only
+products separately. Estimate per-opportunity rates from the last four
+eligible recorded stat lines, adding earlier league rates at fixed strengths
+of 30 throws, 12 carries, 8 targets or 5 catches. Omit zero denominators.
+Sum interceptions and lost sack, rushing and receiving fumbles. Model sack
+losses per pass attempt. Multiply active volume by participation probability
+for the raw unconditional product. Normalize negative volume roundoff within
+1e-12 to zero. Larger negatives, key mismatches and infeasible caps fail.
+
+Allocate team volume in proportion to player products after reserving prior
+weighted noncandidate shares. A channel without candidate mass stays in
+the remainder. Cap downstream events at upstream opportunities and
+redistribute excess proportionally. Allocate signed yardage residuals per
+opportunity. Account for the remainder in every player total. The initial
+allocation overassigned volume to stale candidates. An exploratory revision
+weights candidate volumes by forecast probability of observing a participation
+label before normalization. This models record coverage separately from
+inactivity. Both allocations remain in matched.parquet.
+
+Compare annual and pooled MAE, RMSE, bias, calibration slopes, bins and
+season-week paired differences. Reuse participation Brier scores. Development
+v1 reproduced scored inputs and reconciled 2,622 team rows within 4e-13.
+Raw products improved 29/44 unconditional player MAEs versus direct trees,
+adjusted allocation 42/44 but only 11/44 RMSEs. QB passing-yard bias was
+-25.95. Active-only products improved 21/44 MAEs. Direct trees won 10/11
+team MAEs. Treat adjustment and sparse-event wins as exploratory. Preserve
+selective coverage, uncertainty and negative findings.
+
 ## Historical context and exposure v1
 
 WR-019 uses #359 panel pins and #360 forecast shards. Run the following

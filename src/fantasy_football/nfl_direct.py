@@ -205,15 +205,19 @@ def samples(tables, days, turnovers, roster):
     return pools
 
 
-def task_rows(pool, task, conditional):
+def task_rows(pool, task, conditional, *, include_unlabelled=False):
     history = defaultdict(list)
     for row in sorted(pool, key=lambda r: (r[0], r[1], r[2], r[4], r[6])):
         y, w, day, cutoff, gid, t, subject, features, targets = row
-        if task not in targets or (conditional and targets["participates"] != (1.0,)):
+        eligible = task in targets and (
+            not conditional or targets.get("participates") == (1.0,)
+        )
+        if not eligible and not include_unlabelled:
             continue
         past = [v for d, week, v in history[subject] if d < cutoff and week < (y, w)]
-        value = targets[task]
-        history[subject].append((day, (y, w), value))
+        value = targets[task] if eligible else None
+        if eligible:
+            history[subject].append((day, (y, w), value))
         expanding = tuple(map(fmean, zip(*past, strict=True))) if past else None
         rolling = tuple(map(fmean, zip(*past[-4:], strict=True))) if past else None
         x = {}
@@ -256,7 +260,7 @@ def predict(
     from sklearn.linear_model import Ridge
     from sklearn.preprocessing import StandardScaler
 
-    train = [r for r in rows if r[0] < year]
+    train = [r for r in rows if r[0] < year and r[6] is not None]
     test = [r for r in rows if r[0] == year]
     vec = DictVectorizer(sparse=False)
     x = vec.fit_transform([r[5] for r in train])
